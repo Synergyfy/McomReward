@@ -7,12 +7,9 @@ dist/
 .next/
 
 # Environment files
-.env
-.env.local
 .env.*.local
 
 # IDE
-.vscode/
 .idea/
 *.swp
 *.swo
@@ -38,3 +35,4 @@ test-results/
 
 # Local uploads (when NEXT_PUBLIC_LOCAL_FILE_UPLOAD=true)
 apps/web/public/uploads/
+config.bat

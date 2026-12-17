@@ -8,7 +8,7 @@ const Sidebar = () => {
   const pathname = usePathname() || '';
 
   const staffLinks = [
-    { href: '/dashboard/staff/all', label: 'All Staff', icon: <Users /> },
+    { href: '/dashboard/staff', label: 'All Staff', icon: <Users /> },
     { href: '/dashboard/staff/add', label: 'Add Staff', icon: <UserPlus /> },
   ];
 

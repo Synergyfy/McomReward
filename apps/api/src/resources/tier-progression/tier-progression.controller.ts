@@ -11,8 +11,10 @@ import {
   ApiResponse,
   ApiTags,
 } from "@nestjs/swagger";
+import { RequireDashboardPage } from "../dashboard-access/decorators/require-dashboard-page.decorator";
 
 @ApiTags("Tier Progression")
+@RequireDashboardPage("business.progression")
 @Controller("tier-progression")
 @UseGuards(JwtAuthGuard, RolesGuard)
 @ApiBearerAuth()

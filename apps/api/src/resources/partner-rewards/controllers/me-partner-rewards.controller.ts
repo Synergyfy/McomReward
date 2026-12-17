@@ -8,6 +8,7 @@ import { RewardIssuanceService } from "../services/reward-issuance.service";
 import { RewardFulfilmentService } from "../../reward-fulfilment/reward-fulfilment.service";
 import { ListIssuancesDto } from "../dto/list-issuances.dto";
 import { RedeemIssuanceDto } from "../dto/redeem-issuance.dto";
+import { RequireDashboardPage } from "../../dashboard-access/decorators/require-dashboard-page.decorator";
 
 interface AuthenticatedUser {
   id: string;
@@ -32,6 +33,7 @@ interface AuthenticatedUser {
 @ApiBearerAuth()
 @Controller("me/partner-rewards")
 @Roles(Role.Participant, Role.Business)
+@RequireDashboardPage("business.partner-rewards", "customer.partner-rewards")
 @SkipMembershipCheck()
 export class MePartnerRewardsController {
   constructor(

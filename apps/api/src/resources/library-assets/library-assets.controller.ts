@@ -29,8 +29,10 @@ import { Roles } from "../../common/decorators/roles.decorator";
 import { Role } from "../../common/role.enum";
 import { LibraryAsset } from "./entities/library-asset.entity";
 import { PageDto } from "../../common/dto/page.dto";
+import { RequireDashboardPage } from "../dashboard-access/decorators/require-dashboard-page.decorator";
 
 @ApiTags("Library Assets")
+@RequireDashboardPage("business.media-library")
 @Controller("library-assets")
 @UseGuards(JwtAuthGuard, RolesGuard)
 @ApiBearerAuth()

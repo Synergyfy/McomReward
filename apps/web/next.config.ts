@@ -1,6 +1,57 @@
 import type { NextConfig } from "next";
 
+const previewFrameAncestors = [
+  "'self'",
+  ...(process.env.PREVIEW_FRAME_ANCESTORS ||
+    process.env.NEXT_PUBLIC_PREVIEW_FRAME_ANCESTORS ||
+    "http://localhost:3005")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean),
+]
+  .filter((value, index, list) => list.indexOf(value) === index)
+  .join(" ");
+
+const accountManagerBaseUrl = (
+  process.env.NEXT_PUBLIC_CENTRAL_HUB_URL ||
+  process.env.NEXT_PUBLIC_MCOM_SOLUTIONS_URL ||
+  ""
+).replace(/\/$/, "");
+const accountManagerUrl = accountManagerBaseUrl
+  ? `${accountManagerBaseUrl}/dashboard/account-manager`
+  : "";
+
 const nextConfig: NextConfig = {
+  transpilePackages: ["@mcom/dashboard-access"],
+  env: {
+    NEXT_PUBLIC_ACCOUNT_MANAGER_URL: accountManagerUrl,
+  },
+  async headers() {
+    return [
+      {
+        source: "/dashboard-access-preview",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: `frame-ancestors ${previewFrameAncestors};`,
+          },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+          { key: "Cache-Control", value: "no-store" },
+        ],
+      },
+      {
+        source: "/dashboard-access-preview/:path*",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: `frame-ancestors ${previewFrameAncestors};`,
+          },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+          { key: "Cache-Control", value: "no-store" },
+        ],
+      },
+    ];
+  },
   images: {
     // Added placehold.co to remotePatterns to resolve next/image error
     remotePatterns: [

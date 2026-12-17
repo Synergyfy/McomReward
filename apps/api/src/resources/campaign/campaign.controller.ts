@@ -49,6 +49,7 @@ import { CapabilitiesGuard } from "../capability/guards/capabilities.guard";
 import { CheckPermission } from "../capability/decorators/check-permission.decorator";
 import { PaginatedCampaignResponseDto } from "./dto/paginated-campaign-response.dto";
 import { TierAnalyticsResponseDto } from "./dto/tier-analytics-response.dto";
+import { RequireDashboardPage } from "../dashboard-access/decorators/require-dashboard-page.decorator";
 
 @ApiTags("Campaigns")
 @Controller("campaigns")
@@ -57,8 +58,9 @@ export class CampaignController {
 
   @Post()
   @ApiBearerAuth()
-  @UseGuards(RolesGuard, CapabilitiesGuard)
+  @UseGuards(RolesGuard)
   @Roles(Role.Admin, Role.Business)
+  @RequireDashboardPage("business.campaigns.create")
   @ApiOperation({
     summary: "Create a new campaign",
     description: "Accessible by Admins and Business Owners.",
@@ -94,8 +96,9 @@ export class CampaignController {
 
   @Post("from-wishlist")
   @ApiBearerAuth()
-  @UseGuards(RolesGuard, CapabilitiesGuard)
+  @UseGuards(RolesGuard)
   @Roles(Role.Admin, Role.Business)
+  @RequireDashboardPage("business.campaigns.create")
   @ApiOperation({
     summary: "Create a new campaign from a wishlist aggregate",
     description: "Accessible by Admins and Business Owners.",
@@ -376,8 +379,9 @@ export class CampaignController {
 
   @Patch(":id")
   @ApiBearerAuth()
-  @UseGuards(RolesGuard, CapabilitiesGuard)
+  @UseGuards(RolesGuard)
   @Roles(Role.Admin, Role.Business)
+  @RequireDashboardPage("business.campaigns.edit")
   @ApiOperation({ summary: "Update a campaign" })
   @ApiExtraModels(UpdateCampaignDto, UpdateCampaignAdminDto)
   @ApiBody({
@@ -436,6 +440,7 @@ export class CampaignController {
   @ApiBearerAuth()
   @UseGuards(RolesGuard)
   @Roles(Role.Admin, Role.Business)
+  @RequireDashboardPage("business.campaigns.list")
   @ApiOperation({ summary: "Toggle the status of a campaign" })
   @ApiResponse({
     status: 200,

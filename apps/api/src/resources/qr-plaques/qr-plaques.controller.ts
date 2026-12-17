@@ -30,6 +30,7 @@ import { UpdateQrPlaqueDto } from "./dto/update-qr-plaque.dto";
 import { QrPlaqueQueryDto } from "./dto/qr-plaque-query.dto";
 import { Public } from "../../common/decorators/public.decorator";
 import { QrPlaque } from "./entities/qr-plaque.entity";
+import { RequireDashboardPage } from "../dashboard-access/decorators/require-dashboard-page.decorator";
 
 @ApiTags("QR Plaques")
 @Controller("qr-plaques")
@@ -92,6 +93,7 @@ export class QrPlaquesController {
   @Post()
   @UseGuards(AuthGuard("jwt"), RolesGuard)
   @Roles(Role.Business, Role.Admin)
+  @RequireDashboardPage("business.network.qr-plaques.create")
   @ApiBearerAuth()
   @ApiOperation({ summary: "Create a new QR Plaque (Business or Admin)" })
   @ApiBody({ type: CreateQrPlaqueDto })
@@ -111,6 +113,7 @@ export class QrPlaquesController {
   @Get()
   @UseGuards(AuthGuard("jwt"), RolesGuard)
   @Roles(Role.Business)
+  @RequireDashboardPage("business.network.qr-plaques")
   @ApiBearerAuth()
   @ApiOperation({
     summary: "Get all plaques for the current business with filtering",
@@ -122,6 +125,7 @@ export class QrPlaquesController {
   @Patch(":id")
   @UseGuards(AuthGuard("jwt"), RolesGuard)
   @Roles(Role.Business)
+  @RequireDashboardPage("business.network.qr-plaques")
   @ApiBearerAuth()
   @ApiOperation({ summary: "Update/Assign a plaque (Business only)" })
   @ApiParam({ name: "id", description: "Plaque ID" })

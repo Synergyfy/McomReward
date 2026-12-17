@@ -16,6 +16,7 @@ import { useGetBusinessTierUsage } from "@/services/business/hook";
 import { useGetMatchingPointBalance } from "@/services/matching-points/hook";
 import Loader from "@/components/ui/loader";
 import type { ChartQueryDto } from "@/services/business-dashboard/types";
+import { useDashboardAccess } from "@/context/DashboardAccessContext";
 
 type TimeRange = "7d" | "30d" | "3m" | "6m" | "1y";
 
@@ -31,6 +32,7 @@ const timeRangeOptions: { value: TimeRange; label: string }[] = [
 
 export default function BusinessDashboard() {
   const router = useRouter();
+  const access = useDashboardAccess();
   const [timeRange, setTimeRange] = useState<TimeRange>("30d");
   const kpiScrollRef = useRef<HTMLDivElement>(null);
   const kpiTrackerDragging = useRef(false);
@@ -203,18 +205,26 @@ export default function BusinessDashboard() {
         </CardHeader>
         <CardContent className="p-3 sm:p-6">
           <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 sm:gap-3">
-            <Button onClick={() => router.push('/dashboard/campaigns/list')} className="bg-orange-500 hover:bg-orange-600 text-white gap-2 text-xs sm:text-sm h-9 sm:h-10">
-              <Megaphone className="w-3.5 h-3.5 sm:w-4 sm:h-4" />Create Campaign
-            </Button>
-            <Button onClick={() => router.push('/dashboard/stamp-rewards?action=claimReward')} variant="outline" className="border-orange-200 text-orange-600 hover:bg-orange-50 gap-2 text-xs sm:text-sm h-9 sm:h-10">
-              <Star className="w-3.5 h-3.5 sm:w-4 sm:h-4" />Add Reward
-            </Button>
-            <Button onClick={() => router.push('/dashboard/stamp-rewards?action=claimReward')} variant="outline" className="border-orange-200 text-orange-600 hover:bg-orange-50 gap-2 text-xs sm:text-sm h-9 sm:h-10">
-              <Stamp className="w-3.5 h-3.5 sm:w-4 sm:h-4" />Create Stamp Card
-            </Button>
-            <Button onClick={() => router.push('/dashboard/customers')} variant="outline" className="border-orange-200 text-orange-600 hover:bg-orange-50 gap-2 text-xs sm:text-sm h-9 sm:h-10">
-              <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4" />View Customers
-            </Button>
+            {access.canAccessPage('business.campaigns.create') && access.canAccessPage('business.campaigns.list') && (
+              <Button onClick={() => router.push('/dashboard/campaigns/create')} className="bg-orange-500 hover:bg-orange-600 text-white gap-2 text-xs sm:text-sm h-9 sm:h-10">
+                <Megaphone className="w-3.5 h-3.5 sm:w-4 sm:h-4" />Create Campaign
+              </Button>
+            )}
+            {access.canAccessPage('business.stamp-rewards') && (
+              <>
+                <Button onClick={() => router.push('/dashboard/stamp-rewards?action=claimReward')} variant="outline" className="border-orange-200 text-orange-600 hover:bg-orange-50 gap-2 text-xs sm:text-sm h-9 sm:h-10">
+                  <Star className="w-3.5 h-3.5 sm:w-4 sm:h-4" />Add Reward
+                </Button>
+                <Button onClick={() => router.push('/dashboard/stamp-rewards?action=claimReward')} variant="outline" className="border-orange-200 text-orange-600 hover:bg-orange-50 gap-2 text-xs sm:text-sm h-9 sm:h-10">
+                  <Stamp className="w-3.5 h-3.5 sm:w-4 sm:h-4" />Create Stamp Card
+                </Button>
+              </>
+            )}
+            {access.canAccessPage('business.customers') && (
+              <Button onClick={() => router.push('/dashboard/customers')} variant="outline" className="border-orange-200 text-orange-600 hover:bg-orange-50 gap-2 text-xs sm:text-sm h-9 sm:h-10">
+                <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4" />View Customers
+              </Button>
+            )}
           </div>
         </CardContent>
       </Card>

@@ -30,6 +30,7 @@ import {
 import { Public } from "../../common/decorators/public.decorator";
 import { NetworkOnboardingDto } from "./dto/network-onboarding.dto";
 import { TagNetworkDto } from "./dto/tag-network.dto";
+import { RequireDashboardPage } from "../dashboard-access/decorators/require-dashboard-page.decorator";
 
 @ApiTags("Network")
 @ApiBearerAuth()
@@ -66,6 +67,7 @@ export class NetworkController {
 
   @Post("customers")
   @Roles(Role.Business)
+  @RequireDashboardPage("business.network.customer-contact")
   @ApiOperation({ summary: "Add a customer to the network" })
   @ApiResponse({ status: 201, description: "Customer added successfully." })
   addCustomer(
@@ -77,6 +79,7 @@ export class NetworkController {
 
   @Post("customers/bulk")
   @Roles(Role.Business)
+  @RequireDashboardPage("business.network.customer-contact")
   @ApiOperation({ summary: "Bulk import customers" })
   @ApiResponse({ status: 201, description: "Customers imported successfully." })
   bulkImportCustomers(
@@ -88,6 +91,7 @@ export class NetworkController {
 
   @Get("customers")
   @Roles(Role.Business, Role.Admin)
+  @RequireDashboardPage("business.network.customer-contact")
   @ApiOperation({ summary: "Get list of customers" })
   @ApiResponse({ status: 200, type: GetNetworkDto })
   findAllCustomers(

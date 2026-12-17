@@ -12,10 +12,12 @@ import { StartStampCardDto } from "../dto/start-stamp-card.dto";
 import { Roles } from "../../../common/decorators/roles.decorator";
 import { Role } from "../../../common/role.enum";
 import { CurrentUser } from "../../../common/decorators/current-user.decorator";
+import { RequireDashboardPage } from "../../dashboard-access/decorators/require-dashboard-page.decorator";
 
 @ApiTags("Participant Stamp Rewards")
 @ApiBearerAuth()
 @Roles(Role.Participant)
+@RequireDashboardPage("customer.stamp-rewards")
 @Controller("participant/stamps")
 export class ParticipantStampController {
   constructor(private readonly stampService: StampService) {}

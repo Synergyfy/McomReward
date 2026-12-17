@@ -110,7 +110,7 @@ const EditStaffPage = () => {
       updateStaff({ id, ...updateData }, {
         onSuccess: () => {
           alert('Staff member updated successfully');
-          router.push('/dashboard/staff/all');
+          router.push('/dashboard/staff');
         },
         onError: (error) => {
           alert(`Error updating staff: ${error.message}`);

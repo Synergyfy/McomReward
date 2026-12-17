@@ -3,8 +3,10 @@ import { ApiTags, ApiBearerAuth, ApiOperation } from "@nestjs/swagger";
 import { Roles } from "../../common/decorators/roles.decorator";
 import { Role } from "../../common/role.enum";
 import { BusinessAssetsService } from "./business-assets.service";
+import { RequireDashboardPage } from "../dashboard-access/decorators/require-dashboard-page.decorator";
 
 @ApiTags("Revenue")
+@RequireDashboardPage("business.network.revenue-analytics")
 @ApiBearerAuth()
 @Roles(Role.Business, Role.Staff, Role.Admin)
 @Controller("revenue")

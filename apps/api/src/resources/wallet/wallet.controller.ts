@@ -18,8 +18,10 @@ import {
   PlaceWalletHoldDto,
   ReleaseWalletHoldDto,
 } from "./dto/wallet-hold.dto";
+import { RequireDashboardPage } from "../dashboard-access/decorators/require-dashboard-page.decorator";
 
 @ApiTags("Wallet")
+@RequireDashboardPage("business.wallet")
 @Controller("wallet")
 @ApiBearerAuth()
 export class WalletController {

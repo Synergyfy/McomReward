@@ -32,6 +32,7 @@ import {
   ListAccessPassCodesDto,
   ListAccessPassSubscriptionsDto,
 } from "./dto/list-access-passes.dto";
+import { RequireDashboardPage } from "../dashboard-access/decorators/require-dashboard-page.decorator";
 
 @ApiTags("Access Passes")
 @ApiBearerAuth()
@@ -60,6 +61,7 @@ export class AccessPassController {
 
   @Get("me")
   @Roles(Role.Business)
+  @RequireDashboardPage("business.access-pass")
   @ApiOperation({ summary: "Get the current business access pass" })
   getMyAccessPass(@CurrentUser() user: any) {
     return this.accessPassService.getMyAccessPass(user.id);
@@ -67,6 +69,7 @@ export class AccessPassController {
 
   @Post("redeem")
   @Roles(Role.Business)
+  @RequireDashboardPage("business.access-pass")
   @ApiOperation({ summary: "Redeem an access pass code" })
   redeem(@CurrentUser() user: any, @Body() dto: RedeemAccessPassDto) {
     return this.accessPassService.redeemCode(user.id, dto.code);
@@ -74,6 +77,7 @@ export class AccessPassController {
 
   @Post("purchase/initiate")
   @Roles(Role.Business)
+  @RequireDashboardPage("business.access-pass")
   @ApiOperation({ summary: "Start an access pass purchase" })
   initiatePurchase(
     @CurrentUser() user: any,
@@ -84,6 +88,7 @@ export class AccessPassController {
 
   @Post("purchase/confirm")
   @Roles(Role.Business)
+  @RequireDashboardPage("business.access-pass")
   @ApiOperation({ summary: "Confirm an access pass purchase" })
   confirmPurchase(
     @CurrentUser() user: any,

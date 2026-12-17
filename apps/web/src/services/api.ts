@@ -211,6 +211,22 @@ api.interceptors.response.use(
       return Promise.reject(error);
     }
 
+    // Navigation-access 403s are not authentication failures: never refresh,
+    // log out, or redirect. Notify the access provider without assuming the
+    // rejected API belongs to the page currently being viewed.
+    const disabledPayload = error.response?.status === 403 ? (error.response.data as any) : null;
+    if (disabledPayload?.code === 'DASHBOARD_PAGE_DISABLED') {
+      const pageKey = disabledPayload?.details?.pageKey;
+      if (typeof window !== 'undefined' && typeof pageKey === 'string') {
+        window.dispatchEvent(
+          new CustomEvent('dashboard-access:page-disabled', {
+            detail: { pageKey, surface: disabledPayload?.details?.surface },
+          }),
+        );
+      }
+      return Promise.reject(error);
+    }
+
     const isLoginRequest = originalRequest.url?.includes('/login') ||
       originalRequest.url?.includes('/auth/login') ||
       originalRequest.url?.includes('/participant/login') ||

@@ -20,6 +20,7 @@ import { UpdateRewardDto } from "../dto/update-reward.dto";
 import { CurrentUser } from "../../../common/decorators/current-user.decorator";
 import { CreateBusinessRewardDto } from "../dto/create-business-reward.dto";
 import { UpdateBusinessRewardDto } from "../dto/update-business-reward.dto";
+import { RequireDashboardPage } from "../../dashboard-access/decorators/require-dashboard-page.decorator";
 import { Roles } from "../../../common/decorators/roles.decorator";
 import { Role } from "../../../common/role.enum";
 import {
@@ -241,7 +242,6 @@ export class RewardsController {
   @Roles(Role.Business)
   @ApiBearerAuth()
   @Post("business/rewards/create")
-  @UseGuards(CapabilitiesGuard)
   @CheckPermission(ActionType.CREATE_REWARD)
   async createBusinessReward(
     @Body() createBusinessRewardDto: CreateBusinessRewardDto,
@@ -261,7 +261,6 @@ export class RewardsController {
   @Roles(Role.Business)
   @ApiBearerAuth()
   @Post("business/rewards/:rewardId")
-  @UseGuards(CapabilitiesGuard)
   async addRewardToBusiness(
     @Param("rewardId") rewardId: string,
     @Body() addRewardToBusinessDto: AddRewardToBusinessDto,
@@ -297,7 +296,6 @@ export class RewardsController {
   @Roles(Role.Business)
   @ApiBearerAuth()
   @Put("business/rewards/:id")
-  @UseGuards(CapabilitiesGuard)
   @CheckPermission(ActionType.UPDATE_REWARD)
   async updateBusinessReward(
     @Param("id") id: string,
@@ -318,6 +316,7 @@ export class RewardsController {
   })
   @Roles(Role.Business)
   @ApiBearerAuth()
+  @RequireDashboardPage("business.mall-rewards")
   @Get("business/mall-reward-history")
   async getMallRewardHistory(
     @CurrentUser() user: any,
@@ -334,6 +333,7 @@ export class RewardsController {
   })
   @Roles(Role.Business)
   @ApiBearerAuth()
+  @RequireDashboardPage("business.mall-rewards")
   @Get("business/mall-reward-stats")
   async getMallRewardStats(@CurrentUser() user: any) {
     return this.rewardsService.getMallRewardStats(user.id);
@@ -346,6 +346,7 @@ export class RewardsController {
   })
   @Roles(Role.Participant)
   @ApiBearerAuth()
+  @RequireDashboardPage("customer.mall-rewards")
   @Get("participant/mall-reward-history")
   async getParticipantMallRewardHistory(
     @CurrentUser() user: any,

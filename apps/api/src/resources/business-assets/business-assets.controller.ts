@@ -3,6 +3,7 @@ import { ApiTags, ApiBearerAuth, ApiOperation } from "@nestjs/swagger";
 import { Roles } from "../../common/decorators/roles.decorator";
 import { Role } from "../../common/role.enum";
 import { BusinessAssetsService } from "./business-assets.service";
+import { RequireDashboardPage } from "../dashboard-access/decorators/require-dashboard-page.decorator";
 
 @ApiTags("Business Assets")
 @ApiBearerAuth()
@@ -18,24 +19,28 @@ export class BusinessAssetsController {
   }
 
   @Get("storefront-media")
+  @RequireDashboardPage("business.network.storefront-media")
   @ApiOperation({ summary: "Get storefront media for the current business" })
   getStorefrontMedia(@Req() req, @Query("businessId") businessId?: string) {
     return this.businessAssetsService.getStorefrontMedia(this.tenantId(req, businessId));
   }
 
   @Get("assets/overview")
+  @RequireDashboardPage("business.network.contacts")
   @ApiOperation({ summary: "Get asset overview aggregates for the dashboard" })
   getAssetOverview(@Req() req, @Query("businessId") businessId?: string) {
     return this.businessAssetsService.getAssetOverview(this.tenantId(req, businessId));
   }
 
   @Get("nfc-cards")
+  @RequireDashboardPage("business.network.nfc-cards")
   @ApiOperation({ summary: "List NFC cards for the current business" })
   getNfcCards(@Req() req, @Query("businessId") businessId?: string) {
     return this.businessAssetsService.getNfcCards(this.tenantId(req, businessId));
   }
 
   @Get("marketing-materials")
+  @RequireDashboardPage("business.network.marketing-materials")
   @ApiOperation({ summary: "List marketing materials for the current business" })
   getMarketingMaterials(@Req() req, @Query("businessId") businessId?: string) {
     return this.businessAssetsService.getMarketingMaterials(
@@ -44,6 +49,7 @@ export class BusinessAssetsController {
   }
 
   @Get("partner-network")
+  @RequireDashboardPage("business.network.partner-network")
   @ApiOperation({ summary: "Get partner network for the current business" })
   getPartnerNetwork(@Req() req, @Query("businessId") businessId?: string) {
     return this.businessAssetsService.getPartnerNetwork(

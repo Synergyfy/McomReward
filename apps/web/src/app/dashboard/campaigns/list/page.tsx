@@ -21,6 +21,7 @@ import { useGetMySubscription } from '@/services/tiers/hook';
 import UsageCard from '@/components/dashboard/shared/UsageCard';
 
 import { useGetMyCreatedCampaigns, useGetMyClaimedCampaigns, useGetClaimableCampaigns, useDeleteCampaign } from '@/services/campaigns/hook';
+import { useDashboardAccess } from '@/context/DashboardAccessContext';
 import ClaimCampaignModal from '@/components/dashboard/campaigns/ClaimCampaignModal';
 import UpgradePlanModal from '@/components/dashboard/rewards/UpgradePlanModal';
 import { PublicCampaignResponse } from '@/services/campaigns/types';
@@ -166,6 +167,7 @@ const Pagination = ({
 };
 
 export default function CampaignsListPage() {
+  const access = useDashboardAccess();
   const router = useRouter();
   const [createdPage, setCreatedPage] = useState(1);
   const [claimedPage, setClaimedPage] = useState(1);
@@ -537,23 +539,25 @@ export default function CampaignsListPage() {
               <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">My Campaigns</h1>
               <p className="text-gray-600 text-xs sm:text-sm mt-0.5">Manage and create your loyalty campaigns.</p>
             </div>
-            <Button
-              onClick={() => setIsClaimModalOpen(true)}
-              disabled={hasReachedCampaignLimit}
-              className={`w-full sm:w-auto h-10 text-sm font-semibold ${hasReachedCampaignLimit ? 'opacity-50 cursor-not-allowed' : ''}`}
-            >
-              {hasReachedCampaignLimit ? (
-                <>
-                  <Lock className="mr-2 h-4 w-4" />
-                  Limit Reached
-                </>
-              ) : (
-                <>
-                  <PlusCircle className="mr-2 h-4 w-4" />
-                  Create New Campaign
-                </>
-              )}
-            </Button>
+            {access.canAccessPage('business.campaigns.create') && (
+              <Button
+                onClick={() => setIsClaimModalOpen(true)}
+                disabled={hasReachedCampaignLimit}
+                className={`w-full sm:w-auto h-10 text-sm font-semibold ${hasReachedCampaignLimit ? 'opacity-50 cursor-not-allowed' : ''}`}
+              >
+                {hasReachedCampaignLimit ? (
+                  <>
+                    <Lock className="mr-2 h-4 w-4" />
+                    Limit Reached
+                  </>
+                ) : (
+                  <>
+                    <PlusCircle className="mr-2 h-4 w-4" />
+                    Create New Campaign
+                  </>
+                )}
+              </Button>
+            )}
           </div>
 
           <div>

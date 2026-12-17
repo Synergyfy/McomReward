@@ -29,6 +29,7 @@ import {
 import { format } from 'date-fns';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
+import { useDashboardAccessOptional } from '@/context/DashboardAccessContext';
 
 interface DealItemProps {
     deal: Deal;
@@ -37,6 +38,7 @@ interface DealItemProps {
 }
 
 export default function DealItem({ deal, onDeactivate, onDelete }: DealItemProps) {
+    const access = useDashboardAccessOptional();
     const getStatusColor = (status: string) => {
         switch (status) {
             case 'approved':
@@ -110,16 +112,20 @@ export default function DealItem({ deal, onDeactivate, onDelete }: DealItemProps
                             <DropdownMenuContent align="end" className="w-48 rounded-xl border-gray-100">
                                 <DropdownMenuLabel>Deal Actions</DropdownMenuLabel>
                                 <DropdownMenuSeparator />
-                                <DropdownMenuItem asChild className="rounded-md">
-                                    <Link href={`/dashboard/deals/edit/${deal.id}`} className="flex items-center gap-2">
-                                        <Edit2 size={16} /> Edit Details
-                                    </Link>
-                                </DropdownMenuItem>
-                                <DropdownMenuItem className="rounded-md">
-                                    <Link href={`/dashboard/deals/stats/${deal.id}`} className="flex items-center gap-2">
-                                        <TrendingUp size={16} /> View Performance
-                                    </Link>
-                                </DropdownMenuItem>
+                                {(!access || access.canAccessPage('business.deals.edit')) && (
+                                  <DropdownMenuItem asChild className="rounded-md">
+                                      <Link href={`/dashboard/deals/edit/${deal.id}`} className="flex items-center gap-2">
+                                          <Edit2 size={16} /> Edit Details
+                                      </Link>
+                                  </DropdownMenuItem>
+                                )}
+                                {(!access || access.canAccessPage('business.deals.stats')) && (
+                                  <DropdownMenuItem className="rounded-md">
+                                      <Link href={`/dashboard/deals/stats/${deal.id}`} className="flex items-center gap-2">
+                                          <TrendingUp size={16} /> View Performance
+                                      </Link>
+                                  </DropdownMenuItem>
+                                )}
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem
                                     onClick={() => onDeactivate?.(deal.id)}

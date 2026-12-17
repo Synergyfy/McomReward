@@ -27,15 +27,17 @@ import { Role } from "../../../common/role.enum";
 import { CapabilitiesGuard } from "../../capability/guards/capabilities.guard";
 import { CheckPermission } from "../../capability/decorators/check-permission.decorator";
 import { ActionType } from "../../capability/capability.service";
+import { RequireDashboardPage } from "../../dashboard-access/decorators/require-dashboard-page.decorator";
 
 @ApiTags("Staff Management")
+@RequireDashboardPage("business.staff")
 @Controller("staff")
-@UseGuards(CapabilitiesGuard)
 export class StaffController {
   constructor(private readonly staffService: StaffService) {}
 
   @Roles(Role.Business)
   @CheckPermission(ActionType.CREATE_STAFF)
+  @RequireDashboardPage("business.staff.add")
   @Post()
   @ApiBearerAuth()
   @ApiOperation({
@@ -93,6 +95,7 @@ export class StaffController {
   }
 
   @Roles(Role.Business)
+  @RequireDashboardPage("business.staff.edit")
   @Patch(":id")
   @ApiBearerAuth()
   @ApiOperation({ summary: "Update a staff member" })

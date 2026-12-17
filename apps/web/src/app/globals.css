@@ -304,3 +304,24 @@
   direction: ltr;
 }
 
+
+@keyframes dashboardAccessDeniedEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.access-denied-enter {
+  animation: dashboardAccessDeniedEnter 220ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .access-denied-enter {
+    animation: none;
+  }
+}

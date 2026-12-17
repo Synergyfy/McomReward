@@ -1,6 +1,7 @@
 ﻿'use client';
 
 import React, { useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { Toaster } from 'react-hot-toast';
@@ -9,6 +10,7 @@ import { ImpersonationProvider } from '@/context/ImpersonationContext';
 import { AuthBootstrap } from '@/components/auth-bootstrap';
 
 export function Providers({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
   const [queryClient] = useState(() => new QueryClient({
     defaultOptions: {
       queries: {
@@ -16,6 +18,12 @@ export function Providers({ children }: { children: React.ReactNode }) {
       },
     },
   }));
+
+  // The admin preview route is intentionally isolated: no auth bootstrap,
+  // account providers, or data hooks run there.
+  if (pathname?.startsWith('/dashboard-access-preview')) {
+    return <>{children}</>;
+  }
 
   return (
     <QueryClientProvider client={queryClient}>

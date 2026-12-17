@@ -22,6 +22,7 @@ import { Public } from "../../common/decorators/public.decorator";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { Participant } from "./entities/participant.entity";
 import { RewardsService } from "../rewards/services/rewards.service";
+import { RequireDashboardPage } from "../dashboard-access/decorators/require-dashboard-page.decorator";
 
 @ApiTags("Participant")
 @Controller("participant")
@@ -94,6 +95,7 @@ export class ParticipantController {
 
   @Get("campaigns")
   @HttpCode(HttpStatus.OK)
+  @RequireDashboardPage("customer.my-campaigns")
   @ApiOperation({ summary: "Get participating campaigns" })
   @ApiResponse({
     status: 200,
@@ -118,6 +120,7 @@ export class ParticipantController {
 
   @Get("mall-reward-history")
   @HttpCode(HttpStatus.OK)
+  @RequireDashboardPage("customer.mall-rewards")
   @ApiOperation({ summary: "Get participant mall reward distribution history" })
   @ApiResponse({
     status: 200,

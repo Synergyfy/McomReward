@@ -611,81 +611,36 @@ export default function AdminDashboardAccessPage() {
         </div>
       )}
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_430px]">
-        <div className="space-y-4">
-          <div
-            role="tablist"
-            aria-label="Dashboard audiences"
-            className="inline-flex rounded-xl border border-gray-200 bg-white p-1"
-          >
-            {SURFACES.map((surface) => {
-              const selected = activeSurface === surface;
-              const count = pendingBySurface[surface];
-              return (
-                <button
-                  key={surface}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  data-testid={`audience-tab-${surface}`}
-                  onClick={() => setActiveSurface(surface)}
-                  className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
-                    selected ? 'bg-blue-600 text-white' : 'text-gray-600 hover:bg-blue-50'
-                  }`}
-                >
-                  {getCatalog(surface).label}
-                  {count > 0 && (
-                    <span
-                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                        selected ? 'bg-white/20 text-white' : 'bg-blue-100 text-blue-700'
-                      }`}
-                    >
-                      {count}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="space-y-4" role="tabpanel" aria-label={`${activeCatalog.label} dashboard catalog`}>
-            {activeCatalog.sections.map((section) => (
-              <AdminSectionCard
-                key={section.key}
-                surface={activeSurface}
-                section={section}
-                getDraftEnabled={getDraftEnabled}
-                isDirtyDirect={isDirtyDirect}
-                onToggle={toggleEntity}
-              />
-            ))}
-          </div>
-        </div>
-
-        <div className="space-y-4">
-          <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm xl:sticky xl:top-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="flex items-center gap-2 text-sm font-bold text-gray-900">
+      <section
+        className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm"
+        data-testid="live-simulation-panel"
+      >
+        <div className="border-b border-gray-100 bg-gradient-to-r from-slate-50 to-white px-5 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="flex items-center gap-2 text-base font-bold text-gray-900">
                   <Eye className="h-4 w-4 text-blue-600" />
                   Live simulation
                 </h2>
-                <p className="mt-0.5 text-xs text-gray-500">
-                  Data-free preview of the {activeCatalog.label} dashboard. Not published until you save.
-                </p>
+                <Badge variant="outline" className="text-[10px]">{activeCatalog.label} audience</Badge>
+                <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                  previewReady
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                    : previewTokenError
+                      ? 'border-red-200 bg-red-50 text-red-700'
+                      : 'border-amber-200 bg-amber-50 text-amber-700'
+                }`}>
+                  <span className={`h-1.5 w-1.5 rounded-full ${previewReady ? 'bg-emerald-500' : previewTokenError ? 'bg-red-500' : 'bg-amber-400'}`} />
+                  {previewReady ? 'Preview connected' : previewTokenError ? 'Preview error' : 'Connecting…'}
+                </span>
               </div>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => void requestPreviewToken()}
-                disabled={previewTokenLoading}
-              >
-                <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${previewTokenLoading ? 'animate-spin' : ''}`} />
-                Reload preview
-              </Button>
+              <p className="mt-1 text-xs text-gray-500">
+                Data-free preview of the {activeCatalog.label} dashboard with your draft settings. Not published until you save.
+              </p>
             </div>
 
-            <div className="mt-3 flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <div className="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-1">
                 {(['desktop', 'mobile'] as PreviewViewport[]).map((mode) => (
                   <button
@@ -693,8 +648,8 @@ export default function AdminDashboardAccessPage() {
                     type="button"
                     data-testid={`preview-viewport-${mode}`}
                     onClick={() => setViewport(mode)}
-                    className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold capitalize ${
-                      viewport === mode ? 'bg-white text-blue-700 shadow-sm' : 'text-gray-500'
+                    className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold capitalize transition-colors ${
+                      viewport === mode ? 'bg-white text-blue-700 shadow-sm' : 'text-gray-500 hover:text-gray-700'
                     }`}
                   >
                     {mode === 'desktop' ? (
@@ -706,47 +661,106 @@ export default function AdminDashboardAccessPage() {
                   </button>
                 ))}
               </div>
-              <span className="text-[11px] text-gray-400">
-                {previewReady ? 'Preview connected' : previewTokenError ? 'Preview error' : 'Connecting…'}
-              </span>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => void requestPreviewToken()}
+                disabled={previewTokenLoading}
+              >
+                <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${previewTokenLoading ? 'animate-spin' : ''}`} />
+                Reload preview
+              </Button>
             </div>
+          </div>
+        </div>
 
-            {previewTokenError && (
-              <div className="mt-3 rounded-lg border border-red-200 bg-red-50 p-2 text-xs text-red-700">
-                {previewTokenError}
+        {previewTokenError && (
+          <div className="mx-5 mt-4 rounded-lg border border-red-200 bg-red-50 p-2 text-xs text-red-700">
+            {previewTokenError}
+          </div>
+        )}
+
+        <div className={`p-4 sm:p-5 ${viewport === 'mobile' ? 'bg-slate-100' : 'bg-slate-50'}`}>
+          <div className={`mx-auto w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm ${viewport === 'mobile' ? 'max-w-[430px]' : ''}`}>
+            {iframeSrc ? (
+              <iframe
+                ref={iframeRef}
+                key={`preview-${previewNonce}`}
+                title="Dashboard access live preview"
+                src={iframeSrc}
+                className="h-[620px] w-full border-0 bg-white sm:h-[680px] xl:h-[760px]"
+                data-testid="dashboard-access-preview-frame"
+              />
+            ) : (
+              <div className="flex h-[620px] items-center justify-center text-sm text-gray-500 sm:h-[680px] xl:h-[760px]">
+                Preparing isolated preview…
               </div>
-            )}
-
-            <div className="mt-3 overflow-hidden rounded-xl border border-gray-200 bg-gray-50">
-              {iframeSrc ? (
-                <iframe
-                  ref={iframeRef}
-                  key={`preview-${previewNonce}`}
-                  title="Dashboard access live preview"
-                  src={iframeSrc}
-                  className="h-[640px] w-full border-0 bg-white"
-                  data-testid="dashboard-access-preview-frame"
-                />
-              ) : (
-                <div className="flex h-[640px] items-center justify-center text-sm text-gray-500">
-                  Preparing isolated preview…
-                </div>
-              )}
-            </div>
-            <p className="mt-2 text-[11px] leading-relaxed text-gray-500">
-              Preview uses a short-lived signed preview token in the URL fragment and never loads
-              real account data. Use the preview’s “Simulate direct URL” input to test a disabled
-              page.
-            </p>
-            {previewAckAt && (
-              <span className="sr-only" data-testid="preview-draft-applied">
-                Preview draft applied
-              </span>
             )}
           </div>
         </div>
-      </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 bg-white px-5 py-3 text-[11px] text-gray-500">
+          <p>
+            Preview uses a short-lived signed preview token in the URL fragment and never loads real
+            account data. Use the preview’s “Simulate direct URL” input to test a disabled page.
+          </p>
+          <span className="whitespace-nowrap font-medium text-gray-400">No real account data</span>
+        </div>
+        {previewAckAt && (
+          <span className="sr-only" data-testid="preview-draft-applied">
+            Preview draft applied
+          </span>
+        )}
+      </section>
 
+      <div className="space-y-4">
+            <div
+              role="tablist"
+              aria-label="Dashboard audiences"
+              className="inline-flex rounded-xl border border-gray-200 bg-white p-1"
+            >
+              {SURFACES.map((surface) => {
+                const selected = activeSurface === surface;
+                const count = pendingBySurface[surface];
+                return (
+                  <button
+                    key={surface}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    data-testid={`audience-tab-${surface}`}
+                    onClick={() => setActiveSurface(surface)}
+                    className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
+                      selected ? 'bg-blue-600 text-white' : 'text-gray-600 hover:bg-blue-50'
+                    }`}
+                  >
+                    {getCatalog(surface).label}
+                    {count > 0 && (
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                          selected ? 'bg-white/20 text-white' : 'bg-blue-100 text-blue-700'
+                        }`}
+                      >
+                        {count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="space-y-4" role="tabpanel" aria-label={`${activeCatalog.label} dashboard catalog`}>
+              {activeCatalog.sections.map((section) => (
+                <AdminSectionCard
+                  key={section.key}
+                  surface={activeSurface}
+                  section={section}
+                  getDraftEnabled={getDraftEnabled}
+                  isDirtyDirect={isDirtyDirect}
+                  onToggle={toggleEntity}
+                />
+              ))}
+            </div>
+      </div>
       <AuditPanel
         audit={audit}
         loading={auditLoading}

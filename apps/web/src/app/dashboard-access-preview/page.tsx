@@ -310,28 +310,34 @@ export default function DashboardAccessPreviewPage() {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="border-b border-gray-200 bg-white p-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+        <header className="border-b border-gray-200 bg-white px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-2">
               {viewport === 'mobile' && (
                 <button
                   type="button"
                   onClick={() => setDrawerOpen(true)}
-                  className="rounded-md border border-gray-300 px-2 py-1 text-xs font-semibold text-gray-700"
+                  className="rounded-md border border-gray-300 px-2.5 py-1.5 text-xs font-semibold text-gray-700"
                   aria-label="Open navigation drawer"
                 >
                   Menu
                 </button>
               )}
-              <span className="rounded-full bg-gray-900 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white">
+              <span className="whitespace-nowrap rounded-full bg-gray-900 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white">
                 Preview · no real data
               </span>
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-gray-400">
+              <span className="hidden whitespace-nowrap text-[10px] font-semibold uppercase tracking-wider text-gray-400 sm:inline">
                 {surface} · {viewport}
               </span>
             </div>
-            <form onSubmit={submitSimulatedUrl} className="flex items-center gap-2">
-              <label htmlFor="simulate-direct-url" className="text-xs font-semibold text-gray-600">
+            <form
+              onSubmit={submitSimulatedUrl}
+              className="flex min-w-0 flex-1 items-center justify-end gap-2 sm:flex-none"
+            >
+              <label
+                htmlFor="simulate-direct-url"
+                className="hidden whitespace-nowrap text-xs font-semibold text-gray-600 md:inline"
+              >
                 Simulate direct URL
               </label>
               <input
@@ -339,11 +345,12 @@ export default function DashboardAccessPreviewPage() {
                 value={urlInput}
                 onChange={(event) => setUrlInput(event.target.value)}
                 placeholder={rootPath}
-                className="w-56 rounded-md border border-gray-300 px-2 py-1 text-xs focus:border-orange-500 focus:outline-none"
+                aria-label="Simulate direct URL"
+                className="min-w-0 w-full flex-1 rounded-md border border-gray-300 px-2.5 py-1.5 text-xs focus:border-orange-500 focus:outline-none sm:w-64 sm:flex-none"
               />
               <button
                 type="submit"
-                className="rounded-md bg-gray-900 px-2.5 py-1 text-xs font-semibold text-white hover:bg-gray-800"
+                className="rounded-md bg-gray-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-gray-800"
               >
                 Go
               </button>

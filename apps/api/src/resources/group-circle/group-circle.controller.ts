@@ -42,9 +42,11 @@ import { GroupMessage } from "./entities/group-message.entity";
 import { GroupActivity } from "./entities/group-activity.entity";
 import { GroupCircleContribution } from "./entities/group-circle-contribution.entity";
 import { GroupMessageType } from "./enums/group-circle.enums";
+import { RequireDashboardPage } from "../dashboard-access/decorators/require-dashboard-page.decorator";
 
 @ApiTags("Group Circles")
 @ApiBearerAuth()
+@RequireDashboardPage("business.network.group-circles")
 @Controller("group-circles")
 export class GroupCircleController {
   constructor(private readonly service: GroupCircleService) {}

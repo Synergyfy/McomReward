@@ -9,6 +9,7 @@ import { exportToCsv } from '@/lib/export';
 import { useGetWishlistInsights } from '@/services/wishlist/hook';
 import { WishlistAggregate } from '@/services/wishlist/types';
 import { toast } from 'sonner';
+import { useDashboardAccess } from '@/context/DashboardAccessContext';
 
 // Adapter to match WishlistTable expected props
 const adaptToTableItem = (item: WishlistAggregate) => ({
@@ -21,6 +22,7 @@ const adaptToTableItem = (item: WishlistAggregate) => ({
 });
 
 export default function WishlistInsightsPage() {
+  const access = useDashboardAccess();
   const { data: insightsData, isLoading: loading, error } = useGetWishlistInsights({ page: 1, limit: 100 });
 
   const data = insightsData?.data?.map(adaptToTableItem) || [];
@@ -47,12 +49,14 @@ export default function WishlistInsightsPage() {
             <Download className="mr-2 h-4 w-4" />
             Export
           </Button>
-          <Link href="/dashboard/campaigns/create?from=wishlist" className="flex-1 sm:flex-none">
-            <Button className="w-full text-xs sm:text-sm">
-              <PlusCircle className="mr-2 h-4 w-4" />
-              Create Campaign
-            </Button>
-          </Link>
+          {access.canAccessPage('business.campaigns.create') && (
+            <Link href="/dashboard/campaigns/create?from=wishlist" className="flex-1 sm:flex-none">
+              <Button className="w-full text-xs sm:text-sm">
+                <PlusCircle className="mr-2 h-4 w-4" />
+                Create Campaign
+              </Button>
+            </Link>
+          )}
         </div>
       </div>
       

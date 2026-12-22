@@ -11,7 +11,6 @@ import {
   Category,
   Subcategory,
   BusinessProfile,
-  UpdateBusinessProfileDto,
   BusinessMonthlyBalance,
   TierUsageResponse,
   BusinessSetupStatus,
@@ -195,19 +194,6 @@ export const useGetBusinessProfile = (
     queryKey: ['businessProfile', businessId],
     queryFn: () => getBusinessProfile(businessId),
     ...(queryOptions as any)
-  });
-};
-
-const updateBusinessProfile = async (updateData: UpdateBusinessProfileDto, businessId?: string): Promise<BusinessProfile> => {
-  const { data } = await api.patch('/business/profile', updateData, { params: { businessId } });
-  return data;
-};
-
-export const useUpdateBusinessProfile = (businessId?: string) => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (updateData: UpdateBusinessProfileDto) => updateBusinessProfile(updateData, businessId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['businessProfile', businessId] }),
   });
 };
 

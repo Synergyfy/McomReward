@@ -133,7 +133,13 @@ export function clearAuthCookies(): void {
  * Decode a JWT payload without verifying the signature. Used only to decide
  * whether the access token should be refreshed proactively.
  */
-function decodeJwtPayload(token: string): { exp?: number } | null {
+function decodeJwtPayload(token: string): {
+  exp?: number;
+  sub?: string;
+  role?: string;
+  username?: string;
+  email?: string;
+} | null {
   try {
     const [, payload] = token.split('.');
     if (!payload) return null;
@@ -150,6 +156,21 @@ function decodeJwtPayload(token: string): { exp?: number } | null {
   } catch {
     return null;
   }
+}
+
+/** Decoded (unverified) identity claims for query-keying/UI hints only. */
+export function getAccessTokenPayload() {
+  const token = getAccessToken();
+  if (!token) return null;
+  return decodeJwtPayload(token);
+}
+
+/** Access token claims, falling back to the refresh token while refreshing. */
+export function getSessionTokenPayload() {
+  const access = getAccessTokenPayload();
+  if (access) return access;
+  const refresh = getRefreshToken();
+  return refresh ? decodeJwtPayload(refresh) : null;
 }
 
 /**

@@ -47,6 +47,12 @@ export default function AdminSidebar({ isOpen }: AdminSidebarProps) {
           </Link>
         </li>
         <li>
+          <Link href="/admin/dashboard-access" className={linkClasses("/admin/dashboard-access")}>
+            <ShieldHalf className="mr-3" />
+            Dashboard Access
+          </Link>
+        </li>
+        <li>
           <Link href="/admin/rewards" className={linkClasses("/admin/rewards")}>
             <Award className="mr-3" />
             Rewards

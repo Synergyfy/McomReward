@@ -31,8 +31,10 @@ import LoadingSpinner from '@/components/ui/Loading';
 import DealItem from '@/components/dashboard/deals/DealItem';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { useDashboardAccess } from '@/context/DashboardAccessContext';
 
 export default function DealsPage() {
+  const access = useDashboardAccess();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'approved' | 'declined' | 'flagged'>('all');
   const [typeFilter, setTypeFilter] = useState<string>('all');
@@ -113,12 +115,14 @@ export default function DealsPage() {
             Create, monitor, and optimize your business offers to drive customer engagement.
           </p>
         </div>
-        <Link href="/dashboard/deals/create">
-          <Button className="h-14 px-8 rounded-2xl shadow-xl shadow-primary/20 hover:shadow-2xl hover:shadow-primary/30 transition-all duration-300 font-bold text-base gap-2">
-            <PlusCircle className="h-5 w-5" />
-            Create New Deal
-          </Button>
-        </Link>
+        {access.canAccessPage('business.deals.create') && (
+          <Link href="/dashboard/deals/create">
+            <Button className="h-14 px-8 rounded-2xl shadow-xl shadow-primary/20 hover:shadow-2xl hover:shadow-primary/30 transition-all duration-300 font-bold text-base gap-2">
+              <PlusCircle className="h-5 w-5" />
+              Create New Deal
+            </Button>
+          </Link>
+        )}
       </div>
 
       {/* Stats Grid */}

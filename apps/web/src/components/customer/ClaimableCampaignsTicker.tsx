@@ -77,7 +77,7 @@ export const ClaimableCampaignsTicker = () => {
                     {campaign.name}
                   </h4>
                   <p className="text-[11px] sm:text-xs text-gray-500 mt-0.5 line-clamp-1 sm:line-clamp-2 h-4 sm:h-8">
-                    {campaign.campaign_message || 'Available to claim now.'}
+                    {campaign.campaign_message || campaign.campaignMessage || 'Available to claim now.'}
                   </p>
                 </div>
               </div>

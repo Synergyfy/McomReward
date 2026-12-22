@@ -5,13 +5,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { PlusCircle, CheckCircle, Landmark, TrendingUp, ChevronLeft, ChevronRight, Search, Filter, RefreshCw, User } from 'lucide-react';
+import { PlusCircle, Landmark, TrendingUp, ChevronLeft, ChevronRight, Search, Filter, RefreshCw } from 'lucide-react';
 import { FeedbackDialog } from '@/components/ui/feedback-dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { AddEditPlanModal } from '@/components/admin/financials/AddEditPlanModal';
-import { PlanTypeSelectionModal } from '@/components/admin/financials/PlanTypeSelectionModal';
 import { Bar, BarChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, Legend } from 'recharts';
-import { useGetTiers, useDeleteTier, useGetPaymentHistory, useGetPointPackages, useDeletePointPackage } from '@/services/financials';
+import { useGetPaymentHistory, useGetPointPackages, useDeletePointPackage } from '@/services/financials';
 import { PaymentHistoryItem, PointPackage } from '@/services/financials/types';
 import { Tier } from '@/services/financials/types';
 import { AddEditPointPackageModal } from '@/components/admin/financials/AddEditPointPackageModal';
@@ -20,8 +18,6 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { SeasonManagement } from '@/components/admin/financials/SeasonManagement';
 import { PaymentHistorySearchParams } from '@/services/financials/types';
-import { ManualOverrideModal } from '@/components/admin/tier-badge-control/ManualOverrideModal';
-import { useOverrideBusinessTier, useOverrideCustomerBadge } from '@/services/progression/hook';
 import {
   useGetEscrows,
   useUpdateEscrowStatus,
@@ -72,15 +68,8 @@ export default function FinancialsPage() {
   const revenueOverTime = analyticsData?.revenueOverTime ?? [];
   const payoutsVsSubscriptions = analyticsData?.payoutsVsSubscriptions ?? [];
 
-  const { data: plans, isLoading: isLoadingPlans, error: plansError } = useGetTiers();
-  const deleteTierMutation = useDeleteTier();
-
   const { data: pointPackages, isLoading: isLoadingPointPackages, error: pointPackagesError } = useGetPointPackages(1, 10);
   const deletePointPackageMutation = useDeletePointPackage();
-
-  // Override mutations for manual tier/badge override
-  const { mutate: overrideTier } = useOverrideBusinessTier();
-  const { mutate: overrideBadge } = useOverrideCustomerBadge();
 
   const handleFilterChange = (key: keyof PaymentHistorySearchParams, value: any) => {
     setPaymentFilters(prev => ({ ...prev, [key]: value, page: 1 }));
@@ -118,60 +107,9 @@ export default function FinancialsPage() {
     setShowFeedbackDialog(true);
   };
 
-  // State for Add/Edit Plan Modal
-  const [showAddEditPlanModal, setShowAddEditPlanModal] = useState(false);
-  const [showPlanTypeSelectionModal, setShowPlanTypeSelectionModal] = useState(false);
-  const [currentEditPlan, setCurrentEditPlan] = useState<Tier | undefined>(undefined);
-  const [selectedPlanType, setSelectedPlanType] = useState<'standard' | 'seasonal'>('standard');
-  const [planTypeFilter, setPlanTypeFilter] = useState<'all' | 'standard' | 'seasonal'>('all');
-
   // State for Add/Edit Point Package Modal
   const [showAddEditPointPackageModal, setShowAddEditPointPackageModal] = useState(false);
   const [currentEditPointPackage, setCurrentEditPointPackage] = useState<PointPackage | undefined>(undefined);
-
-  // State for Manual Override Modal
-  const [showManualOverrideModal, setShowManualOverrideModal] = useState(false);
-
-  // Filter plans by type
-  const filteredPlans = plans?.filter(plan => {
-    if (planTypeFilter === 'all') return true;
-    return plan.type === planTypeFilter;
-  }) || [];
-
-  const handleAddEditPlan = (plan?: Tier) => {
-    setCurrentEditPlan(plan);
-    if (plan) {
-      // Editing: use the plan's existing type, skip selection modal
-      setSelectedPlanType(plan.type || 'standard');
-      setShowAddEditPlanModal(true);
-    } else {
-      // Creating: show type selection modal
-      setShowPlanTypeSelectionModal(true);
-    }
-  };
-
-  const handlePlanTypeSelected = (type: 'standard' | 'seasonal') => {
-    setSelectedPlanType(type);
-    setShowPlanTypeSelectionModal(false);
-    setShowAddEditPlanModal(true);
-  };
-
-  const handleSavePlan = (savedPlan: Tier) => {
-    setShowAddEditPlanModal(false);
-    handleShowFeedback(
-      currentEditPlan ? "Plan Updated" : "Plan Added",
-      `Subscription Plan "${savedPlan.name}" has been successfully ${currentEditPlan ? 'updated' : 'added'}.`
-    );
-  };
-
-  const handleDeletePlan = async (planId: string) => {
-    try {
-      await deleteTierMutation.mutateAsync(planId);
-      handleShowFeedback("Plan Deleted", `Subscription Plan ${planId} has been deleted.`);
-    } catch (error) {
-      handleShowFeedback("Error", `There was an error deleting plan ${planId}.`, 'OK');
-    }
-  };
 
   const handleAddEditPointPackage = (pkg?: PointPackage) => {
     setCurrentEditPointPackage(pkg);
@@ -223,20 +161,6 @@ export default function FinancialsPage() {
     );
   };
 
-  const handleManualOverride = (userId: string, newLevelId: string, type: 'tier' | 'badge') => {
-    if (type === 'tier') {
-      overrideTier({ businessId: userId, tierId: newLevelId }, {
-        onSuccess: () => handleShowFeedback("Override Applied", `Business Tier updated for ${userId}.`),
-        onError: () => handleShowFeedback("Error", "Failed to override tier.")
-      });
-    } else {
-      overrideBadge({ participantId: userId, badgeId: newLevelId }, {
-        onSuccess: () => handleShowFeedback("Override Applied", `Customer Badge updated for ${userId}.`),
-        onError: () => handleShowFeedback("Error", "Failed to override badge.")
-      });
-    }
-  };
-
   const getStatusBadgeVariant = (status: string) => {
     switch (status) {
       case 'completed':
@@ -266,7 +190,7 @@ export default function FinancialsPage() {
         <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
           <Landmark className="h-8 w-8" /> Financials
         </h1>
-        <p className="text-muted-foreground">Manage payment history, escrow, subscriptions, and payouts.</p>
+        <p className="text-muted-foreground">Manage payment history, escrow, seasons, point packages, and payouts.</p>
       </div>
 
       <Card>
@@ -305,7 +229,6 @@ export default function FinancialsPage() {
         <TabsList>
           <TabsTrigger value="payment-history">Payment History</TabsTrigger>
           <TabsTrigger value="escrow-management">Escrow Management</TabsTrigger>
-          <TabsTrigger value="subscription-plans">Subscription Plans</TabsTrigger>
           <TabsTrigger value="seasons">Seasons</TabsTrigger>
           <TabsTrigger value="payout-requests">Payout Requests</TabsTrigger>
           <TabsTrigger value="point-packages">Point Packages</TabsTrigger>
@@ -548,71 +471,6 @@ export default function FinancialsPage() {
           </Card>
         </TabsContent>
 
-        {/* Subscription Plans Tab */}
-        <TabsContent value="subscription-plans">
-          <Card>
-            <CardHeader>
-              <div className="flex justify-between items-center">
-                <CardTitle>Subscription Plans</CardTitle>
-                <Button onClick={() => handleAddEditPlan()}><PlusCircle className="mr-2 h-4 w-4" /> Create New Plan</Button>
-              </div>
-              {/* Plan Type Filter */}
-              <Tabs value={planTypeFilter} onValueChange={(v) => setPlanTypeFilter(v as 'all' | 'standard' | 'seasonal')} className="mt-4">
-                <TabsList>
-                  <TabsTrigger value="all">All Plans</TabsTrigger>
-                  <TabsTrigger value="standard">Standard Plans</TabsTrigger>
-                  <TabsTrigger value="seasonal">Seasonal Plans</TabsTrigger>
-                </TabsList>
-              </Tabs>
-            </CardHeader>
-            <CardContent className="grid gap-6 sm:grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
-              {isLoadingPlans && <p>Loading plans...</p>}
-              {plansError && <p>Error loading plans.</p>}
-              {!isLoadingPlans && !plansError && filteredPlans.length === 0 && (
-                <p className="text-muted-foreground col-span-full text-center py-8">No {planTypeFilter === 'all' ? '' : planTypeFilter} plans found.</p>
-              )}
-              {filteredPlans.map((plan) => (
-                <Card key={plan.id}>
-                  <CardHeader>
-                    <CardTitle className="flex justify-between items-center">
-                      {plan.name}
-                      <Badge variant={plan.type === 'seasonal' ? 'secondary' : 'outline'} className="ml-2">
-                        {plan.type === 'seasonal' ? 'Seasonal' : 'Standard'}
-                      </Badge>
-                    </CardTitle>
-                    <div className="text-3xl font-bold">£{plan.monthlyPrice}<span className="text-sm font-normal text-muted-foreground">/month</span></div>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <ul className="space-y-2">
-                      {plan.features.map((feature, index) => (
-                        <li key={index} className="flex items-center gap-2">
-                          <CheckCircle className="h-4 w-4 text-green-500" />
-                          <span>{feature}</span>
-                        </li>
-                      ))}
-                    </ul>
-                    <div className="flex gap-2 mt-4">
-                      <Button className="flex-1" onClick={() => handleAddEditPlan(plan)}>Edit</Button>
-                      <Button className="flex-1" variant="destructive" onClick={() => handleDeletePlan(plan.id)}>Delete</Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </CardContent>
-          </Card>
-
-          {/* Manual User Override Section */}
-          <Card className="mt-6">
-            <CardHeader>
-              <CardTitle>Manual User Override</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              <p className="text-muted-foreground">Manually promote or demote any user&apos;s tier or badge level.</p>
-              <Button onClick={() => setShowManualOverrideModal(true)}><User className="mr-2 h-4 w-4" /> Open Override Tool</Button>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
         {/* Seasons Tab */}
         <TabsContent value="seasons">
           <SeasonManagement />
@@ -718,33 +576,12 @@ export default function FinancialsPage() {
         </TabsContent>
       </Tabs>
 
-      <AddEditPlanModal
-        isOpen={showAddEditPlanModal}
-        onClose={() => setShowAddEditPlanModal(false)}
-        initialData={currentEditPlan}
-        onSave={handleSavePlan}
-        onShowFeedback={handleShowFeedback}
-        planType={selectedPlanType}
-      />
-
-      <PlanTypeSelectionModal
-        isOpen={showPlanTypeSelectionModal}
-        onClose={() => setShowPlanTypeSelectionModal(false)}
-        onSelectType={handlePlanTypeSelected}
-      />
-
       <AddEditPointPackageModal
         isOpen={showAddEditPointPackageModal}
         onClose={() => setShowAddEditPointPackageModal(false)}
         initialData={currentEditPointPackage}
         onSave={handleSavePointPackage}
         onShowFeedback={handleShowFeedback}
-      />
-
-      <ManualOverrideModal
-        isOpen={showManualOverrideModal}
-        onClose={() => setShowManualOverrideModal(false)}
-        onOverride={handleManualOverride}
       />
 
       <FeedbackDialog

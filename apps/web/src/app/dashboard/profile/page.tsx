@@ -1,451 +1,376 @@
 'use client';
 
-import { useState, useRef, useEffect, ChangeEvent } from 'react';
-import { Camera, Mail, Phone, MapPin, Building2, Link as LinkIcon } from 'lucide-react';
-import TierBadge, { TierName } from "@/components/ui/tierBadge";
-import Image from 'next/image';
-import BrandingManager from '@/components/dashboard/profile/BrandingManager';
-import { useGetBusinessProfile, useUpdateBusinessProfile, useGetSectors, useGetCategories, useGetSubcategories } from '@/services/business/hook';
-import { useGetMySubscription } from '@/services/tiers/hook';
-import { BusinessProfile, UpdateBusinessProfileDto } from '@/services/business/types';
-import { useUploadToCloudinary } from '@/services/upload/hook';
-import { toast } from 'sonner';
-import { ImageCropper } from '@/components/ui/image-cropper';
+import React from 'react';
+import {
+  Building2,
+  CalendarDays,
+  Clock,
+  ExternalLink,
+  Globe2,
+  Link2,
+  Loader2,
+  Mail,
+  MapPin,
+  Phone,
+  RefreshCw,
+  ShieldCheck,
+  Tag,
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { useGetBusinessProfile } from '@/services/business/hook';
+
+function displayValue(value?: string | null) {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : 'Not specified';
+}
+
+function externalHref(value?: string | null) {
+  const trimmed = value?.trim();
+  if (!trimmed) return null;
+  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+}
+
+function formatBusinessHours(value?: string | null) {
+  const trimmed = value?.trim();
+  if (!trimmed) return [];
+  return trimmed
+    .split(/\s*,\s*(?=[A-Z][a-z]+:)/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+function InfoRow({
+  icon: Icon,
+  label,
+  value,
+  hint,
+  children,
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+  value?: string | null;
+  hint?: string;
+  children?: React.ReactNode;
+}) {
+  const fallback = !value?.trim();
+  return (
+    <div>
+      <p className="mb-1.5 text-xs font-bold uppercase tracking-widest text-gray-400">
+        {label}
+      </p>
+      {children ?? (
+        <div className="flex items-start gap-2.5">
+          <Icon className="mt-0.5 h-4 w-4 shrink-0 text-gray-300" />
+          <span
+            className={`text-sm ${
+              fallback ? 'font-medium italic text-gray-400' : 'font-semibold text-gray-800'
+            }`}
+          >
+            {displayValue(value)}
+          </span>
+        </div>
+      )}
+      {hint && <p className="mt-1.5 text-[11px] text-gray-400">{hint}</p>}
+    </div>
+  );
+}
 
 export default function BusinessProfilePage() {
-  const [editing, setEditing] = useState(false);
-  const [form, setForm] = useState<Partial<BusinessProfile> & {
-    businessName?: string;
-    categoryName?: string;
-    whatsapp?: string;
-    instagram?: string;
-    sectorId?: string;
-    categoryId?: string;
-    subCategoryId?: string;
-  }>({});
+  const { data: profile, isLoading, isError, isFetching, refetch } = useGetBusinessProfile();
 
-  const [profileImageFile, setProfileImageFile] = useState<File | null>(null);
-  const [bannerFile, setBannerFile] = useState<File | null>(null);
-  const [isUploading, setIsUploading] = useState(false);
-  const [cropImage, setCropImage] = useState<string | null>(null);
-  const [isCropping, setIsCropping] = useState(false);
-  const [activeCropField, setActiveCropField] = useState<'profileImage' | 'banner' | null>(null);
+  const centralHubBase = (
+    process.env.NEXT_PUBLIC_CENTRAL_HUB_URL ||
+    process.env.NEXT_PUBLIC_MCOM_SOLUTIONS_URL ||
+    'http://localhost:3000'
+  ).replace(/\/$/, '');
+  const centralProfileUrl = `${centralHubBase}/dashboard/business-profile`;
 
-  const { data: profile, isLoading: isLoadingProfile, isError: isErrorProfile } = useGetBusinessProfile();
-  const { data: subscription, isLoading: isLoadingSubscription, isError: isErrorSubscription } = useGetMySubscription();
-  const { mutate: updateProfile, isPending: isUpdating } = useUpdateBusinessProfile();
-  const { mutateAsync: uploadToCloudinary } = useUploadToCloudinary();
+  if (isLoading) {
+    return (
+      <div className="mx-auto flex max-w-6xl flex-col items-center justify-center rounded-2xl border border-gray-200 bg-white px-6 py-20 shadow-sm">
+        <Loader2 className="mb-3 h-8 w-8 animate-spin text-orange-500" />
+        <p className="text-sm font-medium text-gray-500">Loading business profile...</p>
+      </div>
+    );
+  }
 
-  const { data: sectors } = useGetSectors();
-  const { data: categories } = useGetCategories(form.sectorId || "");
-  const { data: subcategories } = useGetSubcategories(form.categoryId || "");
+  if (isError || !profile) {
+    return (
+      <div className="mx-auto max-w-6xl rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">
+        <p className="font-semibold">Could not load your business profile.</p>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => refetch()}
+          className="mt-4 rounded-xl border-red-200 bg-white text-red-700 hover:bg-red-100"
+        >
+          <RefreshCw className="h-4 w-4" />
+          Try again
+        </Button>
+      </div>
+    );
+  }
 
-  // Initialize form once
-  useEffect(() => {
-    if (profile && Object.keys(form).length === 0) {
-      const instagram = profile.socialMedia?.find(s => s.name?.toLowerCase() === 'instagram')?.link || '';
-      const whatsapp = profile.socialMedia?.find(s => s.name?.toLowerCase() === 'whatsapp')?.link || '';
-
-      setForm({
-        ...profile,
-        businessName: profile.name,
-        categoryName: profile.category?.name || 'N/A',
-        instagram,
-        whatsapp,
-        sectorId: profile.sector?.id,
-        categoryId: profile.category?.id,
-        subCategoryId: profile.subCategory?.id,
-      });
-    }
-  }, [profile]);
-
-  const profileImageInputRef = useRef<HTMLInputElement>(null);
-  const bannerInputRef = useRef<HTMLInputElement>(null);
-
-  const handleChange = (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-    const { name, value } = e.target;
-    setForm(prev => ({ ...prev, [name]: value }));
-  };
-
-  const handleSectorChange = (e: ChangeEvent<HTMLSelectElement>) => {
-    const value = e.target.value;
-    setForm(prev => ({
-      ...prev,
-      sectorId: value,
-      categoryId: "",
-      subCategoryId: ""
-    }));
-  };
-
-  const handleCategoryChange = (e: ChangeEvent<HTMLSelectElement>) => {
-    const value = e.target.value;
-    setForm(prev => ({
-      ...prev,
-      categoryId: value,
-      subCategoryId: ""
-    }));
-  };
-
-  const handleFileChange = (e: ChangeEvent<HTMLInputElement>, field: 'profileImage' | 'banner') => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setCropImage(reader.result as string);
-      setActiveCropField(field);
-      setIsCropping(true);
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
-  };
-
-  const handleCropComplete = async (croppedBlob: Blob) => {
-    if (!activeCropField) return;
-
-    const fileName = activeCropField === 'profileImage' ? 'profile.jpg' : 'banner.jpg';
-    const croppedFile = new File([croppedBlob], fileName, { type: 'image/jpeg' });
-    const url = URL.createObjectURL(croppedBlob);
-
-    if (activeCropField === 'profileImage') {
-      setProfileImageFile(croppedFile);
-      setForm(prev => ({ ...prev, profileImage: url }));
-    } else {
-      setBannerFile(croppedFile);
-      setForm(prev => ({ ...prev, banner: url }));
-    }
-
-    setIsCropping(false);
-    setCropImage(null);
-    setActiveCropField(null);
-  };
-
-  const handleSave = async () => {
-    if (!profile) return;
-
-    setIsUploading(true);
-    try {
-      const payload: UpdateBusinessProfileDto = {};
-
-      if (form.businessName !== profile.name) payload.name = form.businessName;
-      if (form.email !== profile.email) payload.email = form.email;
-      if (form.phone !== profile.phone) payload.phone = form.phone;
-      if (form.address !== profile.address) payload.address = form.address;
-      if (form.description !== profile.description) payload.description = form.description;
-      if (form.website !== profile.website) payload.website = form.website;
-
-      if (profileImageFile) {
-        const { secure_url } = await uploadToCloudinary({ file: profileImageFile, folder: 'business' });
-        payload.profile_image = secure_url;
-      }
-
-      if (bannerFile) {
-        const { secure_url } = await uploadToCloudinary({ file: bannerFile, folder: 'business' });
-        payload.banner = secure_url;
-      }
-
-      // Fix: Only send UUID strings if they exist. Do not send objects or empty strings.
-      if (form.sectorId !== profile.sector?.id && form.sectorId) {
-        payload.sector = form.sectorId;
-      }
-
-      if (form.categoryId !== profile.category?.id && form.categoryId) {
-        payload.category = form.categoryId;
-      }
-
-      if (form.subCategoryId !== profile.subCategory?.id && form.subCategoryId) {
-        payload.subCategory = form.subCategoryId;
-      }
-
-      const originalInstagram = profile.socialMedia?.find(s => s.name?.toLowerCase() === 'instagram')?.link || '';
-      const originalWhatsapp = profile.socialMedia?.find(s => s.name?.toLowerCase() === 'whatsapp')?.link || '';
-      if (form.instagram !== originalInstagram || form.whatsapp !== originalWhatsapp) {
-        const socialMedia = [];
-        if (form.whatsapp) socialMedia.push({ name: 'whatsapp', link: form.whatsapp });
-        if (form.instagram) socialMedia.push({ name: 'instagram', link: form.instagram });
-        payload.socialMedia = socialMedia;
-      }
-
-      if (Object.keys(payload).length > 0) {
-        updateProfile(payload, {
-          onSuccess: () => {
-            setEditing(false);
-            setProfileImageFile(null);
-            setBannerFile(null);
-            toast.success('Profile updated successfully');
-          },
-          onError: (error: any) => {
-            console.error('Failed to update profile:', error);
-            // Enhanced error message handling for better debugging
-            const errorMessage = error.response?.data?.message
-              ? (Array.isArray(error.response.data.message)
-                ? error.response.data.message.join(', ')
-                : error.response.data.message)
-              : 'Failed to update profile';
-            toast.error(errorMessage);
-          },
-        });
-      } else {
-        setEditing(false);
-      }
-    } catch (error) {
-      console.error('Error saving profile:', error);
-      toast.error('Failed to save profile');
-    } finally {
-      setIsUploading(false);
-    }
-  };
-
-  if (isLoadingProfile || isLoadingSubscription) return <div>Loading...</div>;
-  if (isErrorProfile || isErrorSubscription) return <div>Error loading profile data.</div>;
-
-  const plan = (subscription?.tier?.name || 'starter').toLowerCase();
-  const tierName = subscription?.tier?.name as TierName | undefined;
+  const businessHours = formatBusinessHours(profile.openingHours);
+  const websiteHref = externalHref(profile.website);
+  const logoUrl = profile.logoUrl || profile.profileImage;
+  const bannerUrl = profile.bannerUrl || profile.banner;
 
   return (
-    <div className="max-w-5xl mx-auto bg-white rounded-2xl shadow-sm mt-8 p-4 md:p-6">
+    <div className="mx-auto max-w-6xl space-y-6">
       {/* Header */}
-      <div className="flex flex-col md:flex-row items-center justify-between border-b border-gray-100 pb-6 mb-8">
-        <div className="flex items-center gap-6">
-          <div className="relative">
-            <Image
-              src={form.profileImage || 'https://via.placeholder.com/96'}
-              alt="Business Logo"
-              className="w-24 h-24 rounded-full object-cover border-4 border-orange-500 shadow-md"
-              width={96}
-              height={96}
-            />
-            {editing && (
-              <>
-                <input
-                  type="file"
-                  ref={profileImageInputRef}
-                  className="hidden"
-                  accept="image/*"
-                  onChange={(e) => handleFileChange(e, 'profileImage')}
-                />
-                <button
-                  onClick={() => profileImageInputRef.current?.click()}
-                  className="absolute bottom-1 right-1 bg-orange-500 text-white p-1.5 rounded-full hover:bg-orange-600 transition"
-                  title="Change logo"
-                >
-                  <Camera size={16} />
-                </button>
-              </>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900 md:text-3xl">Business Profile</h1>
+          <p className="mt-1 text-sm text-gray-500">
+            Read-only view of your business details, synced automatically from MCOM Central Hub.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => refetch()}
+            disabled={isFetching}
+            className="h-9 gap-2 rounded-xl border-gray-200 bg-white"
+          >
+            <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
+            {isFetching ? 'Syncing...' : 'Refresh'}
+          </Button>
+          <Button
+            asChild
+            size="sm"
+            className="h-9 gap-2 rounded-xl bg-orange-500 text-white hover:bg-orange-600"
+          >
+            <a href={centralProfileUrl} target="_blank" rel="noopener noreferrer">
+              <ExternalLink className="h-4 w-4" />
+              Edit in Central Hub
+            </a>
+          </Button>
+        </div>
+      </div>
+
+      {/* Read-only notice */}
+      <div className="flex items-start gap-3 rounded-2xl border border-orange-200 bg-orange-50/70 px-4 py-3">
+        <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-orange-500" />
+        <p className="text-xs leading-relaxed text-orange-900 sm:text-sm">
+          Your business profile is managed in <strong>MCOM Central Hub</strong>. Updates made there
+          automatically sync here. Profile editing is disabled in MCOM Rewards.
+        </p>
+      </div>
+
+      {/* Identity card */}
+      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+        {bannerUrl && (
+          <div className="h-40 w-full overflow-hidden bg-gray-100 sm:h-52">
+            <img src={bannerUrl} alt={`${profile.name || 'Business'} cover`} className="h-full w-full object-cover" />
+          </div>
+        )}
+        <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:p-6">
+          <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-gray-200 bg-gray-50 shadow-sm">
+            {logoUrl ? (
+              <img src={logoUrl} alt={`${profile.name || 'Business'} logo`} className="h-full w-full bg-white object-contain p-1.5" />
+            ) : (
+              <Building2 className="h-8 w-8 text-orange-500" />
             )}
           </div>
-          <div>
-            <h1 className="text-2xl font-bold text-gray-800">{form.businessName}</h1>
-            <p className="text-gray-500">{form.categoryName}</p>
-            <div className="mt-2">
-              {tierName ? <TierBadge tier={tierName} /> :
-                <span className="inline-flex items-center px-3 py-1 bg-gray-100 text-gray-500 rounded-full text-sm font-medium">N/A</span>}
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-2xl font-bold text-gray-900">{profile.name || 'Business Name'}</h2>
+              {profile.businessType && (
+                <span className="rounded-full border border-orange-200 bg-orange-50 px-2.5 py-0.5 text-xs font-semibold capitalize text-orange-600">
+                  {profile.businessType}
+                </span>
+              )}
+            </div>
+            {profile.description && (
+              <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-gray-500">
+                {profile.description}
+              </p>
+            )}
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {profile.centralProfileSyncedAt ? (
+                <>
+                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                    <ShieldCheck className="h-3 w-3" />
+                    Synced from Central Hub
+                  </span>
+                  <span className="text-xs text-gray-400">
+                    Updated {new Date(profile.centralProfileSyncedAt).toLocaleString()}
+                  </span>
+                </>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700">
+                  Central Hub profile not synced
+                </span>
+              )}
             </div>
           </div>
         </div>
-        <button
-          onClick={() => (editing ? handleSave() : setEditing(true))}
-          disabled={isUpdating || isUploading}
-          className={`mt-4 md:mt-0 px-6 py-2 rounded-full font-semibold transition ${editing ? 'bg-green-600 text-white hover:bg-green-700' : 'bg-orange-500 text-white hover:bg-orange-600'} disabled:opacity-50`}
-        >
-          {isUploading ? 'Uploading...' : isUpdating ? 'Saving...' : editing ? 'Save Changes' : 'Edit Profile'}
-        </button>
       </div>
 
-      {/* Banner */}
-      <div className="mb-8 relative h-48 w-full rounded-lg overflow-hidden shadow-md">
-        <Image
-          src={form.banner || 'https://via.placeholder.com/800x200'}
-          alt="Business Banner"
-          layout="fill"
-          objectFit="cover"
-        />
-        {editing && (
-          <>
-            <input
-              type="file"
-              ref={bannerInputRef}
-              className="hidden"
-              accept="image/*"
-              onChange={(e) => handleFileChange(e, 'banner')}
+      {/* Information cards */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        {/* Business Information */}
+        <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
+          <h3 className="mb-6 flex items-center gap-2 text-base font-bold text-gray-900">
+            <Building2 className="h-5 w-5 text-orange-500" />
+            Business Information
+          </h3>
+          <div className="space-y-5">
+            <InfoRow
+              icon={Building2}
+              label="Industry"
+              value={profile.industry || profile.sector?.name}
             />
-            <button
-              onClick={() => bannerInputRef.current?.click()}
-              className="absolute bottom-2 right-2 bg-white text-gray-800 px-3 py-1.5 rounded-lg hover:bg-gray-100 transition shadow-md flex items-center"
+            <InfoRow
+              icon={Tag}
+              label="Category"
+              value={profile.categoryLabel || profile.category?.name}
+            />
+            {(profile.subCategoryLabel || profile.subCategory?.name) && (
+              <InfoRow
+                icon={Tag}
+                label="Subcategory"
+                value={profile.subCategoryLabel || profile.subCategory?.name}
+              />
+            )}
+            <InfoRow icon={Globe2} label="Country" value={profile.country} />
+
+            <InfoRow
+              icon={Clock}
+              label="Business Hours"
+              value={profile.openingHours}
             >
-              <Camera size={16} className="mr-2" />
-              Change Banner
-            </button>
-          </>
-        )}
-      </div>
+              {businessHours.length > 0 ? (
+                <div className="space-y-1">
+                  {businessHours.map((line) => (
+                    <div key={line} className="flex items-start gap-2.5">
+                      <Clock className="mt-0.5 h-4 w-4 shrink-0 text-gray-300" />
+                      <span className="text-sm font-semibold text-gray-800">{line}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex items-start gap-2.5">
+                  <Clock className="mt-0.5 h-4 w-4 shrink-0 text-gray-300" />
+                  <span className="text-sm font-medium italic text-gray-400">Not specified</span>
+                </div>
+              )}
+            </InfoRow>
 
-      {/* Form */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Business Name */}
-        <div>
-          <label className="block text-sm font-medium text-gray-600 mb-1">
-            <Building2 size={14} className="inline mr-1 text-orange-500" />
-            Business Name
-          </label>
-          <input
-            type="text"
-            name="businessName"
-            value={form.businessName || ''}
-            onChange={handleChange}
-            disabled={!editing}
-            className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-400 disabled:bg-gray-50"
-          />
-        </div>
-
-        {/* Sector */}
-        {editing && (
-          <>
-            <div>
-              <label className="block text-sm font-medium text-gray-600 mb-1">
-                <Building2 size={14} className="inline mr-1 text-orange-500" />
-                Sector
-              </label>
-              <select
-                name="sectorId"
-                value={form.sectorId || ''}
-                onChange={handleSectorChange}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-400"
-              >
-                <option value="">Select a sector</option>
-                {sectors?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-600 mb-1">
-                <Building2 size={14} className="inline mr-1 text-orange-500" />
-                Category
-              </label>
-              <select
-                name="categoryId"
-                value={form.categoryId || ''}
-                onChange={handleCategoryChange}
-                disabled={!form.sectorId}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-400 disabled:bg-gray-50"
-              >
-                <option value="">Select a category</option>
-                {categories?.data?.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-600 mb-1">
-                <Building2 size={14} className="inline mr-1 text-orange-500" />
-                Subcategory
-              </label>
-              <select
-                name="subCategoryId"
-                value={form.subCategoryId || ''}
-                onChange={handleChange}
-                disabled={!form.categoryId}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-400 disabled:bg-gray-50"
-              >
-                <option value="">Select a subcategory</option>
-                {subcategories?.data?.map(sc => <option key={sc.id} value={sc.id}>{sc.name}</option>)}
-              </select>
-            </div>
-          </>
-        )}
-        {!editing && (
-          <div>
-            <label className="block text-sm font-medium text-gray-600 mb-1">
-              <Building2 size={14} className="inline mr-1 text-orange-500" />
-              Category
-            </label>
-            <input type="text" name="categoryName" value={form.categoryName || ''} disabled className="w-full border border-gray-300 rounded-lg px-3 py-2 disabled:bg-gray-50" />
+            <InfoRow
+              icon={MapPin}
+              label="Business Address"
+              value={profile.address}
+            />
+            <InfoRow
+              icon={MapPin}
+              label="Postcode (UK only)"
+              value={profile.postalCode}
+              hint="Used to match you with nearby agents, consultants and account managers."
+            />
           </div>
-        )}
-
-        {/* Email */}
-        <div>
-          <label className="block text-sm font-medium text-gray-600 mb-1">
-            <Mail size={14} className="inline mr-1 text-orange-500" />
-            Email
-          </label>
-          <input type="email" name="email" value={form.email || ''} onChange={handleChange} disabled={!editing} className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-400 disabled:bg-gray-50" />
         </div>
 
-        {/* Phone */}
-        <div>
-          <label className="block text-sm font-medium text-gray-600 mb-1">
-            <Phone size={14} className="inline mr-1 text-orange-500" />
-            Phone
-          </label>
-          <input type="text" name="phone" value={form.phone || ''} onChange={handleChange} disabled={!editing} className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-400 disabled:bg-gray-50" />
-        </div>
+        {/* Contact Details */}
+        <div className="h-fit rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
+          <h3 className="mb-6 flex items-center gap-2 text-base font-bold text-gray-900">
+            <Phone className="h-5 w-5 text-orange-500" />
+            Contact Details
+          </h3>
+          <div className="space-y-5">
+            <InfoRow icon={Mail} label="Email Address" value={profile.email}>
+              {profile.email ? (
+                <a
+                  href={`mailto:${profile.email}`}
+                  className="flex items-start gap-2.5 text-sm font-semibold text-gray-800 hover:text-orange-600"
+                >
+                  <Mail className="mt-0.5 h-4 w-4 shrink-0 text-gray-300" />
+                  <span className="break-all">{profile.email}</span>
+                </a>
+              ) : (
+                <div className="flex items-start gap-2.5">
+                  <Mail className="mt-0.5 h-4 w-4 shrink-0 text-gray-300" />
+                  <span className="text-sm font-medium italic text-gray-400">Not specified</span>
+                </div>
+              )}
+            </InfoRow>
 
-        {/* Address */}
-        <div className="md:col-span-2">
-          <label className="block text-sm font-medium text-gray-600 mb-1">
-            <MapPin size={14} className="inline mr-1 text-orange-500" />
-            Business Address
-          </label>
-          <input type="text" name="address" value={form.address || ''} onChange={handleChange} disabled={!editing} className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-400 disabled:bg-gray-50" />
-        </div>
+            <InfoRow icon={Phone} label="Phone Number" value={profile.phone}>
+              {profile.phone ? (
+                <a
+                  href={`tel:${profile.phone}`}
+                  className="flex items-start gap-2.5 text-sm font-semibold text-gray-800 hover:text-orange-600"
+                >
+                  <Phone className="mt-0.5 h-4 w-4 shrink-0 text-gray-300" />
+                  <span>{profile.phone}</span>
+                </a>
+              ) : (
+                <div className="flex items-start gap-2.5">
+                  <Phone className="mt-0.5 h-4 w-4 shrink-0 text-gray-300" />
+                  <span className="text-sm font-medium italic text-gray-400">Not specified</span>
+                </div>
+              )}
+            </InfoRow>
 
-        {/* Description */}
-        <div className="md:col-span-2">
-          <label className="block text-sm font-medium text-gray-600 mb-1">
-            <Building2 size={14} className="inline mr-1 text-orange-500" />
-            About Your Business
-          </label>
-          <textarea name="description" value={form.description || ''} onChange={handleChange} disabled={!editing} rows={4} className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-400 disabled:bg-gray-50 resize-none" />
-        </div>
+            <InfoRow icon={Link2} label="Website" value={profile.website}>
+              {websiteHref ? (
+                <a
+                  href={websiteHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-start gap-2.5 text-sm font-semibold text-orange-600 hover:underline"
+                >
+                  <Link2 className="mt-0.5 h-4 w-4 shrink-0 text-gray-300" />
+                  <span className="break-all">{profile.website}</span>
+                  <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                </a>
+              ) : (
+                <div className="flex items-start gap-2.5">
+                  <Link2 className="mt-0.5 h-4 w-4 shrink-0 text-gray-300" />
+                  <span className="text-sm font-medium italic text-gray-400">Not specified</span>
+                </div>
+              )}
+            </InfoRow>
 
-        {/* Website */}
-        <div>
-          <label className="block text-sm font-medium text-gray-600 mb-1">
-            <LinkIcon size={14} className="inline mr-1 text-orange-500" />
-            Website
-          </label>
-          <input type="text" name="website" value={form.website || ''} onChange={handleChange} disabled={!editing} className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-400 disabled:bg-gray-50" />
-        </div>
-
-        {/* WhatsApp */}
-        <div>
-          <label className="block text-sm font-medium text-gray-600 mb-1">
-            <Phone size={14} className="inline mr-1 text-orange-500" />
-            WhatsApp
-          </label>
-          <input type="text" name="whatsapp" value={form.whatsapp || ''} onChange={handleChange} disabled={!editing} className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-400 disabled:bg-gray-50" />
-        </div>
-
-        {/* Instagram */}
-        <div className="md:col-span-2">
-          <label className="block text-sm font-medium text-gray-600 mb-1">
-            <LinkIcon size={14} className="inline mr-1 text-orange-500" />
-            Instagram
-          </label>
-          <input type="text" name="instagram" value={form.instagram || ''} onChange={handleChange} disabled={!editing} className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-400 disabled:bg-gray-50" />
+            <div className="rounded-xl border border-dashed border-gray-200 bg-gray-50/60 p-4">
+              <p className="text-xs leading-relaxed text-gray-500">
+                Need to change any of these details? Update your business profile in MCOM Central
+                Hub and refresh this page.
+              </p>
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="mt-3 rounded-xl border-orange-200 bg-white text-orange-600 hover:bg-orange-50"
+              >
+                <a href={centralProfileUrl} target="_blank" rel="noopener noreferrer">
+                  <ExternalLink className="h-4 w-4" />
+                  Open Central Hub profile
+                </a>
+              </Button>
+            </div>
+          </div>
         </div>
       </div>
-
-      {/* Branding */}
-      {(plan === 'co-branded' || plan === 'white-label') && <BrandingManager />}
 
       {/* Footer */}
-      <div className="mt-10 pt-6 border-t border-gray-100 text-sm text-gray-500 flex flex-col md:flex-row items-center justify-between gap-4">
-        <p>Joined: {profile?.createdAt ? new Date(profile.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long' }) : 'N/A'}</p>
-        <p>Account Type: <span className="text-orange-500 font-medium">{subscription?.tier?.name || 'N/A'}</span></p>
+      <div className="flex flex-col gap-2 px-1 text-xs text-gray-500 sm:flex-row sm:items-center sm:justify-between">
+        <p className="flex items-center gap-1.5">
+          <CalendarDays className="h-3.5 w-3.5" />
+          Joined{' '}
+          {profile.createdAt
+            ? new Date(profile.createdAt).toLocaleDateString('en-US', {
+                year: 'numeric',
+                month: 'long',
+              })
+            : 'N/A'}
+        </p>
+        <p>Profile data syncs from MCOM Central Hub every time this page loads.</p>
       </div>
-
-      {isCropping && cropImage && (
-        <ImageCropper
-          image={cropImage}
-          onCropComplete={handleCropComplete}
-          onCancel={() => {
-            setIsCropping(false);
-            setCropImage(null);
-            setActiveCropField(null);
-          }}
-          aspect={activeCropField === 'profileImage' ? 1 : 3}
-          circularCrop={activeCropField === 'profileImage'}
-        />
-      )}
     </div>
   );
 }

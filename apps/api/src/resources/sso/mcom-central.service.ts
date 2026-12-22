@@ -3,6 +3,34 @@ import { ConfigService } from "@nestjs/config";
 import * as crypto from "crypto";
 import { PlatformEntitlement } from "./interfaces/entitlement.interface";
 import { unwrapPlatformEntitlement } from "./entitlement.util";
+import { ServiceMeshService } from "../service-mesh/services/service-mesh.service";
+import {
+  DEFAULT_CENTRAL_CLIENT_ID,
+  SERVICE_SCOPE_CENTRAL_READ,
+} from "../service-mesh/constants";
+
+export interface CentralBusinessProfile {
+  id?: string;
+  userId?: string;
+  businessName?: string | null;
+  businessType?: string | null;
+  country?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  address?: string | null;
+  postcode?: string | null;
+  industry?: string | null;
+  category?: string | null;
+  subCategory?: string | null;
+  description?: string | null;
+  website?: string | null;
+  logoUrl?: string | null;
+  bannerUrl?: string | null;
+  openingHours?: string | null;
+  socialMedia?: unknown;
+  updatedAt?: string | null;
+  [key: string]: unknown;
+}
 
 export interface CentralPackage {
   platform: string;
@@ -37,7 +65,10 @@ export class McomCentralService {
   private readonly internalApiSecret: string;
   private readonly logger = new Logger(McomCentralService.name);
 
-  constructor(private readonly configService: ConfigService) {
+  constructor(
+    private readonly configService: ConfigService,
+    private readonly serviceMesh: ServiceMeshService,
+  ) {
     this.baseUrl = (
       this.configService.get<string>("MCOM_SOLUTIONS_URL") ||
       this.configService.get<string>("MCOM_CENTRAL_BASE_URL") ||
@@ -187,6 +218,62 @@ export class McomCentralService {
       refreshToken: data.refreshToken || data.refresh_token || refreshToken,
       expiresIn: data.expiresIn || data.expires_in || 3600,
     };
+  }
+
+  /**
+   * Fetch the canonical business profile snapshot from MCOM Central over the
+   * B2B service mesh (`central:read`). The payload mirrors what Central sends
+   * to downstream apps so local profile reads can stay in sync.
+   */
+  async fetchEcosystemBusinessProfile(
+    mcomUserId: string,
+  ): Promise<CentralBusinessProfile | null> {
+    if (!mcomUserId) return null;
+    try {
+      const response = await this.serviceMesh.callPeerByClientId<
+        Record<string, unknown>
+      >(
+        DEFAULT_CENTRAL_CLIENT_ID,
+        `/api/v1/ecosystem/profiles/${encodeURIComponent(mcomUserId)}`,
+        { method: "GET", timeout: 12_000 },
+        SERVICE_SCOPE_CENTRAL_READ,
+      );
+
+      const root =
+        response && typeof response === "object" ? response : {};
+      const dataCandidate = root.data;
+      const payload =
+        dataCandidate &&
+        typeof dataCandidate === "object" &&
+        !Array.isArray(dataCandidate)
+          ? (dataCandidate as Record<string, unknown>)
+          : root;
+      const userCandidate = payload.user;
+      const user =
+        userCandidate &&
+        typeof userCandidate === "object" &&
+        !Array.isArray(userCandidate)
+          ? (userCandidate as Record<string, unknown>)
+          : payload;
+      const profileCandidate = user.businessProfile;
+
+      if (
+        !profileCandidate ||
+        typeof profileCandidate !== "object" ||
+        Array.isArray(profileCandidate)
+      ) {
+        return null;
+      }
+
+      return profileCandidate as CentralBusinessProfile;
+    } catch (error) {
+      this.logger.warn(
+        `Failed to fetch ecosystem business profile for ${mcomUserId}: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+      return null;
+    }
   }
 
   async getUserMembership(

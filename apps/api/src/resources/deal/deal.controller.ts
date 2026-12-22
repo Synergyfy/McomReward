@@ -33,15 +33,18 @@ import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { User } from "../../common/interfaces/user.interface";
 import { FilterDealDto } from "./dto/filter-deal.dto";
 import { Public } from "../../common/decorators/public.decorator";
+import { RequireDashboardPage } from "../dashboard-access/decorators/require-dashboard-page.decorator";
 
 @ApiTags("Deals")
 @ApiBearerAuth()
+@RequireDashboardPage("business.deals")
 @Controller("deals")
 export class DealController {
   constructor(private readonly dealService: DealService) {}
 
   @Post()
   @Roles(Role.Admin, Role.Business)
+  @RequireDashboardPage("business.deals.create")
   @ApiOperation({ summary: "Create a new deal" })
   @ApiResponse({
     status: 201,
@@ -84,6 +87,7 @@ export class DealController {
 
   @Get("my-deals/:id/analytics")
   @Roles(Role.Business)
+  @RequireDashboardPage("business.deals.stats")
   @ApiOperation({ summary: "Get analytics for a specific deal" })
   @ApiResponse({ status: 200, type: DealAnalyticsDto })
   getDealAnalytics(
@@ -104,6 +108,7 @@ export class DealController {
 
   @Patch(":id")
   @Roles(Role.Admin, Role.Business)
+  @RequireDashboardPage("business.deals.edit")
   @ApiOperation({ summary: "Update a deal" })
   @ApiResponse({
     status: 200,

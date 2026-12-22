@@ -23,9 +23,12 @@ import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { useRouter } from 'next/navigation';
 import { useGetParticipantProfile, useGetParticipantGlobalBalance } from '@/services/customer-campaigns/hook';
 import { toast } from 'sonner';
+import { useDashboardAccessOptional } from '@/context/DashboardAccessContext';
 
 export default function SettingsContent({ isAdmin = false }: { isAdmin?: boolean }) {
   const router = useRouter();
+  const access = useDashboardAccessOptional();
+  const canAccess = (pageKey: string) => (access ? access.canAccessPage(pageKey) : true);
   const { data: profile } = useGetParticipantProfile();
   const { data: balance } = useGetParticipantGlobalBalance();
   
@@ -102,20 +105,24 @@ export default function SettingsContent({ isAdmin = false }: { isAdmin?: boolean
             <p className="text-sm text-gray-550 mb-4">Member since Dec 2023</p>
 
             <div className="flex gap-3 w-full">
-              <div 
-                onClick={() => router.push('/participant/progression')}
-                className="flex-1 bg-gray-50 rounded-xl p-3 border border-gray-200 cursor-pointer hover:bg-gray-100 transition-colors"
-              >
-                <span className="text-[10px] text-gray-550 block uppercase tracking-widest mb-1">Points</span>
-                <span className="text-xl font-extrabold text-orange-600">{globalPoints}</span>
-              </div>
-              <div 
-                onClick={() => router.push('/participant/progression')}
-                className="flex-1 bg-gray-50 rounded-xl p-3 border border-gray-200 cursor-pointer hover:bg-gray-100 transition-colors"
-              >
-                <span className="text-[10px] text-gray-550 block uppercase tracking-widest mb-1">Tier</span>
-                <span className="text-xl font-extrabold text-green-600">{tierName}</span>
-              </div>
+              {canAccess('customer.progression') && (
+                <>
+                  <div 
+                    onClick={() => router.push('/participant/progression')}
+                    className="flex-1 bg-gray-50 rounded-xl p-3 border border-gray-200 cursor-pointer hover:bg-gray-100 transition-colors"
+                  >
+                    <span className="text-[10px] text-gray-550 block uppercase tracking-widest mb-1">Points</span>
+                    <span className="text-xl font-extrabold text-orange-600">{globalPoints}</span>
+                  </div>
+                  <div 
+                    onClick={() => router.push('/participant/progression')}
+                    className="flex-1 bg-gray-50 rounded-xl p-3 border border-gray-200 cursor-pointer hover:bg-gray-100 transition-colors"
+                  >
+                    <span className="text-[10px] text-gray-550 block uppercase tracking-widest mb-1">Tier</span>
+                    <span className="text-xl font-extrabold text-green-600">{tierName}</span>
+                  </div>
+                </>
+              )}
             </div>
           </motion.div>
 
@@ -174,19 +181,21 @@ export default function SettingsContent({ isAdmin = false }: { isAdmin?: boolean
                 </div>
                 <ChevronRight className="w-5 h-5 text-gray-400" />
               </div>
-              <div 
-                onClick={() => router.push('/participant/activity')}
-                className="flex items-center justify-between p-4 hover:bg-gray-50 transition-colors cursor-pointer"
-              >
-                <div className="flex items-center gap-3">
-                  <Activity className="w-5 h-5 text-orange-600" />
-                  <div>
-                    <p className="text-xs text-gray-555 font-semibold uppercase tracking-wider">Activity History</p>
-                    <p className="text-sm font-semibold text-gray-800">View points logs, redemptions & scans</p>
+              {canAccess('customer.activity') && (
+                <div 
+                  onClick={() => router.push('/participant/activity')}
+                  className="flex items-center justify-between p-4 hover:bg-gray-50 transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center gap-3">
+                    <Activity className="w-5 h-5 text-orange-600" />
+                    <div>
+                      <p className="text-xs text-gray-555 font-semibold uppercase tracking-wider">Activity History</p>
+                      <p className="text-sm font-semibold text-gray-800">View points logs, redemptions & scans</p>
+                    </div>
                   </div>
+                  <ChevronRight className="w-5 h-5 text-gray-400" />
                 </div>
-                <ChevronRight className="w-5 h-5 text-gray-400" />
-              </div>
+              )}
               <div 
                 onClick={() => router.push('/refer')}
                 className="flex items-center justify-between p-4 hover:bg-gray-50 transition-colors cursor-pointer"
@@ -200,19 +209,21 @@ export default function SettingsContent({ isAdmin = false }: { isAdmin?: boolean
                 </div>
                 <ChevronRight className="w-5 h-5 text-gray-400" />
               </div>
-              <div 
-                onClick={() => router.push('/participant/notifications')}
-                className="flex items-center justify-between p-4 hover:bg-gray-50 transition-colors cursor-pointer"
-              >
-                <div className="flex items-center gap-3">
-                  <Bell className="w-5 h-5 text-orange-600" />
-                  <div>
-                    <p className="text-xs text-gray-555 font-semibold uppercase tracking-wider">Notification Center</p>
-                    <p className="text-sm font-semibold text-gray-800">System updates & rewards alerts</p>
+              {canAccess('customer.notifications') && (
+                <div 
+                  onClick={() => router.push('/participant/notifications')}
+                  className="flex items-center justify-between p-4 hover:bg-gray-50 transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center gap-3">
+                    <Bell className="w-5 h-5 text-orange-600" />
+                    <div>
+                      <p className="text-xs text-gray-555 font-semibold uppercase tracking-wider">Notification Center</p>
+                      <p className="text-sm font-semibold text-gray-800">System updates & rewards alerts</p>
+                    </div>
                   </div>
+                  <ChevronRight className="w-5 h-5 text-gray-400" />
                 </div>
-                <ChevronRight className="w-5 h-5 text-gray-400" />
-              </div>
+              )}
             </div>
           </section>
 

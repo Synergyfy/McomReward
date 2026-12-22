@@ -64,7 +64,24 @@ export default function CampaignPreview({ campaign, isClaimable = false }: Campa
   };
 
   // Helper to get points required from the first reward
-  const pointsRequired = campaign.rewards && campaign.rewards.length > 0 ? campaign.rewards[0].points_required : 0;
+  const pointsRequired =
+    campaign.rewards && campaign.rewards.length > 0
+      ? campaign.rewards[0].points_required ??
+        campaign.rewards[0].pointsRequired ??
+        campaign.rewards[0].maxPoints ??
+        0
+      : 0;
+  const start = campaign.startDate ? new Date(campaign.startDate) : null;
+  const end = campaign.endDate ? new Date(campaign.endDate) : null;
+  const hasValidDateRange = Boolean(
+    start &&
+      end &&
+      !Number.isNaN(start.getTime()) &&
+      !Number.isNaN(end.getTime()),
+  );
+  const durationDays = hasValidDateRange
+    ? Math.ceil((end!.getTime() - start!.getTime()) / (1000 * 60 * 60 * 24))
+    : null;
 
   return (
     <div className="bg-gray-50 min-h-screen text-gray-900 pb-20">
@@ -97,7 +114,9 @@ export default function CampaignPreview({ campaign, isClaimable = false }: Campa
               <div className="flex items-center gap-2">
                 <Calendar className="w-5 h-5 text-orange-400" />
                 <span>
-                  {new Date(campaign.startDate).toLocaleDateString()} - {new Date(campaign.endDate).toLocaleDateString()}
+                  {hasValidDateRange
+                    ? `${start!.toLocaleDateString()} - ${end!.toLocaleDateString()}`
+                    : 'Campaign dates are set when you claim'}
                 </span>
               </div>
             </div>
@@ -183,7 +202,7 @@ export default function CampaignPreview({ campaign, isClaimable = false }: Campa
                           <div className="flex justify-between items-start mb-2">
                             <h4 className="text-xl font-bold text-gray-900">{reward.title}</h4>
                             <Badge className="bg-orange-100 text-orange-700 hover:bg-orange-200 border-none">
-                              {reward.points_required} Points
+                              {reward.points_required ?? reward.pointsRequired ?? reward.maxPoints ?? 0} Points
                             </Badge>
                           </div>
                           <p className="text-gray-600 mb-4 line-clamp-2">{reward.description}</p>
@@ -219,7 +238,7 @@ export default function CampaignPreview({ campaign, isClaimable = false }: Campa
                     <div className="flex justify-between text-sm">
                       <span className="text-gray-500">Duration</span>
                       <span className="font-medium text-gray-900">
-                        {Math.ceil((new Date(campaign.endDate).getTime() - new Date(campaign.startDate).getTime()) / (1000 * 60 * 60 * 24))} Days
+                        {durationDays !== null ? `${durationDays} Days` : 'Selected on claim'}
                       </span>
                     </div>
                     {campaign.quantity > 0 && (

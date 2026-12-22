@@ -21,15 +21,24 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         ? exception.getStatus()
         : HttpStatus.INTERNAL_SERVER_ERROR;
 
+    const exceptionResponse: any =
+      exception instanceof HttpException ? exception.getResponse() : null;
+    const responseBody =
+      exceptionResponse && typeof exceptionResponse === "object"
+        ? exceptionResponse
+        : null;
+
     const message =
-      exception instanceof HttpException
-        ? (exception.getResponse() as any).message || exception.message
-        : exception.message || "Internal server error";
+      (responseBody ? responseBody.message : exceptionResponse) ||
+      exception.message ||
+      "Internal server error";
 
     const code =
-      exception instanceof HttpException
-        ? (exception.getResponse() as any).code || null
-        : (exception as any).code || null;
+      (responseBody ? responseBody.code : null) ||
+      (exception as any).code ||
+      null;
+
+    const details = responseBody ? responseBody.details : undefined;
 
     if (status === HttpStatus.INTERNAL_SERVER_ERROR) {
       this.logger.error(
@@ -42,6 +51,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       success: false,
       message,
       code,
+      ...(details !== undefined ? { details } : {}),
       timestamp: new Date().toISOString(),
     });
   }

@@ -11,11 +11,13 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useGetGeneralAnalytics, useGetChartData } from "@/services/business-dashboard/hook";
 import { useGetMySubscription } from '@/services/tiers/hook';
+import { getPackageQuotas, useGetMyPackage } from '@/services/mcom-packages';
 import { useGetBusinessProfile } from "@/services/business/hook";
 import { useGetBusinessTierUsage } from "@/services/business/hook";
 import { useGetMatchingPointBalance } from "@/services/matching-points/hook";
 import Loader from "@/components/ui/loader";
 import type { ChartQueryDto } from "@/services/business-dashboard/types";
+import { useDashboardAccess } from "@/context/DashboardAccessContext";
 
 type TimeRange = "7d" | "30d" | "3m" | "6m" | "1y";
 
@@ -31,6 +33,7 @@ const timeRangeOptions: { value: TimeRange; label: string }[] = [
 
 export default function BusinessDashboard() {
   const router = useRouter();
+  const access = useDashboardAccess();
   const [timeRange, setTimeRange] = useState<TimeRange>("30d");
   const kpiScrollRef = useRef<HTMLDivElement>(null);
   const kpiTrackerDragging = useRef(false);
@@ -39,6 +42,7 @@ export default function BusinessDashboard() {
   const { data: analyticsData, isLoading: isAnalyticsLoading, isError: isAnalyticsError } = useGetGeneralAnalytics();
   const { data: chartData, isLoading: isChartLoading, isError: isChartError } = useGetChartData({ period: timeRange });
   const { data: subscription, isLoading: isLoadingSubscription } = useGetMySubscription();
+  const { data: myPackage } = useGetMyPackage();
   const { data: profile, isLoading: isProfileLoading } = useGetBusinessProfile();
   const { data: matchingBalanceData } = useGetMatchingPointBalance();
   const { data: tierUsage } = useGetBusinessTierUsage();
@@ -82,9 +86,10 @@ export default function BusinessDashboard() {
   const tierUsed = tierUsage?.features?.campaigns?.used ?? 0;
   const tierProgress = isSuperBusiness
     ? 100
-    : tierLimit === 0
+    : tierLimit === -1 || tierLimit === 0
       ? 0
       : Math.min(100, Math.round((tierUsed / tierLimit) * 100));
+  const packageQuotas = getPackageQuotas(myPackage);
 
   const updateKpiTracker = useCallback(() => {
     const element = kpiScrollRef.current;
@@ -203,28 +208,40 @@ export default function BusinessDashboard() {
         </CardHeader>
         <CardContent className="p-3 sm:p-6">
           <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 sm:gap-3">
-            <Button onClick={() => router.push('/dashboard/campaigns/list')} className="bg-orange-500 hover:bg-orange-600 text-white gap-2 text-xs sm:text-sm h-9 sm:h-10">
-              <Megaphone className="w-3.5 h-3.5 sm:w-4 sm:h-4" />Create Campaign
-            </Button>
-            <Button onClick={() => router.push('/dashboard/stamp-rewards?action=claimReward')} variant="outline" className="border-orange-200 text-orange-600 hover:bg-orange-50 gap-2 text-xs sm:text-sm h-9 sm:h-10">
-              <Star className="w-3.5 h-3.5 sm:w-4 sm:h-4" />Add Reward
-            </Button>
-            <Button onClick={() => router.push('/dashboard/stamp-rewards?action=claimReward')} variant="outline" className="border-orange-200 text-orange-600 hover:bg-orange-50 gap-2 text-xs sm:text-sm h-9 sm:h-10">
-              <Stamp className="w-3.5 h-3.5 sm:w-4 sm:h-4" />Create Stamp Card
-            </Button>
-            <Button onClick={() => router.push('/dashboard/customers')} variant="outline" className="border-orange-200 text-orange-600 hover:bg-orange-50 gap-2 text-xs sm:text-sm h-9 sm:h-10">
-              <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4" />View Customers
-            </Button>
+            {access.canAccessPage('business.campaigns.create') && access.canAccessPage('business.campaigns.list') && (
+              <Button onClick={() => router.push('/dashboard/campaigns/create')} className="bg-orange-500 hover:bg-orange-600 text-white gap-2 text-xs sm:text-sm h-9 sm:h-10">
+                <Megaphone className="w-3.5 h-3.5 sm:w-4 sm:h-4" />Create Campaign
+              </Button>
+            )}
+            {access.canAccessPage('business.stamp-rewards') && (
+              <>
+                <Button onClick={() => router.push('/dashboard/stamp-rewards?action=claimReward')} variant="outline" className="border-orange-200 text-orange-600 hover:bg-orange-50 gap-2 text-xs sm:text-sm h-9 sm:h-10">
+                  <Star className="w-3.5 h-3.5 sm:w-4 sm:h-4" />Add Reward
+                </Button>
+                <Button onClick={() => router.push('/dashboard/stamp-rewards?action=claimReward')} variant="outline" className="border-orange-200 text-orange-600 hover:bg-orange-50 gap-2 text-xs sm:text-sm h-9 sm:h-10">
+                  <Stamp className="w-3.5 h-3.5 sm:w-4 sm:h-4" />Create Stamp Card
+                </Button>
+              </>
+            )}
+            {access.canAccessPage('business.customers') && (
+              <Button onClick={() => router.push('/dashboard/customers')} variant="outline" className="border-orange-200 text-orange-600 hover:bg-orange-50 gap-2 text-xs sm:text-sm h-9 sm:h-10">
+                <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4" />View Customers
+              </Button>
+            )}
           </div>
         </CardContent>
       </Card>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-5 lg:gap-8 mb-4 sm:mb-6 lg:mb-8">
-        <TierProgress tier={{ name: tierName, progress: tierProgress }} hasPlan={tierLimit > 0} />
+        <TierProgress tier={{ name: tierName, progress: tierProgress }} hasPlan={isSuperBusiness || tierLimit !== 0} />
         <PointsSummary
           summary={{ earned: displayData?.totalPointsEarned || 0, spent: displayData?.totalPointsRedeemed || 0, matchingAvailable: matchingBalanceData?.matching_points || 0 }}
           isTrial={subscription?.isTrial}
-          trialQuota={subscription?.tier?.configuration?.quotas?.monthlyPointsAllowance}
+          trialQuota={
+            typeof packageQuotas.monthlyPointsAllowance === 'number'
+              ? packageQuotas.monthlyPointsAllowance
+              : subscription?.tier?.configuration?.quotas?.monthlyPointsAllowance
+          }
         />
       </div>
 

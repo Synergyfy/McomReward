@@ -14,6 +14,7 @@ import {
   ApiResponse,
 } from "@nestjs/swagger";
 import { ReferralAnalyticsDto } from "../../referral/dto/referral-analytics.dto";
+import { RequireDashboardPage } from "../../dashboard-access/decorators/require-dashboard-page.decorator";
 
 @ApiTags("Business Affiliate")
 @ApiBearerAuth()
@@ -26,6 +27,7 @@ export class AffiliateController {
   ) {}
 
   @Get("code")
+  @RequireDashboardPage("business.network.affiliate")
   @ApiOperation({ summary: "Get affiliate code" })
   @ApiResponse({ status: 200, description: "Affiliate code", type: String })
   async getAffiliateCode(@CurrentUser() user: User): Promise<string> {

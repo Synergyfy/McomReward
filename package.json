@@ -7,12 +7,12 @@
     "pnpm": ">=9"
   },
   "scripts": {
-    "dev": "node init && turbo dev",
-    "build": "node init && turbo build",
+    "dev": "turbo dev",
+    "build": "turbo build",
     "lint": "turbo lint",
     "test": "turbo test",
     "format": "turbo format",
-    "start:dev": "node init && turbo start:dev",
+    "start:dev": "turbo start:dev",
     "verify:migrations": "bash scripts/verify-migrations.sh"
   },
   "devDependencies": {

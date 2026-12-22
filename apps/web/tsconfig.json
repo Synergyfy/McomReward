@@ -23,6 +23,9 @@
       }
     ],
     "paths": {
+      "@mcom/dashboard-access": [
+        "../../packages/dashboard-access/src/index.ts"
+      ],
       "@/*": [
         "./src/*"
       ],

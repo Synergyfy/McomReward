@@ -14,10 +14,12 @@ import { RedeemStampCardDto } from "../dto/redeem-stamp-card.dto";
 import { Roles } from "../../../common/decorators/roles.decorator";
 import { Role } from "../../../common/role.enum";
 import { CurrentUser } from "../../../common/decorators/current-user.decorator";
+import { RequireDashboardPage } from "../../dashboard-access/decorators/require-dashboard-page.decorator";
 
 @ApiTags("Business Stamp Rewards")
 @ApiBearerAuth()
 @Roles(Role.Business)
+@RequireDashboardPage("business.stamp-rewards")
 @Controller("business/stamps")
 export class BusinessStampController {
   constructor(private readonly stampService: StampService) {}

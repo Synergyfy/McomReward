@@ -19,7 +19,7 @@ import {
     TabsTrigger,
 } from "@/components/ui/tabs"
 import { Bell, User, Smartphone, CreditCard } from 'lucide-react';
-import { useGetBusinessProfile, useUpdateBusinessProfile } from '@/services/business/hook';
+import { useGetBusinessProfile } from '@/services/business/hook';
 import { useGetPlaqueUserPlaques } from '@/services/plaque-user/hook';
 import { useGetBusinessSubscription } from '@/services/tiers/hook';
 
@@ -27,22 +27,12 @@ const NOTIF_KEY = 'plaque-user-notification-prefs';
 
 export default function SettingsPage() {
     const { data: profile, isLoading: profileLoading } = useGetBusinessProfile();
-    const updateProfile = useUpdateBusinessProfile();
     const { data: plaques, isLoading: plaquesLoading } = useGetPlaqueUserPlaques();
     const { data: subscription } = useGetBusinessSubscription();
 
-    const [name, setName] = useState('');
-    const [phone, setPhone] = useState('');
     const [saved, setSaved] = useState(false);
 
     const [prefs, setPrefs] = useState({ dailySummary: true, scanAlerts: false, weeklyReport: true });
-
-    useEffect(() => {
-        if (profile) {
-            setName(profile.name ?? '');
-            setPhone(profile.phone ?? '');
-        }
-    }, [profile]);
 
     useEffect(() => {
         try {
@@ -57,12 +47,12 @@ export default function SettingsPage() {
         setTimeout(() => setSaved(false), 2000);
     };
 
-    const handleSaveProfile = () => {
-        updateProfile.mutate(
-            { name, phone },
-            { onError: () => alert('Could not save profile. Please try again.') },
-        );
-    };
+    const centralHubBase = (
+        process.env.NEXT_PUBLIC_CENTRAL_HUB_URL ||
+        process.env.NEXT_PUBLIC_MCOM_SOLUTIONS_URL ||
+        'http://localhost:3000'
+    ).replace(/\/$/, '');
+    const centralProfileUrl = `${centralHubBase}/dashboard/business-profile`;
 
     return (
         <div className="space-y-6">
@@ -83,7 +73,9 @@ export default function SettingsPage() {
                     <Card>
                         <CardHeader>
                             <CardTitle>Profile Information</CardTitle>
-                            <CardDescription>Update your personal and business details.</CardDescription>
+                            <CardDescription>
+                                Managed in MCOM Central Hub — editing is disabled here.
+                            </CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-4">
                             {profileLoading ? (
@@ -91,8 +83,8 @@ export default function SettingsPage() {
                             ) : (
                                 <>
                                     <div className="grid gap-2">
-                                        <Label htmlFor="name">Full Name</Label>
-                                        <Input id="name" value={name} onChange={(e) => setName(e.target.value)} />
+                                        <Label htmlFor="name">Business Name</Label>
+                                        <Input id="name" value={profile?.name ?? ''} disabled />
                                     </div>
                                     <div className="grid gap-2">
                                         <Label htmlFor="email">Email</Label>
@@ -100,10 +92,15 @@ export default function SettingsPage() {
                                     </div>
                                     <div className="grid gap-2">
                                         <Label htmlFor="phone">Phone</Label>
-                                        <Input id="phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+                                        <Input id="phone" type="tel" value={profile?.phone ?? ''} disabled />
                                     </div>
-                                    <Button onClick={handleSaveProfile} disabled={updateProfile.isPending}>
-                                        {updateProfile.isPending ? 'Saving…' : updateProfile.isSuccess ? 'Saved' : 'Save Changes'}
+                                    <p className="text-sm text-muted-foreground">
+                                        Update your business profile in MCOM Central Hub; changes sync here automatically.
+                                    </p>
+                                    <Button asChild variant="outline">
+                                        <a href={centralProfileUrl} target="_blank" rel="noopener noreferrer">
+                                            Open Central Hub profile
+                                        </a>
                                     </Button>
                                 </>
                             )}

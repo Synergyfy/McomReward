@@ -1,5 +1,7 @@
 'use client';
 
+import { CustomerBottomNav } from '@/components/dashboard-access/CustomerBottomNav';
+import { useDashboardAccess } from '@/context/DashboardAccessContext';
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useGetCreditsBalance, useGetCreditsHistory } from '@/services/cashback/hook';
@@ -31,6 +33,7 @@ import { type CreditsHistoryItem } from '@/services/cashback/types';
 
 export default function ParticipantWalletPage() {
   const router = useRouter();
+  const access = useDashboardAccess();
   const [activeTab, setActiveTab] = useState("gift-cards");
   const [subTab, setSubTab] = useState("active");
 
@@ -157,10 +160,14 @@ export default function ParticipantWalletPage() {
                 Hub Homepage
               </DropdownMenuItem>
 
-              <DropdownMenuSeparator className="bg-gray-100 my-1" />
-              <DropdownMenuItem onClick={() => router.push('/participant/gift-cards')} className="cursor-pointer hover:bg-gray-50 focus:bg-orange-500/5 focus:text-primary font-bold text-xs text-orange-600 font-extrabold">
-                Redeem & Manage Codes
-              </DropdownMenuItem>
+              {access.canAccessPage('customer.gift-cards') && (
+                <>
+                  <DropdownMenuSeparator className="bg-gray-100 my-1" />
+                  <DropdownMenuItem onClick={() => router.push('/participant/gift-cards')} className="cursor-pointer hover:bg-gray-50 focus:bg-orange-500/5 focus:text-primary font-bold text-xs text-orange-600 font-extrabold">
+                    Redeem & Manage Codes
+                  </DropdownMenuItem>
+                </>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -284,30 +291,7 @@ export default function ParticipantWalletPage() {
           </div>
         </section>
       </div>
-
-      {/* BottomNavBar Section */}
-      <nav className="fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-2 py-3 bg-white border-t border-gray-150 shadow-[0_-4px_12px_rgba(0,0,0,0.05)] rounded-t-xl md:hidden">
-        <Link href="/participant" className="flex flex-col items-center justify-center text-gray-500 hover:text-orange-600 scale-down duration-200 transition-transform active:scale-90">
-          <span className="material-symbols-outlined text-[20px]">home</span>
-          <span className="text-[10px] font-bold mt-0.5">Home</span>
-        </Link>
-        <Link href="/participant/market" className="flex flex-col items-center justify-center text-gray-500 hover:text-orange-600 scale-down duration-200 transition-transform active:scale-90">
-          <span className="material-symbols-outlined text-[20px]">storefront</span>
-          <span className="text-[10px] font-bold mt-0.5">Market</span>
-        </Link>
-        <Link href="/participant/wallet" className="flex flex-col items-center justify-center bg-orange-100 text-orange-600 rounded-full px-4 py-1 scale-down duration-200 transition-transform active:scale-90">
-          <span className="material-symbols-outlined text-[20px]" style={{ fontVariationSettings: "'FILL' 1" }}>account_balance_wallet</span>
-          <span className="text-[10px] font-bold mt-0.5">Wallet</span>
-        </Link>
-        <Link href="/play-win" className="flex flex-col items-center justify-center text-gray-500 hover:text-orange-600 scale-down duration-200 transition-transform active:scale-90">
-          <span className="material-symbols-outlined text-[20px]">casino</span>
-          <span className="text-[10px] font-bold mt-0.5">Games</span>
-        </Link>
-        <Link href="/participant/settings" className="flex flex-col items-center justify-center text-gray-500 hover:text-orange-600 scale-down duration-200 transition-transform active:scale-90">
-          <span className="material-symbols-outlined text-[20px]">person</span>
-          <span className="text-[10px] font-bold mt-0.5">Profile</span>
-        </Link>
-      </nav>
+      <CustomerBottomNav />
     </div>
   );
 }

@@ -25,6 +25,7 @@ import { Role } from "../../common/role.enum";
 import { CampaignService } from "../campaign/campaign.service";
 import { CreateCampaignFromWishlistDto } from "../campaign/dto/create-campaign-from-wishlist.dto";
 import { Business } from "../business/entities/business.entity";
+import { RequireDashboardPage } from "../dashboard-access/decorators/require-dashboard-page.decorator";
 
 @ApiTags("wishlist")
 @Controller("wishlist")
@@ -76,6 +77,7 @@ export class WishlistController {
   }
 
   @Get("business/wishlist-insights")
+  @RequireDashboardPage("business.wishlist-insights")
   @ApiOperation({ summary: "Get aggregated wishlist insights for businesses" })
   @ApiResponse({
     status: 200,
@@ -89,6 +91,7 @@ export class WishlistController {
   }
 
   @Get("my-wishlist")
+  @RequireDashboardPage("customer.wishlist")
   @ApiOperation({ summary: "Get the authenticated participant's wishlist" })
   @ApiResponse({
     status: 200,

@@ -7,8 +7,32 @@ import { WelcomeWishlistModal } from '@/components/customer/WelcomeWishlistModal
 import { useImpersonation } from '@/context/ImpersonationContext';
 import { Button } from '@/components/ui/button';
 import { Eye, X } from 'lucide-react';
+import {
+  DashboardAccessLoading,
+  DashboardAccessProvider,
+} from '@/context/DashboardAccessContext';
+import {
+  DashboardRouteGate,
+  DashboardSurfaceGate,
+} from '@/components/dashboard-access/DashboardRouteGate';
 
 export default function CustomerLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <DashboardAccessProvider
+      loadingFallback={<DashboardAccessLoading surface="customer" />}
+    >
+      <DashboardSurfaceGate expected="customer">
+        <CustomerLayoutInner>{children}</CustomerLayoutInner>
+      </DashboardSurfaceGate>
+    </DashboardAccessProvider>
+  );
+}
+
+function CustomerLayoutInner({
   children,
 }: {
   children: React.ReactNode;
@@ -72,7 +96,7 @@ export default function CustomerLayout({
           {/* Header */}
           <ModernHeader onMenuClick={toggleSidebar} />
           <main className="p-3 sm:p-6 md:p-10 flex-1">
-            {children}
+            <DashboardRouteGate>{children}</DashboardRouteGate>
           </main>
         </div>
       </div>

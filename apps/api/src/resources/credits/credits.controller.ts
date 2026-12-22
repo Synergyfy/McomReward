@@ -19,6 +19,7 @@ import { UpdateCreditRuleDto } from "./dto/update-credit-rule.dto";
 import { UnlockCreditLevelDto } from "./dto/unlock-credit-level.dto";
 import { AwardCreditsDto } from "./dto/award-credits.dto";
 import { CreditsUnit, CreditsUserType } from "./entities/credits.enums";
+import { RequireDashboardPage } from "../dashboard-access/decorators/require-dashboard-page.decorator";
 
 const userTypeFor = (user: User): CreditsUserType =>
   user.role === Role.Business
@@ -56,6 +57,7 @@ export class CreditsController {
 
   @Post("unlock")
   @Roles(Role.Participant, Role.Business)
+  @RequireDashboardPage("customer.credits")
   @ApiOperation({
     summary: "Unlock a credit level using a matching contribution",
   })

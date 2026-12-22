@@ -64,7 +64,9 @@ export default function RedeemPointsPagePreview({ campaign }: RedeemPointsPagePr
                     {reward.description}
                   </CardDescription>
                   <div className="flex items-center justify-between mb-4">
-                    <span className="text-xl font-bold text-orange-600">{reward.points_required} pts</span>
+                    <span className="text-xl font-bold text-orange-600">
+                      {reward.points_required ?? reward.pointsRequired ?? reward.maxPoints ?? 0} pts
+                    </span>
                     <Icon className="h-8 w-8 text-gray-400" />
                   </div>
                   <Button

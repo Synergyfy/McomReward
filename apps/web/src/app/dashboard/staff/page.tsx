@@ -9,9 +9,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { toast } from 'sonner';
+import { useDashboardAccess } from '@/context/DashboardAccessContext';
 
 const AllStaffPage = () => {
   const router = useRouter();
+  const access = useDashboardAccess();
   const { data: staff, isLoading, isError, error } = useGetAllStaff();
   const { mutate: deleteStaff, isPending: isDeleting } = useDeleteStaff();
   const [searchTerm, setSearchTerm] = useState('');
@@ -84,12 +86,14 @@ const AllStaffPage = () => {
               </p>
             </div>
           </div>
-          <Link href="/dashboard/staff/add" className="w-full sm:w-auto">
-            <Button className="w-full sm:w-auto gap-2 bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 shadow-md shadow-orange-500/20 h-10 text-sm font-semibold rounded-xl">
-              <Plus className="h-4 w-4" />
-              Add Staff
-            </Button>
-          </Link>
+          {access.canAccessPage('business.staff.add') && (
+            <Link href="/dashboard/staff/add" className="w-full sm:w-auto">
+              <Button className="w-full sm:w-auto gap-2 bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 shadow-md shadow-orange-500/20 h-10 text-sm font-semibold rounded-xl">
+                <Plus className="h-4 w-4" />
+                Add Staff
+              </Button>
+            </Link>
+          )}
         </div>
 
         {/* Search Bar */}
@@ -111,7 +115,7 @@ const AllStaffPage = () => {
             <p className="text-xs text-gray-500 mt-1 mb-5">
               {searchTerm ? 'No results matched your search term.' : 'Add your first staff member to get started.'}
             </p>
-            {!searchTerm && (
+            {!searchTerm && access.canAccessPage('business.staff.add') && (
               <Link href="/dashboard/staff/add">
                 <Button className="gap-2 bg-orange-600 hover:bg-orange-700 rounded-xl">
                   <Plus className="h-4 w-4" />

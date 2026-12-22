@@ -1,5 +1,6 @@
 "use client";
 
+import { CustomerBottomNav } from '@/components/dashboard-access/CustomerBottomNav';
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -280,30 +281,7 @@ export default function ParticipantActivityHistory() {
           </section>
         </div>
       </main>
-
-      {/* Bottom Navigation Bar */}
-      <nav className="fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-2 py-3 bg-white border-t border-gray-200 shadow-[0_-4px_12px_rgba(0,0,0,0.05)] rounded-t-xl md:hidden">
-        <button onClick={() => router.push('/participant')} className="flex flex-col items-center justify-center text-gray-550 hover:text-orange-600 active:scale-90 transition-transform">
-          <span className="material-symbols-outlined">home</span>
-          <span className="text-[10px] mt-0.5">Home</span>
-        </button>
-        <button onClick={() => router.push('/participant/market')} className="flex flex-col items-center justify-center text-gray-550 hover:text-orange-600 active:scale-90 transition-transform">
-          <span className="material-symbols-outlined">storefront</span>
-          <span className="text-[10px] mt-0.5">Market</span>
-        </button>
-        <button onClick={() => router.push('/participant/wallet')} className="flex flex-col items-center justify-center text-gray-550 hover:text-orange-600 active:scale-90 transition-transform">
-          <span className="material-symbols-outlined">account_balance_wallet</span>
-          <span className="text-[10px] mt-0.5">Wallet</span>
-        </button>
-        <button onClick={() => router.push('/play-win')} className="flex flex-col items-center justify-center text-gray-550 hover:text-orange-600 active:scale-90 transition-transform">
-          <span className="material-symbols-outlined">casino</span>
-          <span className="text-[10px] mt-0.5">Games</span>
-        </button>
-        <button onClick={() => router.push('/participant/settings')} className="flex flex-col items-center justify-center bg-orange-50 text-orange-600 rounded-full px-4 py-1.5 active:scale-90 transition-transform">
-          <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>person</span>
-          <span className="text-[10px] font-bold mt-0.5">Profile</span>
-        </button>
-      </nav>
+      <CustomerBottomNav />
     </div>
   );
 }

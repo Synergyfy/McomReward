@@ -23,6 +23,7 @@ import {
 } from "../capability/capability.service";
 import { UpdateCampaignDto } from "./dto/update-campaign.dto";
 import { ClaimCampaignDto } from "./dto/claim-campaign.dto";
+import { RequireDashboardPage } from "../dashboard-access/decorators/require-dashboard-page.decorator";
 
 @ApiTags("Business Campaigns")
 @ApiBearerAuth()
@@ -35,6 +36,7 @@ export class BusinessCampaignController {
   ) {}
 
   @Get("claimable")
+  @RequireDashboardPage("business.campaigns.list")
   @ApiOperation({ summary: "Get all claimable campaigns for a business" })
   async findClaimableCampaigns(
     @CurrentUser() business: Business,
@@ -47,6 +49,7 @@ export class BusinessCampaignController {
   }
 
   @Post(":campaignId/claim")
+  @RequireDashboardPage("business.campaigns.list")
   @ApiOperation({ summary: "Claim an admin-created campaign" })
   async claimCampaign(
     @CurrentUser() business: Business,
@@ -82,6 +85,7 @@ export class BusinessCampaignController {
   }
 
   @Get("my-created-campaigns")
+  @RequireDashboardPage("business.campaigns.list")
   @ApiOperation({ summary: "Get all campaigns created by the business" })
   async findMyCreatedCampaigns(
     @CurrentUser() business: Business,
@@ -91,6 +95,7 @@ export class BusinessCampaignController {
   }
 
   @Get("my-claimed-campaigns")
+  @RequireDashboardPage("business.campaigns.list")
   @ApiOperation({ summary: "Get all campaigns claimed by the business" })
   async findMyClaimedCampaigns(
     @CurrentUser() business: Business,
@@ -100,6 +105,7 @@ export class BusinessCampaignController {
   }
 
   @Get("analytics")
+  @RequireDashboardPage("business.campaigns.performance")
   @ApiOperation({
     summary: "Get analytics for all campaigns associated with the business",
   })
@@ -123,6 +129,7 @@ export class BusinessCampaignController {
   }
 
   @Get("activities")
+  @RequireDashboardPage("business.network.customer-activities")
   @ApiOperation({
     summary: "Get history of customer activities for the business",
   })
@@ -137,6 +144,7 @@ export class BusinessCampaignController {
   }
 
   @Get("activities/:participantId")
+  @RequireDashboardPage("business.network.customer-activities")
   @ApiOperation({ summary: "Get activity timeline for a specific participant" })
   async getParticipantActivityTimeline(
     @CurrentUser() business: Business,
@@ -150,6 +158,7 @@ export class BusinessCampaignController {
     );
   }
   @Patch(":id")
+  @RequireDashboardPage("business.campaigns.edit")
   @ApiOperation({ summary: "Update a business campaign" })
   async update(
     @Param("id", ParseUUIDPipe) id: string,
@@ -161,6 +170,7 @@ export class BusinessCampaignController {
   }
 
   @Delete(":id")
+  @RequireDashboardPage("business.campaigns.list")
   @ApiOperation({ summary: "Delete a business campaign" })
   async remove(
     @Param("id", ParseUUIDPipe) id: string,

@@ -74,6 +74,9 @@ import { ServiceMeshModule } from "./resources/service-mesh/service-mesh.module"
 import { PartnerRewardsModule } from "./resources/partner-rewards/partner-rewards.module";
 import { RewardFulfilmentModule } from "./resources/reward-fulfilment/reward-fulfilment.module";
 import { MembershipSyncModule } from "./resources/membership-sync/membership-sync.module";
+import { DashboardAccessModule } from "./resources/dashboard-access/dashboard-access.module";
+import { DashboardAccessGuard } from "./resources/dashboard-access/dashboard-access.guard";
+import { CapabilitiesGuard } from "./resources/capability/guards/capabilities.guard";
 
 @Module({
   imports: [
@@ -150,6 +153,7 @@ import { MembershipSyncModule } from "./resources/membership-sync/membership-syn
     PartnerRewardsModule,
     RewardFulfilmentModule,
     MembershipSyncModule,
+    DashboardAccessModule,
   ],
   controllers: [AppController],
   providers: [
@@ -172,7 +176,15 @@ import { MembershipSyncModule } from "./resources/membership-sync/membership-syn
     },
     {
       provide: APP_GUARD,
+      useClass: CapabilitiesGuard,
+    },
+    {
+      provide: APP_GUARD,
       useClass: TenantOwnershipGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: DashboardAccessGuard,
     },
     {
       provide: APP_GUARD,

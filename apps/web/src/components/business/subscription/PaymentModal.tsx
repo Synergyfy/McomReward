@@ -487,7 +487,7 @@ export default function PaymentModal({
                           </p>
                           {availableBalance !== undefined && availableBalance !== null && (
                             <p className="text-xs text-amber-800 font-medium">
-                              Available balance: {Number(availableBalance).toFixed(2)} MCOM
+                              Available balance: £{Number(availableBalance).toFixed(2)} GBP
                             </p>
                           )}
                         </div>

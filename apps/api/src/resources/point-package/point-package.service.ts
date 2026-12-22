@@ -1,4 +1,9 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+  OnModuleInit,
+} from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Repository, In } from "typeorm";
 import { PointPackage } from "./entities/point-package.entity";
@@ -13,10 +18,15 @@ import {
 } from "./entities/business-point-package.entity";
 import { PaymentService } from "../payment/payment.service";
 import { PackageType } from "../payment/dto/package-purchase.dto";
-import { BadRequestException } from "@nestjs/common";
+import { PaymentFulfillmentService } from "../payment/payment-fulfillment.service";
+import {
+  PaymentCheckout,
+  PaymentCheckoutPurpose,
+  PaymentCheckoutStatus,
+} from "../payment/entities/payment-checkout.entity";
 
 @Injectable()
-export class PointPackageService {
+export class PointPackageService implements OnModuleInit {
   constructor(
     @InjectRepository(PointPackage)
     private readonly pointPackageRepository: Repository<PointPackage>,
@@ -25,7 +35,17 @@ export class PointPackageService {
     @InjectRepository(Tier)
     private readonly tierRepository: Repository<Tier>,
     private readonly paymentService: PaymentService,
+    private readonly fulfillmentService: PaymentFulfillmentService,
   ) {}
+
+  onModuleInit(): void {
+    this.fulfillmentService.register(
+      PaymentCheckoutPurpose.POINT_PACKAGE,
+      async (checkout) => {
+        await this.fulfillPaidCheckout(checkout);
+      },
+    );
+  }
 
   async create(
     createPointPackageDto: CreatePointPackageDto,
@@ -171,23 +191,64 @@ export class PointPackageService {
       chargeId,
     );
 
-    const pointPackage = await this.findOne(verification.packageId);
+    const businessPointPackage = await this.grantPackageIfMissing(
+      businessId,
+      verification.packageId,
+      verification.transactionId,
+    );
 
+    return {
+      success: true,
+      package: businessPointPackage,
+    };
+  }
+
+  /**
+   * Webhook backstop (guide B5): grant the paid package even if the customer
+   * closed the tab before the browser confirm request.
+   */
+  private async fulfillPaidCheckout(
+    checkout: PaymentCheckout,
+  ): Promise<void> {
+    if (
+      checkout.status !== PaymentCheckoutStatus.PAID ||
+      !checkout.businessId
+    ) {
+      return;
+    }
+    const packageId = String(
+      checkout.metadata?.packageId || checkout.purposeRef || "",
+    );
+    if (!packageId) return;
+    await this.grantPackageIfMissing(
+      checkout.businessId,
+      packageId,
+      checkout.chargeId || checkout.id,
+    );
+  }
+
+  /** Idempotent by transaction_id so webhook + confirm can never double-grant. */
+  private async grantPackageIfMissing(
+    businessId: string,
+    packageId: string,
+    transactionId: string,
+  ): Promise<BusinessPointPackage> {
+    const existing = await this.businessPointPackageRepository.findOne({
+      where: { transaction_id: transactionId },
+    });
+    if (existing) return existing;
+
+    const pointPackage = await this.findOne(packageId);
     const businessPointPackage = this.businessPointPackageRepository.create({
       business: { id: businessId },
       package: pointPackage,
       name: pointPackage.name,
       initial_points: pointPackage.points,
       remaining_points: pointPackage.points,
-      transaction_id: verification.transactionId,
+      transaction_id: transactionId,
     });
 
-    await this.businessPointPackageRepository.save(businessPointPackage);
-
-    return {
-      success: true,
-      package: businessPointPackage,
-    };
+    return this.businessPointPackageRepository.save(businessPointPackage);
   }
 
   async getMyPackages(businessId: string) {

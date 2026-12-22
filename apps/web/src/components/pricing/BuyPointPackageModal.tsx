@@ -169,7 +169,16 @@ const BuyPointPackageModal: React.FC<BuyPointPackageModalProps> = ({
 
             {selectedProvider === PaymentProvider.STRIPE && clientSecret && stripePromise && (
               <Elements stripe={stripePromise} options={{ clientSecret }}>
-                <StripePaymentForm onSuccess={handleStripePaymentSuccess} />
+                <StripePaymentForm
+                  onSuccess={handleStripePaymentSuccess}
+                  returnUrl={
+                    typeof window !== 'undefined'
+                      ? `${window.location.origin}/payment/point-package/callback${
+                          checkoutId ? `?checkoutId=${encodeURIComponent(checkoutId)}` : ''
+                        }`
+                      : undefined
+                  }
+                />
               </Elements>
             )}
 

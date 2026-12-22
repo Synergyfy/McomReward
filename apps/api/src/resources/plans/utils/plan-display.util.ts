@@ -1,11 +1,13 @@
 const TIER_SUFFIX: Record<string, string> = {
+  STANDARD: " Standard",
   PRO: " Pro",
   PRO_PLUS: " Pro+",
 };
 
 /**
  * Build the display name for a plan from our own catalogue: the plan family
- * name plus its tier variant, e.g. plan "Gold" + variant "PRO" → "Gold Pro".
+ * name plus its tier variant, e.g. plan "Gold" + variant "PRO" → "Gold Pro",
+ * plan "Growth Plan" + variant "STANDARD" → "Growth Plan Standard".
  */
 export function formatPlanDisplayName(
   planName?: string | null,

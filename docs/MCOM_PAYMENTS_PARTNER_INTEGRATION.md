@@ -49,6 +49,13 @@ Implementation map:
 - `apps/api/src/resources/payment/mcom-payment-webhook.controller.ts` — verifies
   `X-Mcom-Webhook-Signature` against `MCOM_WEBHOOK_SECRET` and handles
   `payment.succeeded`, `payment.refunded` and `payment.failed`.
+  Configure the MCOM Console Webhook URL for `mcom-rewards` as
+  `{API_PUBLIC_URL}/api/v1/payment/webhook` (secrets must match `.env`).
+- Every charge and confirmation sends the payer's CHS `mcomUserId` (stored on
+  the local checkout as `metadata.payerMcomUserId`) for all rails; PayPal
+  `returnUrl`/`cancelUrl` point back to the Rewards callback pages, and Stripe
+  Elements uses `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` matching Central's Stripe
+  test/live mode.
 - `apps/api/src/resources/payment/payment-admin.controller.ts` — admin ledger
   views (`/admin/payments/balance`, `/charges`, `/charges/:id/splits`) and
   refund execution (`/checkouts/:id/refund`, `/charges/:id/refund`).
@@ -415,7 +422,7 @@ Content-Type: application/json
   "reference": "ORDER_123",        // your order/invoice id — required
   "description": "Pro plan renewal",
   "intent": "ORDER",               // optional: ORDER | BOOKING | PURCHASE | SUBSCRIPTION | ...
-  "mcomUserId": "user_abc123",     // required only for method = "wallet"
+  "mcomUserId": "user_abc123",     // required for every method — guest payments are rejected
   "externalCustomerId": "cust_987",// your own customer id (optional)
   "metadata": { "cartId": "c_1" }
 }
@@ -452,18 +459,15 @@ Response (201):
 
 - `mcomUserId` is the **Central Hub Solution** user id (the one issued by SSO). It is the
   only payer identity the ledger can name.
-- `method: "wallet"` — **required**: the wallet belongs to a CHS user.
-- Card / PayPal — **optional**. A buyer can pay on your platform without ever registering on
-  Central Hub. If you omit it, the ledger records a **guest buyer** and says so; it does not
-  invent an identity.
+- **Required for every method** (`wallet`, `stripe`, `paypal`). Guest payments are rejected with
+  **400**; the id must belong to an active Central Hub user.
 - `externalCustomerId` is **your own** customer reference. It is stored for support, is never
   treated as a CHS identity, and is never displayed as the payer.
-- If you have a CHS user id for the buyer (you get it from the SSO callback), always send it.
-  Without it, nobody — including support — can tie a card payment to a person.
+- Store the CHS id on your own user row after SSO login and send it on every charge.
 
 ### B4.2 Confirm a charge
 
-After the customer completes payment, confirm server-side:
+After the customer completes payment, confirm server-side with the **same** `mcomUserId`:
 
 ```http
 POST http://localhost:3010/api/v1/app-payments/charges/clx8p2qr.../confirm
@@ -471,10 +475,13 @@ X-Mcom-Client-ID: mcom-mall
 X-Mcom-Signature: sha256=<...>
 Content-Type: application/json
 
-{ "paymentIntentId": "pi_3Pabc..." }   // stripe — or { "orderId": "5O1..." } for paypal
+{
+  "mcomUserId": "user_abc123",
+  "paymentIntentId": "pi_3Pabc..."   // stripe — or "orderId": "5O1..." for paypal
+}
 ```
 
-Returns the charge with `status: "paid"`. Confirm is **idempotent** — confirming an already-paid charge returns it unchanged. MCOM also settles charges from provider webhooks as a backstop (close-tab-after-charge), so you never lose a paid charge.
+Returns the charge with `status: "paid"`. Confirm is **idempotent** — confirming an already-paid charge returns it unchanged. Confirming without `mcomUserId` returns **400**; confirming with a different payer or a mismatched intent/order returns **403**. MCOM also settles charges from provider webhooks as a backstop (close-tab-after-charge), so you never lose a paid charge.
 
 ### B4.3 Refund a charge
 
@@ -736,13 +743,14 @@ export class McomPaymentsService {
   // ── MCOM Pay ────────────────────────────────────────────────────────────
   createCharge(input: {
     amountMinor: string; method: 'stripe' | 'paypal' | 'wallet'; reference: string;
-    currency?: string; description?: string; mcomUserId?: string; externalCustomerId?: string;
+    currency?: string; description?: string; mcomUserId: string; externalCustomerId?: string;
+    returnUrl?: string; cancelUrl?: string;
     metadata?: object; idempotencyKey: string;
   }) {
     const { idempotencyKey, ...body } = input;
     return this.call('/app-payments/charges', body, 'POST', idempotencyKey);
   }
-  confirmCharge(chargeId: string, handle: { paymentIntentId?: string; orderId?: string }) {
+  confirmCharge(chargeId: string, handle: { mcomUserId: string; paymentIntentId?: string; orderId?: string }) {
     return this.call(`/app-payments/charges/${chargeId}/confirm`, handle, 'POST');
   }
   refundCharge(chargeId: string, amountMinor?: string, reason?: string) {

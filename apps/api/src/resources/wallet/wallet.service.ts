@@ -90,7 +90,7 @@ export class WalletService {
           (result as any).centralBalance = central.balance;
           (result as any).centralAvailableBalance = central.availableBalance;
           (result as any).centralStatus = central.status;
-          (result as any).centralCurrency = central.currency ?? "MCOM";
+          (result as any).centralCurrency = central.currency ?? "GBP";
         }
       } catch (e: any) {
         (result as any).centralError =
@@ -141,7 +141,9 @@ export class WalletService {
         const mcomUserId = await this.resolveCentralUserId(businessId);
         return await this.centralWallet.getTransactions(mcomUserId);
       } catch (error: any) {
-        if (error?.status === 400 || error?.status === 403) throw error;
+        const status =
+          error?.getStatus?.() ?? error?.status ?? error?.httpStatus;
+        if (status === 400 || status === 403) throw error;
         this.logger.warn(
           `Central transactions unavailable for business ${businessId}: ${error?.message}`,
         );
@@ -164,10 +166,10 @@ export class WalletService {
     amount: number,
     opts: {
       description?: string;
-      reference?: string;
+      reference: string;
       metadata?: Record<string, unknown>;
       idempotencyKey?: string;
-    } = {},
+    },
   ): Promise<CentralHold> {
     const mcomUserId = await this.resolveCentralUserId(businessId);
     return this.centralWallet!.placeHold(mcomUserId, amount, opts);

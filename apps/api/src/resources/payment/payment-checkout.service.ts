@@ -1,4 +1,10 @@
-import { Injectable, Logger, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  Optional,
+} from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Repository } from "typeorm";
 import {
@@ -8,6 +14,7 @@ import {
   PaymentCheckoutStatus,
 } from "./entities/payment-checkout.entity";
 import { McomCharge, McomChargeResponse } from "./mcom-payments.service";
+import { Business } from "../business/entities/business.entity";
 
 export interface CreateCheckoutInput {
   businessId?: string;
@@ -19,6 +26,8 @@ export interface CreateCheckoutInput {
   idempotencyKey: string;
   reference?: string;
   metadata?: Record<string, unknown>;
+  /** CHS payer id used for this charge; stored so confirm reuses the same id. */
+  payerMcomUserId?: string;
 }
 
 @Injectable()
@@ -28,6 +37,9 @@ export class PaymentCheckoutService {
   constructor(
     @InjectRepository(PaymentCheckout)
     private readonly checkoutRepository: Repository<PaymentCheckout>,
+    @Optional()
+    @InjectRepository(Business)
+    private readonly businessRepository?: Repository<Business>,
   ) {}
 
   async findById(id: string): Promise<PaymentCheckout | null> {
@@ -42,6 +54,10 @@ export class PaymentCheckoutService {
 
   async findByChargeId(chargeId: string): Promise<PaymentCheckout | null> {
     return this.checkoutRepository.findOne({ where: { chargeId } });
+  }
+
+  async findByReference(reference: string): Promise<PaymentCheckout | null> {
+    return this.checkoutRepository.findOne({ where: { reference } });
   }
 
   async findByProviderRef(
@@ -84,6 +100,11 @@ export class PaymentCheckoutService {
     const existing = await this.findByIdempotencyKey(input.idempotencyKey);
     if (existing) return existing;
 
+    const metadata = { ...(input.metadata || {}) };
+    if (input.payerMcomUserId && !metadata.payerMcomUserId) {
+      metadata.payerMcomUserId = input.payerMcomUserId;
+    }
+
     try {
       return await this.checkoutRepository.save(
         this.checkoutRepository.create({
@@ -95,7 +116,7 @@ export class PaymentCheckoutService {
           method: input.method,
           idempotencyKey: input.idempotencyKey,
           reference: input.reference,
-          metadata: input.metadata,
+          metadata,
           status: PaymentCheckoutStatus.PENDING,
         }),
       );
@@ -109,6 +130,32 @@ export class PaymentCheckoutService {
     }
   }
 
+  /**
+   * Resolve the CHS payer id for a checkout. New checkouts persist it in
+   * metadata at creation; older rows fall back to the linked business.
+   */
+  async resolvePayerMcomUserId(checkout: PaymentCheckout): Promise<string> {
+    const metadata = (checkout.metadata || {}) as Record<string, unknown>;
+    const stored = metadata.payerMcomUserId ?? metadata.mcomUserId;
+    if (typeof stored === "string" && stored.trim()) {
+      return stored.trim();
+    }
+
+    if (checkout.businessId && this.businessRepository) {
+      const business = await this.businessRepository.findOne({
+        where: { id: checkout.businessId },
+      });
+      const linked = business?.mcomUserId?.trim();
+      if (linked) return linked;
+    }
+
+    throw new BadRequestException({
+      code: "ACCOUNT_NOT_LINKED",
+      message:
+        "This business profile is not linked to an MCOM account. Please log in via SSO.",
+    });
+  }
+
   async attachCharge(
     checkout: PaymentCheckout,
     response: McomChargeResponse,
@@ -116,6 +163,13 @@ export class PaymentCheckoutService {
     const charge = response.charge;
     if (!charge?.id) {
       throw new Error("MCOM Pay did not return a charge id");
+    }
+
+    if (charge.mcomUserId) {
+      checkout.metadata = {
+        ...(checkout.metadata || {}),
+        payerMcomUserId: charge.mcomUserId,
+      };
     }
 
     // Never overwrite a terminal local state with a stale provider response.
@@ -172,11 +226,36 @@ export class PaymentCheckoutService {
   async markRefunded(
     checkout: PaymentCheckout,
     charge?: Partial<McomCharge>,
+    refundInfo?: Record<string, unknown>,
   ): Promise<PaymentCheckout> {
     checkout.status = PaymentCheckoutStatus.REFUNDED;
     checkout.refundedAt = charge?.refundedAt
       ? new Date(charge.refundedAt)
       : new Date();
+    if (refundInfo || charge?.refundedMinor) {
+      checkout.metadata = {
+        ...(checkout.metadata || {}),
+        ...(refundInfo || {}),
+        ...(charge?.refundedMinor
+          ? { totalRefundedMinor: charge.refundedMinor }
+          : {}),
+      };
+    }
+    return this.checkoutRepository.save(checkout);
+  }
+
+  /**
+   * A partial refund leaves the checkout PAID (guide B4.3); only record the
+   * refunded total in metadata so the entitlement is not revoked by mistake.
+   */
+  async recordPartialRefund(
+    checkout: PaymentCheckout,
+    refundInfo: Record<string, unknown>,
+  ): Promise<PaymentCheckout> {
+    checkout.metadata = {
+      ...(checkout.metadata || {}),
+      ...refundInfo,
+    };
     return this.checkoutRepository.save(checkout);
   }
 
@@ -203,6 +282,7 @@ export class PaymentCheckoutService {
   private mapChargeStatus(status: McomCharge["status"]): PaymentCheckoutStatus {
     switch (status) {
       case "paid":
+      case "partially_refunded":
         return PaymentCheckoutStatus.PAID;
       case "failed":
         return PaymentCheckoutStatus.FAILED;

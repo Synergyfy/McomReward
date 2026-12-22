@@ -213,14 +213,14 @@ function WalletPageContent() {
               <CardContent className="pt-2">
                 <div className="text-3xl font-black tracking-tight text-white">
                   {hasCentralWallet
-                    ? `${Number(wallet?.centralAvailableBalance ?? wallet?.centralBalance ?? 0).toFixed(2)} ${wallet?.centralCurrency || 'MCOM'}`
+                    ? `£${Number(wallet?.centralAvailableBalance ?? wallet?.centralBalance ?? 0).toFixed(2)} ${wallet?.centralCurrency && wallet.centralCurrency !== 'GBP' ? wallet.centralCurrency : 'GBP'}`
                     : centralUnavailable
                       ? '—'
                       : `£${Number(wallet?.topupBalance || 0).toFixed(2)}`}
                 </div>
                 <p className="text-xs text-indigo-200/80 mt-1">
                   {hasCentralWallet ? (
-                    <>Total Balance: {Number(wallet?.centralBalance || 0).toFixed(2)} {wallet?.centralCurrency || 'MCOM'}</>
+                    <>Total Balance: £{Number(wallet?.centralBalance || 0).toFixed(2)} {wallet?.centralCurrency || 'GBP'}</>
                   ) : centralUnavailable ? (
                     'Unable to load the central balance'
                   ) : (

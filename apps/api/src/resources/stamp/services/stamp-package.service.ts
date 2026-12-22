@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  OnModuleInit,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Repository, In, EntityManager } from "typeorm";
@@ -16,13 +17,19 @@ import { Tier } from "../../tier/entities/tier.entity";
 import { PaginationResult } from "../../../common/interfaces/pagination-result.interface";
 import { PaymentService } from "../../payment/payment.service";
 import { PackageType } from "../../payment/dto/package-purchase.dto";
+import { PaymentFulfillmentService } from "../../payment/payment-fulfillment.service";
+import {
+  PaymentCheckout,
+  PaymentCheckoutPurpose,
+  PaymentCheckoutStatus,
+} from "../../payment/entities/payment-checkout.entity";
 import {
   PointHistory,
   PointHistoryType,
 } from "../../participant-campaign-balance/entities/point-history.entity";
 
 @Injectable()
-export class StampPackageService {
+export class StampPackageService implements OnModuleInit {
   constructor(
     @InjectRepository(StampPackage)
     private readonly stampPackageRepository: Repository<StampPackage>,
@@ -33,7 +40,17 @@ export class StampPackageService {
     @InjectRepository(PointHistory)
     private readonly pointHistoryRepository: Repository<PointHistory>,
     private readonly paymentService: PaymentService,
+    private readonly fulfillmentService: PaymentFulfillmentService,
   ) {}
+
+  onModuleInit(): void {
+    this.fulfillmentService.register(
+      PaymentCheckoutPurpose.STAMP_PACKAGE,
+      async (checkout) => {
+        await this.fulfillPaidCheckout(checkout);
+      },
+    );
+  }
 
   async create(dto: CreateStampPackageDto): Promise<StampPackage> {
     const { tier_ids, ...rest } = dto;
@@ -160,24 +177,65 @@ export class StampPackageService {
       chargeId,
     );
 
-    const pkg = await this.findOne(verification.packageId);
+    const businessPackage = await this.grantPackageIfMissing(
+      businessId,
+      verification.packageId,
+      verification.transactionId,
+    );
 
+    return {
+      success: true,
+      package: businessPackage,
+    };
+  }
+
+  /**
+   * Webhook backstop (guide B5): grant the paid package even if the customer
+   * closed the tab before the browser confirm request.
+   */
+  private async fulfillPaidCheckout(
+    checkout: PaymentCheckout,
+  ): Promise<void> {
+    if (
+      checkout.status !== PaymentCheckoutStatus.PAID ||
+      !checkout.businessId
+    ) {
+      return;
+    }
+    const packageId = String(
+      checkout.metadata?.packageId || checkout.purposeRef || "",
+    );
+    if (!packageId) return;
+    await this.grantPackageIfMissing(
+      checkout.businessId,
+      packageId,
+      checkout.chargeId || checkout.id,
+    );
+  }
+
+  /** Idempotent by transaction_id so webhook + confirm can never double-grant. */
+  private async grantPackageIfMissing(
+    businessId: string,
+    packageId: string,
+    transactionId: string,
+  ): Promise<BusinessStampPackage> {
+    const existing = await this.businessStampPackageRepository.findOne({
+      where: { transaction_id: transactionId },
+    });
+    if (existing) return existing;
+
+    const pkg = await this.findOne(packageId);
     const businessPackage = this.businessStampPackageRepository.create({
       business: { id: businessId },
       package: pkg,
       name: pkg.name,
       initial_stamps: pkg.stamps,
       remaining_stamps: pkg.stamps,
-      transaction_id: verification.transactionId,
+      transaction_id: transactionId,
       status: BusinessStampPackageStatus.ACTIVE,
     });
 
-    await this.businessStampPackageRepository.save(businessPackage);
-
-    return {
-      success: true,
-      package: businessPackage,
-    };
+    return this.businessStampPackageRepository.save(businessPackage);
   }
 
   async getMyPackages(businessId: string) {

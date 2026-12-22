@@ -74,24 +74,35 @@ export interface McomCharge {
   feeMinor: string;
   netMinor: string;
   method: McomPayMethod;
-  status: "pending" | "paid" | "failed" | "refunded" | "canceled";
+  status:
+    | "pending"
+    | "paid"
+    | "failed"
+    | "refunded"
+    | "partially_refunded"
+    | "canceled";
   reference: string;
+  description?: string | null;
   intent?: McomPaymentIntent;
-  provider?: string;
-  providerRef?: string;
-  mcomUserId?: string;
-  externalCustomerId?: string;
+  provider?: string | null;
+  providerRef?: string | null;
+  mcomUserId?: string | null;
+  externalCustomerId?: string | null;
   metadata?: Record<string, unknown>;
   createdAt?: string;
-  paidAt?: string;
+  paidAt?: string | null;
   refundedAt?: string;
   refundedMinor?: string;
+  walletDebitAmount?: string | null;
+  reconciliationNeeded?: boolean;
 }
 
 export interface McomChargeResponse {
   charge: McomCharge;
-  clientSecret?: string;
-  approvalUrl?: string;
+  clientSecret?: string | null;
+  approvalUrl?: string | null;
+  replayed?: boolean;
+  refund?: unknown;
 }
 
 export interface CreateMcomChargeInput {
@@ -101,14 +112,25 @@ export interface CreateMcomChargeInput {
   currency?: string;
   description?: string;
   intent?: McomPaymentIntent;
-  mcomUserId?: string;
+  /**
+   * Buyer's Central Hub Solution user id (from SSO). Required for every
+   * method — guest charges are rejected by MCOM Pay (guide B4.1a).
+   */
+  mcomUserId: string;
   externalCustomerId?: string;
+  returnUrl?: string;
+  cancelUrl?: string;
   metadata?: Record<string, unknown>;
   splits?: McomChargeSplit[];
   idempotencyKey: string;
 }
 
 export interface ConfirmMcomChargeInput {
+  /**
+   * Same Central Hub Solution payer id the charge was created for (guide
+   * B4.2). MCOM rejects a confirm without it or with a different payer.
+   */
+  mcomUserId: string;
   paymentIntentId?: string;
   orderId?: string;
 }
@@ -189,6 +211,34 @@ export class McomPaymentsService {
     return `${rawBase.replace(/\/$/, "")}${TOP_UP_PATH}`;
   }
 
+  /**
+   * Public URL of this app's web frontend. Used to build PayPal return/cancel
+   * URLs so the payer lands back on MCOM Rewards and the charge can be
+   * confirmed server-side (guide B1.1 / B4.2).
+   */
+  getWebBaseUrl(): string {
+    const configured =
+      this.configService.get<string>("MCOM_REWARDS_WEB_URL") ||
+      this.configService.get<string>("LOYALTY_FRONTEND_URL") ||
+      this.configService.get<string>("FRONTEND_URL") ||
+      this.configService.get<string>("NEXT_PUBLIC_APP_URL");
+
+    if (configured?.trim()) {
+      return configured.trim().replace(/\/$/, "");
+    }
+
+    const redirectUri = this.configService.get<string>("MCOM_REDIRECT_URI");
+    if (redirectUri) {
+      try {
+        return new URL(redirectUri).origin;
+      } catch {
+        // Fall through to local development default.
+      }
+    }
+
+    return "http://localhost:3005";
+  }
+
   private sign(body: unknown): string {
     const raw = typeof body === "string" ? body : JSON.stringify(body);
     return (
@@ -231,6 +281,14 @@ export class McomPaymentsService {
    */
   private validateChargeInput(input: CreateMcomChargeInput): void {
     this.assertMinorUnits(input.amountMinor, "amountMinor");
+
+    const payerId = input.mcomUserId?.trim();
+    if (!payerId) {
+      throw new BadRequestException(
+        "mcomUserId is required. Guest payments are not accepted — send the buyer's Central Hub Solution user id from SSO.",
+      );
+    }
+    input.mcomUserId = payerId;
 
     if (!input.splits) return;
 
@@ -383,6 +441,11 @@ export class McomPaymentsService {
 
   createCharge(input: CreateMcomChargeInput): Promise<McomChargeResponse> {
     this.validateChargeInput(input);
+    if (!input.idempotencyKey?.trim()) {
+      throw new BadRequestException(
+        "X-Idempotency-Key is required to create a charge",
+      );
+    }
     const { idempotencyKey, ...body } = input;
     return this.call<McomChargeResponse>(
       "/charges",
@@ -394,11 +457,17 @@ export class McomPaymentsService {
 
   confirmCharge(
     chargeId: string,
-    handle: ConfirmMcomChargeInput = {},
+    handle: ConfirmMcomChargeInput,
   ): Promise<McomChargeResponse> {
+    const mcomUserId = handle?.mcomUserId?.trim();
+    if (!mcomUserId) {
+      throw new BadRequestException(
+        "mcomUserId is required to confirm a charge",
+      );
+    }
     return this.call<McomChargeResponse>(
       `/charges/${encodeURIComponent(chargeId)}/confirm`,
-      handle,
+      { ...handle, mcomUserId },
       "POST",
     );
   }
@@ -430,8 +499,8 @@ export class McomPaymentsService {
     );
   }
 
-  getCharge(chargeId: string): Promise<McomChargeResponse> {
-    return this.call<McomChargeResponse>(
+  getCharge(chargeId: string): Promise<McomCharge> {
+    return this.call<McomCharge>(
       `/charges/${encodeURIComponent(chargeId)}`,
       undefined,
       "GET",

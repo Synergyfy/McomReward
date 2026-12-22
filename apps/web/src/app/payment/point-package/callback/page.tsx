@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { CheckCircle2, Loader2, XCircle } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useConfirmPointPackagePurchase } from '@/services/payment/hook';
+import api from '@/services/api';
 
 function PointPackageCallbackContent() {
   const router = useRouter();
@@ -25,6 +26,7 @@ function PointPackageCallbackContent() {
       params.get('token') || params.get('orderId') || params.get('orderID') || undefined;
     const checkoutId = params.get('checkoutId') || undefined;
     const chargeId = params.get('chargeId') || undefined;
+    const kind = params.get('kind') || undefined;
     const provider = orderId ? 'paypal' : 'stripe';
     const transactionId = paymentIntentId || orderId;
 
@@ -36,12 +38,24 @@ function PointPackageCallbackContent() {
 
     const run = async () => {
       try {
-        await confirmPurchase({
-          transactionId,
-          provider,
-          checkoutId,
-          chargeId,
-        });
+        if (kind === 'stamp') {
+          await api.post(
+            '/stamp-packages/confirm-purchase',
+            {
+              transaction_id: transactionId,
+              checkoutId,
+              chargeId,
+            },
+            { params: { provider } },
+          );
+        } else {
+          await confirmPurchase({
+            transactionId,
+            provider,
+            checkoutId,
+            chargeId,
+          });
+        }
 
         if (cancelled) return;
 
@@ -49,9 +63,14 @@ function PointPackageCallbackContent() {
         queryClient.invalidateQueries({ queryKey: ['pointPackages'] });
         queryClient.invalidateQueries({ queryKey: ['myPackages'] });
         queryClient.invalidateQueries({ queryKey: ['wallet'] });
+        queryClient.invalidateQueries({ queryKey: ['stamp-packages-balance'] });
 
         setStatus('success');
-        setMessage('Package purchase confirmed. Your points are ready.');
+        setMessage(
+          kind === 'stamp'
+            ? 'Package purchase confirmed. Your stamps are ready.'
+            : 'Package purchase confirmed. Your points are ready.',
+        );
         setTimeout(() => router.replace('/dashboard/subscription'), 1800);
       } catch (error: any) {
         if (cancelled) return;

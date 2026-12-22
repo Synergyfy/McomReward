@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  OnModuleInit,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Repository, In, EntityManager } from "typeorm";
@@ -40,19 +41,24 @@ import { resolveEffectiveSubscription } from "../plans/utils/subscription-priori
 import { PaginationDto } from "../../common/dto/pagination.dto";
 import { McomPaymentsService } from "../payment/mcom-payments.service";
 import { PaymentCheckoutService } from "../payment/payment-checkout.service";
+import { PaymentFulfillmentService } from "../payment/payment-fulfillment.service";
 import {
   PaymentCheckout,
   PaymentCheckoutMethod,
   PaymentCheckoutPurpose,
   PaymentCheckoutStatus,
 } from "../payment/entities/payment-checkout.entity";
-import { minorUnitsEqual, toMinorUnits } from "../../common/utils/money.util";
+import {
+  fromMinorUnits,
+  minorUnitsEqual,
+  toMinorUnits,
+} from "../../common/utils/money.util";
 import { randomUUID } from "crypto";
 import { Referral, ReferralStatus } from "../referral/entities/referral.entity";
 import { NetworkRelationshipTag } from "../../common/enums/network-tags.enum";
 
 @Injectable()
-export class GroupCircleService {
+export class GroupCircleService implements OnModuleInit {
   constructor(
     @InjectRepository(GroupCircle) private circleRepo: Repository<GroupCircle>,
     @InjectRepository(GroupCircleMember)
@@ -68,7 +74,73 @@ export class GroupCircleService {
     @InjectRepository(Business) private businessRepo: Repository<Business>,
     private mcomPayments: McomPaymentsService,
     private checkoutService: PaymentCheckoutService,
+    private fulfillmentService: PaymentFulfillmentService,
   ) {}
+
+  onModuleInit(): void {
+    this.fulfillmentService.register(
+      PaymentCheckoutPurpose.CIRCLE_CONTRIBUTION,
+      async (checkout) => {
+        await this.fulfillPaidContribution(checkout);
+      },
+    );
+  }
+
+  /**
+   * Webhook backstop for a paid contribution when the browser never returns to
+   * the confirmation page. Idempotent on the charge/checkout transaction id.
+   */
+  private async fulfillPaidContribution(
+    checkout: PaymentCheckout,
+  ): Promise<void> {
+    if (
+      checkout.status !== PaymentCheckoutStatus.PAID ||
+      !checkout.businessId
+    ) {
+      return;
+    }
+    const metadata = checkout.metadata || {};
+    const groupCircleId = String(
+      metadata.groupCircleId || checkout.purposeRef || "",
+    );
+    const memberId = String(metadata.memberId || "");
+    if (!groupCircleId || !memberId) return;
+
+    const transactionId = checkout.chargeId || checkout.id;
+    const existing = await this.contributionRepo.findOne({
+      where: { transactionId },
+    });
+    if (existing) return;
+
+    const circle = await this.circleRepo.findOne({
+      where: { id: groupCircleId },
+    });
+    if (!circle || circle.type !== GroupCircleType.SMART_MONEY) return;
+    const member = await this.memberRepo.findOne({
+      where: { id: memberId, groupCircle: { id: groupCircleId } },
+    });
+    if (!member) return;
+
+    const contribution = this.contributionRepo.create({
+      groupCircle: circle,
+      member,
+      amount: fromMinorUnits(checkout.amountMinor),
+      round: Number(metadata.round || 0),
+      status: ContributionStatus.PAID,
+      paidAt: new Date(),
+      provider:
+        checkout.method === PaymentCheckoutMethod.PAYPAL
+          ? PaymentProvider.PAYPAL
+          : PaymentProvider.STRIPE,
+      transactionId,
+    });
+    await this.contributionRepo.save(contribution);
+    await this.logActivity(circle, "CONTRIBUTION_RECORDED", {
+      amount: contribution.amount,
+      memberId: member.id,
+      provider: contribution.provider,
+    });
+  }
 
   async create(createDto: CreateGroupCircleDto, business: Business) {
     if (!business || !business.id) {
@@ -592,6 +664,18 @@ export class GroupCircleService {
       throw new BadRequestException("Invalid provider for initiation");
     }
 
+    const payer = await this.businessRepo.findOne({
+      where: { id: businessId },
+    });
+    const mcomUserId = payer?.mcomUserId?.trim();
+    if (!mcomUserId) {
+      throw new BadRequestException({
+        code: "ACCOUNT_NOT_LINKED",
+        message:
+          "Your business profile is not linked to an MCOM account. Please log in via SSO.",
+      });
+    }
+
     const method =
       dto.provider === PaymentProvider.PAYPAL
         ? PaymentCheckoutMethod.PAYPAL
@@ -610,6 +694,7 @@ export class GroupCircleService {
       round: dto.round,
       type: "GROUP_CIRCLE_CONTRIBUTION",
       checkoutId,
+      payerMcomUserId: mcomUserId,
     };
     const description = `Contribution for ${circle.name} - Round ${
       dto.round || "N/A"
@@ -624,12 +709,10 @@ export class GroupCircleService {
       idempotencyKey,
       reference,
       metadata,
+      payerMcomUserId: mcomUserId,
     });
 
-    const payer = await this.businessRepo.findOne({
-      where: { id: businessId },
-    });
-
+    const webBase = this.mcomPayments.getWebBaseUrl();
     try {
       const response = await this.mcomPayments.createCharge({
         amountMinor,
@@ -637,8 +720,12 @@ export class GroupCircleService {
         reference,
         intent: "TRANSFER",
         description,
-        mcomUserId: payer?.mcomUserId || undefined,
+        mcomUserId,
         externalCustomerId: businessId,
+        returnUrl: `${webBase}/payment/circle-contribution/callback?checkoutId=${encodeURIComponent(
+          checkout.id,
+        )}`,
+        cancelUrl: `${webBase}/dashboard/my-assets/group-circles?payment=cancelled`,
         metadata: { ...metadata, localCheckoutId: checkout.id },
         idempotencyKey,
       });
@@ -738,10 +825,12 @@ export class GroupCircleService {
           );
         }
 
+        const mcomUserId =
+          await this.checkoutService.resolvePayerMcomUserId(checkout);
         const handle =
           dto.provider === PaymentProvider.PAYPAL
-            ? { orderId: dto.transactionId }
-            : { paymentIntentId: dto.transactionId };
+            ? { orderId: dto.transactionId, mcomUserId }
+            : { paymentIntentId: dto.transactionId, mcomUserId };
 
         try {
           const response = await this.mcomPayments.confirmCharge(
@@ -775,7 +864,9 @@ export class GroupCircleService {
         where: { transactionId: dto.transactionId },
       });
       if (existing) {
-        throw new BadRequestException("Transaction already recorded");
+        // At-least-once confirm/webhook: return the already-recorded
+        // contribution instead of failing or double-recording it.
+        return existing;
       }
 
       status = ContributionStatus.PAID;

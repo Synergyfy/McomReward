@@ -62,7 +62,7 @@ interface CampaignFormContextType {
 }
 
 const defaultFormData: CampaignFormData = {
-  planType: '',
+  planType: 'standard',
   campaignType: 'qr_code',
   campaignName: '',
   totalSlots: '',

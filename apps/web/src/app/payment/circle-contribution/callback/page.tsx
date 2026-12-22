@@ -27,7 +27,11 @@ function CircleContributionCallbackContent() {
   useEffect(() => {
     let cancelled = false;
 
-    const token = params.get('token') || params.get('orderId');
+    const paymentIntentId =
+      params.get('payment_intent') || params.get('paymentIntentId');
+    const orderId = params.get('token') || params.get('orderId');
+    const token = orderId || paymentIntentId;
+    const provider = paymentIntentId ? 'STRIPE' : 'PAYPAL';
 
     if (!token) {
       setStatus('error');
@@ -68,7 +72,7 @@ function CircleContributionCallbackContent() {
             memberId: pending.memberId,
             amount: pending.amount,
             round: pending.round,
-            provider: 'PAYPAL',
+            provider,
             transactionId: token,
             checkoutId: pending.checkoutId,
             chargeId: pending.chargeId,

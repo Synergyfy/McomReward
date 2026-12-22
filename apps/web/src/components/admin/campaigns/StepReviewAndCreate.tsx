@@ -106,7 +106,7 @@ export default function StepReviewAndCreate({ onBack }: StepProps) {
     try {
       const payload: CreateCampaignPayload = {
         name: formData.campaignName,
-        campaign_type: formData.campaignType || 'qr_code',
+        campaign_type: 'qr_code',
         campaign_message: formData.campaignMessage,
         start_date: '', // Templates don't need dates, they use tier seasons
         end_date: '',
@@ -165,7 +165,7 @@ export default function StepReviewAndCreate({ onBack }: StepProps) {
     <>
       <Card>
         <CardHeader>
-          <CardTitle>Step 9: Review and Create Campaign</CardTitle>
+          <CardTitle>Step 7: Review and Create Campaign</CardTitle>
         </CardHeader>
         <CardContent>
           {/* New Comprehensive Preview Section */}

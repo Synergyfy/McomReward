@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
 import {
+  IsNotEmpty,
   IsNumber,
   IsObject,
   IsOptional,
@@ -19,14 +20,17 @@ export class PlaceWalletHoldDto {
   @ApiPropertyOptional({ description: "Why the funds are being reserved" })
   @IsOptional()
   @IsString()
-  @MaxLength(255)
+  @MaxLength(200)
   description?: string;
 
-  @ApiPropertyOptional({ description: "Your internal reference" })
-  @IsOptional()
+  @ApiProperty({
+    description:
+      "Your internal reference for the hold (required by the MCOM Wallet partner API)",
+  })
   @IsString()
-  @MaxLength(255)
-  reference?: string;
+  @IsNotEmpty()
+  @MaxLength(200)
+  reference: string;
 
   @ApiPropertyOptional({ description: "Arbitrary metadata" })
   @IsOptional()

@@ -18,6 +18,7 @@ import {
   McomPaymentsService,
 } from "./mcom-payments.service";
 import { PaymentCheckoutService } from "./payment-checkout.service";
+import { PaymentFulfillmentService } from "./payment-fulfillment.service";
 import {
   PaymentCheckout,
   PaymentCheckoutMethod,
@@ -40,6 +41,7 @@ export class PaymentService {
     private readonly mcomPayments: McomPaymentsService,
     private readonly checkoutService: PaymentCheckoutService,
     private readonly centralIntegrationService: CentralIntegrationService,
+    private readonly fulfillmentService: PaymentFulfillmentService,
   ) {}
 
   private mapPayMethod(provider: string): PaymentCheckoutMethod {
@@ -60,6 +62,22 @@ export class PaymentService {
     });
     if (!business) throw new NotFoundException("Business not found");
     return business;
+  }
+
+  /**
+   * MCOM Pay requires a Central Hub Solution payer id for every method (guide
+   * B4.1a). Guest payments do not exist.
+   */
+  private requirePayerMcomUserId(business: Business): string {
+    const mcomUserId = business.mcomUserId?.trim();
+    if (!mcomUserId) {
+      throw new BadRequestException({
+        code: "ACCOUNT_NOT_LINKED",
+        message:
+          "Your business profile is not linked to an MCOM account. Please log in via SSO.",
+      });
+    }
+    return mcomUserId;
   }
 
   private buildChargeResponse(
@@ -127,10 +145,12 @@ export class PaymentService {
     }
 
     const method = (provider || checkout.method).toLowerCase();
+    const mcomUserId =
+      await this.checkoutService.resolvePayerMcomUserId(checkout);
     const handle =
       method === "paypal"
-        ? { orderId: transactionId }
-        : { paymentIntentId: transactionId };
+        ? { orderId: transactionId, mcomUserId }
+        : { paymentIntentId: transactionId, mcomUserId };
 
     let response: McomChargeResponse;
     try {
@@ -168,12 +188,7 @@ export class PaymentService {
   ) {
     const business = await this.resolvePayerBusiness(user.id);
     const method = this.mapPayMethod(provider);
-    if (method === PaymentCheckoutMethod.WALLET && !business.mcomUserId) {
-      throw new BadRequestException({
-        code: "ACCOUNT_NOT_LINKED",
-        message: "This business is not linked to an MCOM account.",
-      });
-    }
+    const mcomUserId = this.requirePayerMcomUserId(business);
 
     const checkoutId = randomUUID();
     const amountMinor = toMinorUnits(amount);
@@ -185,6 +200,7 @@ export class PaymentService {
       points,
       packageType: "EXTRA_POINTS",
       checkoutId,
+      payerMcomUserId: mcomUserId,
     };
 
     const checkout = await this.checkoutService.getOrCreate({
@@ -196,8 +212,10 @@ export class PaymentService {
       idempotencyKey,
       reference,
       metadata,
+      payerMcomUserId: mcomUserId,
     });
 
+    const webBase = this.mcomPayments.getWebBaseUrl();
     let response: McomChargeResponse;
     try {
       response = await this.mcomPayments.createCharge({
@@ -206,9 +224,10 @@ export class PaymentService {
         reference,
         intent: "PURCHASE",
         description: `Extra Points: ${points} Points`,
-        // Send the CHS identity for every rail when known (guide B4.1a).
-        mcomUserId: business.mcomUserId || undefined,
+        mcomUserId,
         externalCustomerId: business.id,
+        returnUrl: `${webBase}/dashboard/subscription?payment=success`,
+        cancelUrl: `${webBase}/dashboard/subscription?payment=cancelled`,
         metadata: { ...metadata, localCheckoutId: checkout.id },
         idempotencyKey,
       });
@@ -221,6 +240,7 @@ export class PaymentService {
     }
 
     const updated = await this.checkoutService.attachCharge(checkout, response);
+    await this.fulfillIfPaid(updated);
     return this.buildChargeResponse(updated, response);
   }
 
@@ -271,12 +291,7 @@ export class PaymentService {
   ) {
     const business = await this.resolvePayerBusiness(user.id);
     const method = this.mapPayMethod(provider);
-    if (method === PaymentCheckoutMethod.WALLET && !business.mcomUserId) {
-      throw new BadRequestException({
-        code: "ACCOUNT_NOT_LINKED",
-        message: "This business is not linked to an MCOM account.",
-      });
-    }
+    const mcomUserId = this.requirePayerMcomUserId(business);
 
     const purpose =
       packageType === "STAMP"
@@ -300,6 +315,7 @@ export class PaymentService {
       packageType,
       packageName,
       checkoutId,
+      payerMcomUserId: mcomUserId,
     };
 
     const checkout = await this.checkoutService.getOrCreate({
@@ -311,7 +327,14 @@ export class PaymentService {
       idempotencyKey,
       reference,
       metadata,
+      payerMcomUserId: mcomUserId,
     });
+
+    const webBase = this.mcomPayments.getWebBaseUrl();
+    const isStamp = packageType === "STAMP";
+    const callbackPath = `/payment/point-package/callback?checkoutId=${encodeURIComponent(
+      checkout.id,
+    )}${isStamp ? "&kind=stamp" : ""}`;
 
     let response: McomChargeResponse;
     try {
@@ -321,9 +344,10 @@ export class PaymentService {
         reference,
         intent: "PURCHASE",
         description: `${packageType} Package: ${packageName}`,
-        // Send the CHS identity for every rail when known (guide B4.1a).
-        mcomUserId: business.mcomUserId || undefined,
+        mcomUserId,
         externalCustomerId: business.id,
+        returnUrl: `${webBase}${callbackPath}`,
+        cancelUrl: `${webBase}/dashboard/subscription?payment=cancelled`,
         metadata: { ...metadata, localCheckoutId: checkout.id },
         idempotencyKey,
       });
@@ -336,7 +360,18 @@ export class PaymentService {
     }
 
     const updated = await this.checkoutService.attachCharge(checkout, response);
+    await this.fulfillIfPaid(updated);
     return this.buildChargeResponse(updated, response);
+  }
+
+  private async fulfillIfPaid(checkout: PaymentCheckout): Promise<void> {
+    if (
+      checkout.status === PaymentCheckoutStatus.PAID &&
+      !checkout.fulfilledAt
+    ) {
+      await this.fulfillmentService.fulfill(checkout);
+      await this.checkoutService.markFulfilled(checkout);
+    }
   }
 
   async verifyPackagePurchase(

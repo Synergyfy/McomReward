@@ -4,8 +4,6 @@ import React, { useState } from 'react';
 import { Progress } from '@/components/ui/progress';
 import { CampaignFormProvider } from '@/context/CampaignFormContext';
 
-import StepChoosePlanType from '@/components/admin/campaigns/StepChoosePlanType';
-import StepChooseCampaignType from '@/components/admin/campaigns/StepChooseCampaignType';
 import StepSelectTier from '@/components/admin/campaigns/StepSelectTier';
 import StepSetCampaignDetails from '@/components/admin/campaigns/StepSetCampaignDetails';
 import StepConfigureEarnPoints from '@/components/admin/campaigns/StepConfigureEarnPoints';
@@ -26,49 +24,42 @@ function CreateCampaignContent() {
   useEffect(() => {
     if (shouldStartTour) {
         startGuide('CAMPAIGN');
-        // Map wizard steps to guide steps roughly
-        // Step 1 (Plan) -> Guide Step 0? No, Guide likely expects old flow.
-        // Step 2 (Type) -> Guide Step 0
-        // Step 4 (Details) -> Guide Step 1
-        // Step 9 (Review) -> Guide Step 2 (assuming minimal guide steps)
-
-        // You might want to adjust the index mapping based on your guide-content.ts
-        if (currentStep === 2) goToStep(0);
-        else if (currentStep === 4) goToStep(1);
-        else if (currentStep === 9) goToStep(2);
+        // Map wizard steps to guide steps roughly:
+        // Step 1 (Select Tier) -> Guide Step 0
+        // Step 2 (Details) -> Guide Step 1
+        // Step 7 (Review) -> Guide Step 2
+        if (currentStep === 1) goToStep(0);
+        else if (currentStep === 2) goToStep(1);
+        else if (currentStep === 7) goToStep(2);
     }
   }, [shouldStartTour, startGuide, currentStep, goToStep]);
 
-  const totalSteps = 9; // Adjusted based on removals
+  const totalSteps = 7;
 
   const handleNext = () => {
     setCurrentStep((prev) => prev + 1);
   };
 
   const handleBack = () => {
-    setCurrentStep((prev) => prev - 1);
+    setCurrentStep((prev) => Math.max(1, prev - 1));
   };
 
   const renderStep = () => {
     switch (currentStep) {
       case 1:
-        return <StepChoosePlanType key="step-1" onNext={handleNext} onBack={handleBack} />;
+        return <StepSelectTier key="step-1" onNext={handleNext} onBack={handleBack} />;
       case 2:
-        return <StepChooseCampaignType key="step-2" onNext={handleNext} onBack={handleBack} />;
+        return <StepSetCampaignDetails key="step-2" onNext={handleNext} onBack={handleBack} />;
       case 3:
-        return <StepSelectTier key="step-3" onNext={handleNext} onBack={handleBack} />;
+        return <StepConfigureEarnPoints key="step-3" onNext={handleNext} onBack={handleBack} />;
       case 4:
-        return <StepSetCampaignDetails key="step-4" onNext={handleNext} onBack={handleBack} />;
+        return <StepConfigureRedeemPoints key="step-4" onNext={handleNext} onBack={handleBack} />;
       case 5:
-        return <StepConfigureEarnPoints key="step-5" onNext={handleNext} onBack={handleBack} />;
+        return <StepConfigureContactUs key="step-5" onNext={handleNext} onBack={handleBack} />;
       case 6:
-        return <StepConfigureRedeemPoints key="step-6" onNext={handleNext} onBack={handleBack} />;
+        return <StepConfigureFooter key="step-6" onNext={handleNext} onBack={handleBack} />;
       case 7:
-        return <StepConfigureContactUs key="step-7" onNext={handleNext} onBack={handleBack} />;
-      case 8:
-        return <StepConfigureFooter key="step-8" onNext={handleNext} onBack={handleBack} />;
-      case 9:
-        return <StepReviewAndCreate key="step-9" onBack={handleBack} />;
+        return <StepReviewAndCreate key="step-7" onBack={handleBack} />;
       default:
         return null;
     }

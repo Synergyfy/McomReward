@@ -289,6 +289,13 @@ export class SubscriptionBillingService implements OnModuleInit {
       throw new Error("MCOM Pay is not configured");
     }
 
+    const mcomUserId = subscription.business?.mcomUserId?.trim();
+    if (!mcomUserId) {
+      throw new Error(
+        "Business is not linked to an MCOM account for card/PayPal renewal",
+      );
+    }
+
     const idempotencyKey = `mcom-rewards-sub-${subscription.id}-${periodKey}`;
     const checkout = await this.checkoutService.getOrCreate({
       businessId: subscription.business?.id,
@@ -305,9 +312,12 @@ export class SubscriptionBillingService implements OnModuleInit {
         periodKey,
         renewal: true,
         billingCycle: subscription.plan_type,
+        payerMcomUserId: mcomUserId,
       },
+      payerMcomUserId: mcomUserId,
     });
 
+    const webBase = this.mcomPayments.getWebBaseUrl();
     const response = await this.mcomPayments.createCharge({
       amountMinor: invoice.amountMinor,
       currency: invoice.currency,
@@ -315,8 +325,12 @@ export class SubscriptionBillingService implements OnModuleInit {
       reference: invoice.id,
       intent: "SUBSCRIPTION",
       description: `${subscription.planVariant?.plan?.name || "MCOM Rewards"} renewal`,
-      mcomUserId: subscription.business?.mcomUserId || undefined,
+      mcomUserId,
       externalCustomerId: subscription.business?.id,
+      returnUrl: `${webBase}/payment/callback?checkoutId=${encodeURIComponent(
+        checkout.id,
+      )}`,
+      cancelUrl: `${webBase}/dashboard/subscription?payment=cancelled`,
       metadata: {
         subscriptionId: subscription.id,
         invoiceId: invoice.id,
@@ -351,7 +365,7 @@ export class SubscriptionBillingService implements OnModuleInit {
    */
   async confirmRenewal(
     checkout: PaymentCheckout,
-    handle: ConfirmMcomChargeInput = {},
+    handle: Partial<ConfirmMcomChargeInput> = {},
   ): Promise<void> {
     if (checkout.status !== "paid") {
       if (!checkout.chargeId) {
@@ -360,9 +374,12 @@ export class SubscriptionBillingService implements OnModuleInit {
         );
       }
 
+      const mcomUserId =
+        handle.mcomUserId?.trim() ||
+        (await this.checkoutService.resolvePayerMcomUserId(checkout));
       const response = await this.mcomPayments.confirmCharge(
         checkout.chargeId,
-        handle,
+        { ...handle, mcomUserId },
       );
       if (response.charge.status !== "paid") {
         throw new BadRequestException(

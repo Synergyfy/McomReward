@@ -1131,7 +1131,8 @@ export class AccessPassService implements OnModuleInit {
       return this.completeFreePurchase(business, plan, checkoutId, method);
     }
 
-    if (method === PaymentCheckoutMethod.WALLET && !business.mcomUserId) {
+    const mcomUserId = business.mcomUserId?.trim();
+    if (!mcomUserId) {
       throw new BadRequestException({
         code: "ACCOUNT_NOT_LINKED",
         message:
@@ -1152,6 +1153,7 @@ export class AccessPassService implements OnModuleInit {
       accessPassPlanId: plan.id,
       accessPassPlanName: plan.name,
       durationDays: plan.durationDays,
+      payerMcomUserId: mcomUserId,
     };
 
     const checkout = await this.checkoutService.getOrCreate({
@@ -1164,8 +1166,10 @@ export class AccessPassService implements OnModuleInit {
       idempotencyKey,
       reference,
       metadata,
+      payerMcomUserId: mcomUserId,
     });
 
+    const webBase = this.mcomPayments.getWebBaseUrl();
     let response: McomChargeResponse;
     try {
       response = await this.mcomPayments.createCharge({
@@ -1175,9 +1179,12 @@ export class AccessPassService implements OnModuleInit {
         reference,
         intent: "PURCHASE",
         description: `Access pass: ${plan.name} (${plan.durationDays} days)`,
-        // Send the CHS identity for every rail when known (guide B4.1a).
-        mcomUserId: business.mcomUserId || undefined,
+        mcomUserId,
         externalCustomerId: business.id,
+        returnUrl: `${webBase}/payment/callback?checkoutId=${encodeURIComponent(
+          checkout.id,
+        )}`,
+        cancelUrl: `${webBase}/dashboard/access-pass?payment=cancelled`,
         metadata: { ...metadata, checkoutId: checkout.id },
         idempotencyKey,
       });
@@ -1190,6 +1197,16 @@ export class AccessPassService implements OnModuleInit {
     }
 
     const updated = await this.checkoutService.attachCharge(checkout, response);
+
+    // Wallet charges settle at create time, and the provider webhook may race
+    // ahead of the local chargeId write. Fulfil synchronously when already paid.
+    if (
+      updated.status === PaymentCheckoutStatus.PAID &&
+      !updated.fulfilledAt
+    ) {
+      await this.fulfillmentService.fulfill(updated);
+      await this.checkoutService.markFulfilled(updated);
+    }
 
     return {
       success: true,
@@ -1311,9 +1328,12 @@ export class AccessPassService implements OnModuleInit {
       }
 
       try {
+        const mcomUserId =
+          await this.checkoutService.resolvePayerMcomUserId(checkout);
         const response = await this.mcomPayments.confirmCharge(
           checkout.chargeId,
           {
+            mcomUserId,
             ...(dto.paymentIntentId
               ? { paymentIntentId: dto.paymentIntentId }
               : {}),

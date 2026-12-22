@@ -62,10 +62,16 @@ function StripeAccessPassForm({
     if (!stripe || !elements) return;
     setSubmitting(true);
     setError(null);
+    const returnUrl =
+      typeof window !== "undefined"
+        ? `${window.location.origin}/payment/callback?checkoutId=${encodeURIComponent(checkoutId)}`
+        : undefined;
+
     try {
       const { error: stripeError, paymentIntent } = await stripe.confirmPayment(
         {
           elements,
+          confirmParams: returnUrl ? { return_url: returnUrl } : undefined,
           redirect: "if_required",
         },
       );

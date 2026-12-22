@@ -6,6 +6,7 @@ import { CurrentUser } from "../../../common/decorators/current-user.decorator";
 import { Role } from "../../../common/role.enum";
 import { RewardIssuanceService } from "../services/reward-issuance.service";
 import { RewardFulfilmentService } from "../../reward-fulfilment/reward-fulfilment.service";
+import { buildPartnerRewardGuide } from "../services/partner-reward-guidance.util";
 import { ListIssuancesDto } from "../dto/list-issuances.dto";
 import { RedeemIssuanceDto } from "../dto/redeem-issuance.dto";
 import { RequireDashboardPage } from "../../dashboard-access/decorators/require-dashboard-page.decorator";
@@ -95,6 +96,7 @@ export class MePartnerRewardsController {
   private withLink(row: any) {
     if (!row || typeof row !== "object") return row;
     const deepLink = this.fulfilment.getDeepLink(row);
-    return { ...row, deepLink: deepLink || null };
+    const howToUse = buildPartnerRewardGuide(row, { deepLink });
+    return { ...row, deepLink: deepLink || null, howToUse };
   }
 }

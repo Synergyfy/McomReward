@@ -413,6 +413,7 @@ export class RewardFulfilmentService {
         provider: FulfilmentProvider.MALL,
         kind: attachment.kind,
         businessId: payload.businessId || null,
+        businessName: payload.businessName || null,
         templateId: payload.templateId || null,
         scope: payload.scope || null,
         amount,

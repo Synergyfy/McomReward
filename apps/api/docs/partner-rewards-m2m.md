@@ -508,15 +508,42 @@ Content-Type: application/json
 ### 4.8 First-party claim inside MCOM Rewards
 
 The user can also claim directly in the MCOM Rewards UI. These endpoints use the
-**user's normal JWT** (not a service token) and require the `Participant` role;
-FundOrDonate does not call them.
+**user's normal JWT** (not a service token) and require the `Participant` or
+`Business` role; FundOrDonate does not call them.
 
 | Method | Path | Body | Response |
 |:--|:--|:--|:--|
-| `GET` | `/api/v1/me/partner-rewards` | — (same query params as §4.4) | `Paginated<Issuance>` (revoked hidden) |
-| `POST` | `/api/v1/me/partner-rewards/{issuanceId}/claim` | `{ "code": "...", "note": "..." }` | `Issuance` |
+| `GET` | `/api/v1/me/partner-rewards` | — (same query params as §4.4) | `Paginated<Issuance & FirstPartyFields>` (revoked hidden) |
+| `POST` | `/api/v1/me/partner-rewards/{issuanceId}/claim` | `{ "code": "...", "note": "..." }` | `Issuance & FirstPartyFields` |
 
-Claiming here still emits `reward.redeemed` to FundOrDonate.
+First-party responses enrich each issuance with presentation-only fields:
+
+```ts
+interface FirstPartyFields {
+  /** Resolved Mall storefront/marketplace or Central deep link. */
+  deepLink: string | null;
+  /** Catalogue/business-reward description snapshot. */
+  rewardDescription: string | null;
+  /** Structured "How to use" guidance for this reward. */
+  howToUse: {
+    state: "available" | "processing" | "reserved" | "failed" | "redeemed" | "expired" | "revoked";
+    stateLabel: string;
+    kindLabel: string;
+    headline: string;
+    body: string;
+    steps: string[];
+    /** Only present while the reward is usable. */
+    code: string | null;
+    codeLabel: string | null;
+    links: Array<{ label: string; url: string }>;
+    note: string | null;
+  };
+}
+```
+
+Claiming here still emits `reward.redeemed` to FundOrDonate. The additive
+fields above are only returned by the first-party `/me` endpoints; partner
+issuance responses and webhooks are unchanged.
 
 ---
 

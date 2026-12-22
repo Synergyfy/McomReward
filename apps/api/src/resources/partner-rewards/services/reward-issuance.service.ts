@@ -500,11 +500,7 @@ export class RewardIssuanceService {
       services: [] as Record<string, any>[],
     };
 
-    if (
-      base.scope !== "SPECIFIC" ||
-      (!productIds.length && !serviceIds.length) ||
-      !targets.businessMcomUserId
-    ) {
+    if (!targets.businessMcomUserId) {
       return base;
     }
 
@@ -512,16 +508,25 @@ export class RewardIssuanceService {
       const catalog = await this.mallIntegration.getBusiness({
         mcomUserId: targets.businessMcomUserId,
       });
+      // Scope ALL only needs business details (storefront name); products and
+      // services are only filtered for SPECIFIC targeting.
+      const isSpecific =
+        base.scope === "SPECIFIC" &&
+        (productIds.length > 0 || serviceIds.length > 0);
 
       return {
         ...base,
         business: catalog.business ?? null,
-        products: (catalog.products ?? []).filter((product) =>
-          productIds.includes(product.id),
-        ),
-        services: (catalog.services ?? []).filter((service) =>
-          serviceIds.includes(service.id),
-        ),
+        products: isSpecific
+          ? (catalog.products ?? []).filter((product) =>
+              productIds.includes(product.id),
+            )
+          : [],
+        services: isSpecific
+          ? (catalog.services ?? []).filter((service) =>
+              serviceIds.includes(service.id),
+            )
+          : [],
       };
     } catch (err) {
       // The discount still applies at checkout even if the catalogue is
@@ -1748,6 +1753,10 @@ export class RewardIssuanceService {
       rewardTitle:
         issuance.reward?.title ??
         issuance.metadata?.businessReward?.title ??
+        null,
+      rewardDescription:
+        issuance.reward?.description ??
+        issuance.metadata?.businessReward?.description ??
         null,
       issuerClientId: issuance.issuer_client_id,
       externalRef: issuance.external_ref,

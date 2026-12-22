@@ -608,7 +608,7 @@ describe("RewardIssuanceService", () => {
             issuer_client_id: "fundordonate",
             recipient_email: "me@example.com",
             value: 5,
-            reward: { id: "reward-1" },
+            reward: { id: "reward-1", description: "Digital gift card" },
           },
         ],
         1,
@@ -621,7 +621,10 @@ describe("RewardIssuanceService", () => {
       } as any);
 
       expect(result.total).toBe(1);
-      expect(result.data[0]).toMatchObject({ id: "i1" });
+      expect(result.data[0]).toMatchObject({
+        id: "i1",
+        rewardDescription: "Digital gift card",
+      });
       // Recipient-identity scoping is always applied.
       expect(qb.andWhere).toHaveBeenCalledTimes(1);
       // Revoked rewards are always hidden from the participant dashboard.
@@ -673,6 +676,39 @@ describe("RewardIssuanceService", () => {
         "prod-2",
       ]);
       expect(result.services.map((svc: any) => svc.id)).toEqual(["svc-1"]);
+    });
+
+    it("resolves the business for a whole-business Mall discount", async () => {
+      issuanceRepo.findOne.mockResolvedValue({
+        id: "issuance-1",
+        recipient_email: "me@example.com",
+        recipient_user_id: "participant-1",
+        metadata: {
+          mallTargets: {
+            scope: "ALL",
+            businessMcomUserId: "biz-central-1",
+            discountType: "percentage",
+            discountValue: 10,
+          },
+        },
+      });
+      mallIntegration.getBusiness.mockResolvedValue({
+        business: { id: "biz-1", name: "Acme" },
+        products: [{ id: "prod-1", title: "Coffee" }],
+        services: [],
+      });
+
+      const result = await service.getMallTargetDetailsForUser(
+        user,
+        "issuance-1",
+      );
+
+      expect(mallIntegration.getBusiness).toHaveBeenCalledWith({
+        mcomUserId: "biz-central-1",
+      });
+      expect(result.business).toEqual({ id: "biz-1", name: "Acme" });
+      expect(result.products).toEqual([]);
+      expect(result.services).toEqual([]);
     });
 
     it("falls back to target ids when the Mall catalogue is unavailable", async () => {

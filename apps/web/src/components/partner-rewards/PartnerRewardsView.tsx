@@ -29,6 +29,7 @@ import {
   Store,
   ExternalLink,
   ListChecks,
+  BookOpen,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -42,6 +43,7 @@ import {
   PartnerRewardStatus,
 } from '@/services/partner-rewards/types';
 import { mallIntegrationService } from '@/services/mall-integration';
+import PartnerRewardHowToUseDialog from './PartnerRewardHowToUseDialog';
 
 const STATUS_STYLES: Record<PartnerRewardStatus, string> = {
   ISSUED: 'bg-orange-100 text-orange-700',
@@ -89,6 +91,7 @@ export default function PartnerRewardsView({
   const claimReward = useClaimPartnerReward();
   const [isRedirecting, setIsRedirecting] = useState(false);
   const [targetsRewardId, setTargetsRewardId] = useState<string | null>(null);
+  const [guideRewardId, setGuideRewardId] = useState<string | null>(null);
   const {
     data: targetDetails,
     isLoading: targetsLoading,
@@ -109,6 +112,9 @@ export default function PartnerRewardsView({
   };
 
   const rewards = data?.data ?? [];
+  const guideReward = guideRewardId
+    ? rewards.find((reward) => reward.id === guideRewardId) ?? null
+    : null;
 
   const filtered = useMemo(
     () => (filter === 'ALL' ? rewards : rewards.filter((r) => r.status === filter)),
@@ -189,7 +195,19 @@ export default function PartnerRewardsView({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
         {filtered.map((reward) => {
           const mallTargets = getMallTargets(reward);
-          const rewardCode = reward.fulfilmentCode || reward.code;
+          const guide = reward.howToUse;
+          const isAvailable = guide
+            ? guide.state === 'available'
+            : reward.status === 'ISSUED';
+          const rewardCode = guide
+            ? guide.code
+            : reward.fulfilmentCode || reward.code;
+          const guideNoticeClass =
+            guide?.state === 'failed' || guide?.state === 'revoked'
+              ? 'bg-red-50 text-red-700'
+              : guide?.state === 'expired'
+                ? 'bg-gray-100 text-gray-600'
+                : 'bg-blue-50 text-blue-700';
           return (
           <Card key={reward.id} className="overflow-hidden">
             <CardHeader className="flex flex-row items-start justify-between gap-4">
@@ -201,6 +219,11 @@ export default function PartnerRewardsView({
                   From {reward.issuerClientId}
                   {reward.externalRef ? ` • ${reward.externalRef}` : ''}
                 </CardDescription>
+                {reward.rewardDescription && (
+                  <p className="line-clamp-2 text-xs text-gray-500">
+                    {reward.rewardDescription}
+                  </p>
+                )}
               </div>
               <Badge className={STATUS_STYLES[reward.status]}>
                 {reward.status}
@@ -256,7 +279,17 @@ export default function PartnerRewardsView({
                 </p>
               )}
 
-              {reward.status === 'ISSUED' && !mallTargets && !rewardCode && (
+              {guide &&
+                ['processing', 'reserved', 'failed'].includes(guide.state) &&
+                reward.fulfilmentStatus !== 'PENDING_IDENTITY' && (
+                  <p
+                    className={`rounded-lg px-3 py-2 text-xs ${guideNoticeClass}`}
+                  >
+                    {guide.headline}.
+                  </p>
+                )}
+
+              {isAvailable && !mallTargets && !rewardCode && (
                 <Button
                   onClick={() => handleClaim(reward)}
                   disabled={claimReward.isPending}
@@ -267,7 +300,7 @@ export default function PartnerRewardsView({
                 </Button>
               )}
 
-              {mallTargets && reward.status === 'ISSUED' && (
+              {mallTargets && isAvailable && (
                 <div className="space-y-3 rounded-lg border border-orange-100 bg-orange-50/60 p-3">
                   <div className="flex items-center gap-2 text-sm font-medium text-orange-800">
                     <Store className="w-4 h-4" />
@@ -311,6 +344,17 @@ export default function PartnerRewardsView({
                     : ''}
                 </div>
               )}
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setGuideRewardId(reward.id)}
+                className="w-full border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+              >
+                <BookOpen className="w-4 h-4 mr-2" />
+                How to use
+              </Button>
             </CardContent>
           </Card>
           );
@@ -418,6 +462,14 @@ export default function PartnerRewardsView({
           </div>
         </DialogContent>
       </Dialog>
+
+      <PartnerRewardHowToUseDialog
+        reward={guideReward}
+        open={!!guideReward}
+        onOpenChange={(open) => {
+          if (!open) setGuideRewardId(null);
+        }}
+      />
     </div>
   );
 }

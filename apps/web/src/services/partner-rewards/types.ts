@@ -6,6 +6,33 @@ export type PartnerRewardStatus =
   | 'REVOKED'
   | 'FAILED';
 
+export type PartnerRewardGuideState =
+  | 'available'
+  | 'processing'
+  | 'reserved'
+  | 'failed'
+  | 'redeemed'
+  | 'expired'
+  | 'revoked';
+
+export interface PartnerRewardGuideLink {
+  label: string;
+  url: string;
+}
+
+export interface PartnerRewardHowToUse {
+  state: PartnerRewardGuideState;
+  stateLabel: string;
+  kindLabel: string;
+  headline: string;
+  body: string;
+  steps: string[];
+  code: string | null;
+  codeLabel: string | null;
+  links: PartnerRewardGuideLink[];
+  note: string | null;
+}
+
 export interface PartnerMallTargets {
   scope?: 'SPECIFIC' | 'ALL';
   businessMcomUserId?: string;
@@ -66,6 +93,7 @@ export interface PartnerReward {
   rewardId: string | null;
   businessRewardId: string | null;
   rewardTitle: string | null;
+  rewardDescription?: string | null;
   issuerClientId: string;
   externalRef: string | null;
   recipient: PartnerRewardRecipient;
@@ -89,6 +117,7 @@ export interface PartnerReward {
   redeemedAt: string | null;
   revokedAt: string | null;
   metadata?: Record<string, any> | null;
+  howToUse?: PartnerRewardHowToUse | null;
   createdAt: string;
   updatedAt: string;
 }

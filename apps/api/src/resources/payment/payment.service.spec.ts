@@ -11,8 +11,13 @@ describe("PaymentService (MCOM Pay packages)", () => {
   let mcomPayments: any;
   let checkoutService: any;
   let centralIntegration: any;
+  let fulfillmentService: any;
 
-  const business = { id: "business-1", email: "owner@example.com" };
+  const business = {
+    id: "business-1",
+    email: "owner@example.com",
+    mcomUserId: "chs-buyer-1",
+  };
 
   beforeEach(() => {
     businessRepository = {
@@ -24,6 +29,7 @@ describe("PaymentService (MCOM Pay packages)", () => {
       topUpUrl: jest
         .fn()
         .mockReturnValue("http://localhost:3000/dashboard/wallet"),
+      getWebBaseUrl: jest.fn().mockReturnValue("http://localhost:3005"),
       toHttpException: jest.fn((error) => {
         throw error;
       }),
@@ -33,12 +39,17 @@ describe("PaymentService (MCOM Pay packages)", () => {
       attachCharge: jest.fn(),
       markFailed: jest.fn(),
       markPaid: jest.fn(),
+      markFulfilled: jest.fn(async (checkout) => checkout),
       findById: jest.fn(),
       findByChargeId: jest.fn(),
       findByProviderRef: jest.fn(),
+      resolvePayerMcomUserId: jest.fn().mockResolvedValue("chs-buyer-1"),
     };
     centralIntegration = {
       processCashback: jest.fn().mockResolvedValue({ success: true }),
+    };
+    fulfillmentService = {
+      fulfill: jest.fn().mockResolvedValue(undefined),
     };
 
     service = new PaymentService(
@@ -46,6 +57,7 @@ describe("PaymentService (MCOM Pay packages)", () => {
       mcomPayments,
       checkoutService,
       centralIntegration,
+      fulfillmentService,
     );
   });
 
@@ -86,9 +98,34 @@ describe("PaymentService (MCOM Pay packages)", () => {
       expect.objectContaining({
         amountMinor: "2500",
         method: "stripe",
+        mcomUserId: "chs-buyer-1",
         reference: expect.stringContaining("point-business-1-pkg-1"),
+        returnUrl: expect.stringContaining(
+          "/payment/point-package/callback?checkoutId=checkout-1",
+        ),
       }),
     );
+  });
+
+  it("rejects payment initiation when the business is not linked to CHS", async () => {
+    businessRepository.findOne.mockResolvedValue({
+      id: "business-1",
+      email: "owner@example.com",
+    });
+
+    await expect(
+      service.initiatePackagePurchase(
+        { id: "business-1" },
+        "pkg-1",
+        25,
+        "stripe",
+        "POINT",
+        "Gold Points",
+      ),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({ code: "ACCOUNT_NOT_LINKED" }),
+    });
+    expect(mcomPayments.createCharge).not.toHaveBeenCalled();
   });
 
   it("confirms the charge and returns the package metadata", async () => {
@@ -119,6 +156,10 @@ describe("PaymentService (MCOM Pay packages)", () => {
     expect(result.status).toBe("succeeded");
     expect(result.packageId).toBe("pkg-1");
     expect(result.amount).toBe(25);
+    expect(mcomPayments.confirmCharge).toHaveBeenCalledWith("ch_1", {
+      mcomUserId: "chs-buyer-1",
+      paymentIntentId: "pi_1",
+    });
     expect(centralIntegration.processCashback).toHaveBeenCalledWith(
       business.email,
       25,

@@ -18,16 +18,11 @@ export default function StepSelectTier({ onNext, onBack }: StepProps) {
     const { formData, updateFormData } = useCampaignForm();
     const { data: allTiers, isLoading } = useGetTiers();
 
-    // Filter tiers based on plan type
-    const tiers = React.useMemo(() => {
-        if (!allTiers) return [];
-        if (formData.planType === 'seasonal') {
-            return allTiers.filter(t => t.type === 'seasonal');
-        } else {
-            // Default to standard if not seasonal, or exclude seasonal
-            return allTiers.filter(t => t.type !== 'seasonal');
-        }
-    }, [allTiers, formData.planType]);
+    // All admin campaigns are standard; seasonal tiers are not selectable.
+    const tiers = React.useMemo(
+        () => (allTiers ? allTiers.filter(t => t.type !== 'seasonal') : []),
+        [allTiers],
+    );
 
     // Handle multi-select for BOTH Standard and Seasonal
     const handleMultiTierChange = (selectedOptions: MultiValue<{ value: string; label: string }>) => {
@@ -73,15 +68,13 @@ export default function StepSelectTier({ onNext, onBack }: StepProps) {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Step 3: Select Tier</CardTitle>
+                <CardTitle>Step 1: Select Tier</CardTitle>
                 <CardDescription>Select the tier(s) that this campaign targets.</CardDescription>
             </CardHeader>
             <CardContent>
                 <div className="space-y-4">
                     <div>
-                        <Label htmlFor="tier">
-                            Target Tier ({formData.planType === 'seasonal' ? 'Seasonal' : 'Standard'})
-                        </Label>
+                        <Label htmlFor="tier">Target Tier</Label>
 
                         <div className="mt-2">
                             <ReactSelect
@@ -91,7 +84,7 @@ export default function StepSelectTier({ onNext, onBack }: StepProps) {
                                 value={tierOptions.filter(opt => formData.target_tier_ids?.includes(opt.value))}
                                 onChange={handleMultiTierChange}
                                 isLoading={isLoading}
-                                placeholder={formData.planType === 'seasonal' ? "Select seasonal tiers..." : "Select standard tiers..."}
+                                placeholder="Select standard tiers..."
                             />
                         </div>
 
@@ -105,8 +98,7 @@ export default function StepSelectTier({ onNext, onBack }: StepProps) {
                     </div>
                 </div>
 
-                <div className="flex justify-between mt-6">
-                    <Button variant="outline" onClick={onBack}>Back</Button>
+                <div className="flex justify-end mt-6">
                     <Button onClick={onNext} disabled={!isFormValid()}>Next</Button>
                 </div>
             </CardContent>

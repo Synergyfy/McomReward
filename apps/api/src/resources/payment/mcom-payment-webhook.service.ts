@@ -5,6 +5,7 @@ import {
   McomChargeSplit,
   McomPaymentIntent,
 } from "./mcom-payments.service";
+import { minorUnitsEqual } from "../../common/utils/money.util";
 
 export interface McomPaymentWebhookPayload {
   event: string;
@@ -29,6 +30,11 @@ export interface McomPaymentWebhookPayload {
     paidAt?: string;
     refundedAt?: string;
     failureReason?: string;
+    chargeAmountMinor?: string;
+    refundAmountMinor?: string;
+    totalRefundedMinor?: string;
+    refundedMinor?: string;
+    refundId?: string;
     [key: string]: unknown;
   };
 }
@@ -84,7 +90,13 @@ export class McomPaymentWebhookService {
       return;
     }
 
-    const checkout = await this.checkoutService.findByChargeId(chargeId);
+    // Wallet charges can dispatch the webhook before `attachCharge` persists
+    // the charge id; fall back to the business reference to avoid missing it.
+    const checkout =
+      (await this.checkoutService.findByChargeId(chargeId)) ||
+      (data.reference
+        ? await this.checkoutService.findByReference(data.reference)
+        : null);
     if (!checkout) {
       // The charge was created outside this app instance or the local checkout
       // was not recorded yet. Acknowledge so MCOM does not retry forever.
@@ -94,10 +106,36 @@ export class McomPaymentWebhookService {
       return;
     }
 
-    const transitioned = await this.checkoutService.markPaid(
-      checkout,
-      data as any,
-    );
+    // Guide B5: verify the event belongs to this checkout before activation.
+    if (
+      data.amountMinor &&
+      !minorUnitsEqual(data.amountMinor, checkout.amountMinor)
+    ) {
+      this.logger.error(
+        `Refusing MCOM Pay webhook for charge ${chargeId}: amount ${data.amountMinor} does not match local checkout amount ${checkout.amountMinor}`,
+      );
+      return;
+    }
+    if (data.mcomUserId) {
+      try {
+        const expectedPayer =
+          await this.checkoutService.resolvePayerMcomUserId(checkout);
+        if (data.mcomUserId !== expectedPayer) {
+          this.logger.error(
+            `Refusing MCOM Pay webhook for charge ${chargeId}: payer ${data.mcomUserId} does not match checkout payer ${expectedPayer}`,
+          );
+          return;
+        }
+      } catch {
+        // Legacy checkout without a local payer mapping: Central already
+        // verified the intent/charge payer, so proceed with local fulfillment.
+      }
+    }
+
+    const transitioned = await this.checkoutService.markPaid(checkout, {
+      ...(data as any),
+      id: chargeId,
+    });
 
     if (transitioned || !checkout.fulfilledAt) {
       await this.fulfillmentService.fulfill(checkout);
@@ -115,7 +153,11 @@ export class McomPaymentWebhookService {
       return;
     }
 
-    const checkout = await this.checkoutService.findByChargeId(chargeId);
+    const checkout =
+      (await this.checkoutService.findByChargeId(chargeId)) ||
+      (data.reference
+        ? await this.checkoutService.findByReference(data.reference)
+        : null);
     if (!checkout) {
       this.logger.warn(
         `No local checkout found for refunded charge ${chargeId}`,
@@ -123,10 +165,42 @@ export class McomPaymentWebhookService {
       return;
     }
 
-    await this.checkoutService.markRefunded(checkout, data as any);
-    this.logger.log(
-      `Marked checkout ${checkout.id} refunded (charge ${chargeId})`,
-    );
+    // Partial refunds leave the checkout PAID and record the refund metadata
+    // (guide B4.3). Only a full refund flips the checkout to REFUNDED.
+    const totalRefunded =
+      data.totalRefundedMinor ?? data.refundedMinor ?? null;
+    const chargeAmount = data.chargeAmountMinor ?? checkout.amountMinor;
+    const isFullRefund =
+      data.status === "refunded" ||
+      (totalRefunded !== null && minorUnitsEqual(totalRefunded, chargeAmount)) ||
+      (totalRefunded === null &&
+        Boolean(data.amountMinor) &&
+        minorUnitsEqual(data.amountMinor, checkout.amountMinor));
+
+    const refundInfo = {
+      ...(totalRefunded !== null
+        ? { totalRefundedMinor: totalRefunded }
+        : {}),
+      ...(data.amountMinor ? { lastRefundedMinor: data.amountMinor } : {}),
+      ...(data.refundId ? { lastRefundId: data.refundId } : {}),
+      ...(data.refundedAt ? { lastRefundedAt: data.refundedAt } : {}),
+    };
+
+    if (isFullRefund) {
+      await this.checkoutService.markRefunded(
+        checkout,
+        data as any,
+        refundInfo,
+      );
+      this.logger.log(
+        `Marked checkout ${checkout.id} refunded (charge ${chargeId})`,
+      );
+    } else {
+      await this.checkoutService.recordPartialRefund(checkout, refundInfo);
+      this.logger.log(
+        `Recorded partial refund on checkout ${checkout.id} (charge ${chargeId})`,
+      );
+    }
   }
 
   private async handleFailed(
@@ -139,7 +213,11 @@ export class McomPaymentWebhookService {
       return;
     }
 
-    const checkout = await this.checkoutService.findByChargeId(chargeId);
+    const checkout =
+      (await this.checkoutService.findByChargeId(chargeId)) ||
+      (data.reference
+        ? await this.checkoutService.findByReference(data.reference)
+        : null);
     if (!checkout) {
       this.logger.warn(`No local checkout found for failed charge ${chargeId}`);
       return;

@@ -91,10 +91,10 @@ export default function BusinessSidebar({
     const isEntitlementRoute =
       href?.includes('/dashboard/subscription') || href?.includes('/dashboard/access-pass');
     const locked = isFreeTier && !isEntitlementRoute;
-    return `flex items-center rounded-lg px-3 py-2 transition-all ${
+    return `group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium leading-5 transition-colors ${
       active
-        ? 'bg-orange-600 text-white'
-        : 'text-gray-700 hover:bg-orange-50 hover:text-orange-600'
+        ? 'bg-orange-600 text-white shadow-sm'
+        : 'text-gray-600 hover:bg-orange-50 hover:text-orange-600'
     } ${!allowed ? 'opacity-75' : ''} ${locked ? 'opacity-50 pointer-events-none cursor-not-allowed' : ''}`;
   };
 
@@ -119,8 +119,8 @@ export default function BusinessSidebar({
         </div>
       )}
 
-      <div className={`flex items-center gap-3 mb-6 flex-none ${isCollapsed ? 'justify-center' : 'px-1'}`}>
-        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-500 to-red-600 flex items-center justify-center shadow-lg text-white shrink-0">
+      <div className={`mb-5 flex flex-none items-center gap-3 ${isCollapsed ? 'justify-center' : 'px-1'}`}>
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-red-600 text-white shadow-lg">
           <Store className={isCollapsed ? 'w-6 h-6' : 'w-5 h-5'} />
         </div>
         {!isCollapsed && (
@@ -128,27 +128,31 @@ export default function BusinessSidebar({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="font-bold text-xl tracking-tight text-zinc-800 whitespace-nowrap overflow-hidden"
+            className="overflow-hidden whitespace-nowrap text-[17px] font-bold leading-none tracking-tight text-zinc-900"
           >
-            Mcom Reward
+            MCOM Rewards
           </motion.div>
         )}
       </div>
 
       <div
-        className={`mb-4 flex-none transition-all duration-300 ${
-          isCollapsed ? 'opacity-0 h-0 overflow-hidden' : 'opacity-100 h-auto'
+        className={`flex-none transition-all duration-300 ${
+          isCollapsed
+            ? 'mb-0 h-0 overflow-hidden opacity-0'
+            : 'mb-4 border-b border-gray-100 pb-4 opacity-100'
         }`}
       >
-        <h1 className="text-2xl font-semibold text-orange-500 truncate">
+        <h1 className="truncate text-xl font-bold leading-tight text-orange-600">
           {isLoading ? <Loader2 className="h-6 w-6 animate-spin" /> : profile?.name || 'Business'}
         </h1>
         {!isLoading && profile?.role && (
-          <p className="text-sm text-gray-500 mt-1 truncate">{profile.role}</p>
+          <p className="mt-1 truncate text-[11px] font-semibold uppercase tracking-[0.08em] text-gray-400">
+            {profile.role}
+          </p>
         )}
       </div>
 
-      <div className="flex-1 overflow-y-auto overflow-x-hidden -mx-4 px-4 scrollbar-thin scrollbar-thumb-gray-200 hover:scrollbar-thumb-gray-300">
+      <div className="flex-1 overflow-y-auto overflow-x-hidden -mx-4 px-4 [scrollbar-width:thin] [scrollbar-color:#e5e7eb_transparent] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-gray-200 hover:[&::-webkit-scrollbar-thumb]:bg-gray-300">
         <DashboardNav
           surface="business"
           states={access?.states ?? []}
@@ -156,7 +160,7 @@ export default function BusinessSidebar({
           isCollapsed={isCollapsed}
           onLinkClick={onNavClick}
           linkClassName={linkClassName}
-          listClassName="space-y-1 text-sm font-medium pb-6"
+          listClassName="space-y-1 pb-6 text-sm font-medium"
         />
 
         <ul className="space-y-1 text-sm font-medium pb-20">
@@ -203,19 +207,19 @@ export default function BusinessSidebar({
             </li>
           )}
 
-          <li>
+          <li className="mt-2 border-t border-gray-100 pt-2">
             <button
               onClick={handleLogout}
               disabled={isLoggingOut}
-              className={`flex items-center w-full px-3 py-2 rounded-lg text-gray-700 hover:bg-orange-50 hover:text-red-600 transition disabled:opacity-50 ${
-                isCollapsed ? 'justify-center' : ''
+              className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium leading-5 text-gray-600 transition-colors hover:bg-orange-50 hover:text-red-600 disabled:opacity-50 ${
+                isCollapsed ? 'justify-center px-2' : ''
               }`}
               aria-label="Logout"
             >
               {isLoggingOut ? (
-                <Loader2 className={isCollapsed ? 'animate-spin' : 'mr-3 animate-spin'} size={20} />
+                <Loader2 className="animate-spin" size={20} />
               ) : (
-                <LogOut className={isCollapsed ? '' : 'mr-3'} size={20} />
+                <LogOut size={20} />
               )}
               {!isCollapsed && <span>{isLoggingOut ? 'Logging out...' : 'Logout'}</span>}
             </button>

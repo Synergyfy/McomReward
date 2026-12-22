@@ -40,10 +40,16 @@ export default function McomStripeCheckout({
     setIsLoading(true);
     setErrorMessage(null);
 
+    const returnUrl =
+      typeof window !== 'undefined'
+        ? `${window.location.origin}/payment/callback?checkoutId=${encodeURIComponent(checkoutId)}`
+        : undefined;
+
     try {
       if (intentType === 'setup') {
         const { error, setupIntent } = await stripe.confirmSetup({
           elements,
+          confirmParams: returnUrl ? { return_url: returnUrl } : undefined,
           redirect: 'if_required',
         });
 
@@ -68,6 +74,7 @@ export default function McomStripeCheckout({
       } else {
         const { error, paymentIntent } = await stripe.confirmPayment({
           elements,
+          confirmParams: returnUrl ? { return_url: returnUrl } : undefined,
           redirect: 'if_required',
         });
 

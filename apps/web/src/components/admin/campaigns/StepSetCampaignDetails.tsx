@@ -2,98 +2,48 @@
 
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
-import Select, { StylesConfig, MultiValue, CSSObjectWithLabel, ControlProps } from 'react-select';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select as ShadcnSelect, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { CloudinaryUpload } from '@/components/ui/cloudinary-upload';
-import DateTimePicker from './datePicker';
-import Image from 'next/image';
-import { Calendar, Users, Gift, Tag } from 'lucide-react';
+import {
+    ArrowLeft,
+    ArrowRight,
+    Gift,
+    ImageIcon,
+    Lock,
+    Megaphone,
+    MessageSquareText,
+    QrCode,
+    Sparkles,
+    Tag,
+    Users,
+} from 'lucide-react';
 import { useCampaignForm } from '@/context/CampaignFormContext';
 import { useGetRewards } from '@/services/rewards/hook';
-import { useGetTiers } from '@/services/tiers/hook';
-import { format } from 'date-fns';
-
-interface RewardOption {
-    value: string;
-    label: string;
-}
 
 interface StepProps {
     onNext: () => void;
     onBack: () => void;
 }
 
-const selectErrorStyle: StylesConfig<RewardOption, true> = {
-    control: (base: CSSObjectWithLabel, props: ControlProps<RewardOption, true>) => ({
-        ...(base as CSSObjectWithLabel),
-        borderColor: '#ef4444',
-        boxShadow: '0 0 0 1px #ef4444',
-        '&:hover': {
-            borderColor: '#ef4444',
-        },
-    }),
-};
-
 export default function StepSetCampaignDetails({ onNext, onBack }: StepProps) {
     const { formData, updateFormData } = useCampaignForm();
     const searchParams = useSearchParams();
     const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(formData.imageUrl || null);
-    const [logoPreviewUrl, setLogoPreviewUrl] = useState<string | null>(formData.logoUrl || null); const newRewardId = searchParams.get('rewardId');
+    const [logoPreviewUrl, setLogoPreviewUrl] = useState<string | null>(formData.logoUrl || null);
+    const [errors, setErrors] = useState<Record<string, boolean>>({});
+    const newRewardId = searchParams.get('rewardId');
 
-    // Fetch rewards from API
-    const { data: rewardsData, isLoading: isLoadingRewards } = useGetRewards(1, 1000);
+    const { data: rewardsData } = useGetRewards(1, 1000);
     const rewards = rewardsData?.data || [];
-    const { data: allTiers } = useGetTiers();
-
-    const isSeasonal = formData.planType === 'seasonal';
-    const isMultiTierStandard = !isSeasonal && (formData.target_tier_ids?.length || 0) > 1;
-
-    // Rewards are locked for BOTH Seasonal AND Standard plans now per requirement
-    const isRewardLocked = true;
-
-    // Get selected tiers (seasonal or standard)
-    const selectedTiers = React.useMemo(() => {
-        if (!allTiers) return [];
-        // Both now use target_tier_ids
-        if (formData.target_tier_ids && formData.target_tier_ids.length > 0) {
-            return allTiers.filter(t => formData.target_tier_ids?.includes(t.id));
-        }
-        return allTiers.filter(t => t.id === formData.target_tier_id);
-    }, [allTiers, formData.target_tier_ids, formData.target_tier_id]);
-
-    // Auto-populate Start/End dates ONLY for seasonal campaigns
-    useEffect(() => {
-        if (isSeasonal && selectedTiers.length > 0) {
-            const startDates = selectedTiers.map(t => t.season?.startDate ? new Date(t.season.startDate) : null).filter(Boolean) as Date[];
-            const endDates = selectedTiers.map(t => t.season?.endDate ? new Date(t.season.endDate) : null).filter(Boolean) as Date[];
-
-            if (startDates.length > 0) {
-                const minStart = new Date(Math.min(...startDates.map(d => d.getTime())));
-                if (minStart.getTime() !== formData.startDate?.getTime()) {
-                    updateFormData({ startDate: minStart });
-                }
-            }
-
-            if (endDates.length > 0) {
-                const maxEnd = new Date(Math.max(...endDates.map(d => d.getTime())));
-                if (maxEnd.getTime() !== formData.endDate?.getTime()) {
-                    updateFormData({ endDate: maxEnd });
-                }
-            }
-        }
-    }, [isSeasonal, selectedTiers, updateFormData, formData.startDate, formData.endDate]);
-
 
     useEffect(() => {
         if (newRewardId && rewards.length > 0 && !formData.rewardIds.includes(newRewardId)) {
-            const newRewardOption = rewards.find(r => r.id === newRewardId);
-            if (newRewardOption) {
+            if (rewards.find(r => r.id === newRewardId)) {
                 updateFormData({ rewardIds: [...formData.rewardIds, newRewardId] });
             }
         }
@@ -118,187 +68,239 @@ export default function StepSetCampaignDetails({ onNext, onBack }: StepProps) {
         updateFormData({ logoUrl: previewUrl || '' });
     };
 
-    const isFormValid = () => {
-        const {
-            campaignName,
-            startDate,
-            endDate,
-            rewardsAvailable,
-            campaignMessage,
-            ctaButtonText,
-            audienceType,
-            badgeLevels,
-            tierSpecificDates
-        } = formData;
+    const handleNextClick = () => {
+        const newErrors: Record<string, boolean> = {};
 
+        if (!formData.campaignName.trim()) newErrors.campaignName = true;
+        if (!formData.campaignMessage.trim()) newErrors.campaignMessage = true;
+        if (!formData.ctaButtonText?.trim()) newErrors.ctaButtonText = true;
+        if (!formData.audienceType || formData.audienceType.length === 0) newErrors.audienceType = true;
         if (
-            !campaignName.trim() ||
-            (!isRewardLocked && Number(rewardsAvailable) <= 0) || // Only check if not locked
-            !campaignMessage.trim() ||
-            !ctaButtonText || !ctaButtonText.trim()
+            formData.audienceType?.includes('badge_level') &&
+            (!formData.badgeLevels || formData.badgeLevels.length === 0)
         ) {
-            return false;
+            newErrors.badgeLevels = true;
         }
 
-        // Date Validation
-        // Dates are now derived from tiers/seasons for Admin templates, 
-        // or not used for standard templates, so we don't need manual date validation here anymore.
-
-        if (audienceType.length === 0) {
-            return false;
+        setErrors(newErrors);
+        if (Object.keys(newErrors).length === 0) {
+            onNext();
         }
-
-        if (audienceType.includes('badge_level') && (!badgeLevels || badgeLevels.length === 0)) {
-            return false;
-        }
-        return true;
     };
 
-    const updateTierDate = (tierId: string, field: 'startDate' | 'endDate', date: Date | undefined) => {
-        const currentDates = formData.tierSpecificDates || {};
-        updateFormData({
-            tierSpecificDates: {
-                ...currentDates,
-                [tierId]: {
-                    ...currentDates[tierId],
-                    [field]: date
-                }
-            }
-        });
-    };
+    const fieldInputClass = (hasError: boolean) =>
+        `h-11 rounded-xl border bg-white text-sm text-gray-900 shadow-sm transition-colors placeholder:text-gray-400 focus-visible:outline-none focus-visible:ring-2 ${
+            hasError
+                ? 'border-red-400 focus-visible:border-red-400 focus-visible:ring-red-100'
+                : 'border-gray-200 focus-visible:border-orange-400 focus-visible:ring-orange-100'
+        }`;
 
-    const rewardOptions = rewards.map(reward => ({ value: reward.id, label: reward.title }));
+    const colorField = (
+        id: string,
+        label: string,
+        description: string,
+        value: string,
+        fallback: string,
+        onChange: (value: string) => void,
+    ) => (
+        <div className="rounded-2xl border border-gray-200 bg-gray-50/50 p-4">
+            <div className="flex items-start justify-between gap-3">
+                <div>
+                    <Label htmlFor={id} className="text-sm font-semibold text-gray-800">
+                        {label}
+                    </Label>
+                    <p className="mt-0.5 text-xs text-gray-500">{description}</p>
+                </div>
+                <span className="rounded-full border border-gray-200 bg-white px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-gray-500">
+                    {value || fallback}
+                </span>
+            </div>
+            <Input
+                id={id}
+                type="color"
+                value={value || fallback}
+                onChange={(e) => onChange(e.target.value)}
+                className="mt-3 h-10 w-full cursor-pointer rounded-xl border border-gray-200 bg-white p-1 shadow-sm"
+            />
+        </div>
+    );
 
     return (
-        <Card>
-            <CardHeader>
-                <CardTitle>Step 4: Set Campaign Details</CardTitle>
-            </CardHeader>
-            <CardContent>
-                <div className="grid gap-4 py-4">
-                    <div>
-                        <Label htmlFor="campaignName">Campaign Name</Label>
-                        <Input
-                            id="campaign-name-input"
-                            placeholder="e.g., Summer Sale Campaign"
-                            value={formData.campaignName}
-                            onChange={(e) => updateFormData({ campaignName: e.target.value })}
-                        />
-                        <p className="text-sm text-gray-500 mt-1">The name of your campaign, as it will be displayed to customers.</p>
+        <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+            {/* Header */}
+            <div className="border-b border-gray-100 bg-gradient-to-r from-orange-50/80 via-white to-rose-50/50 px-5 py-5 sm:px-6">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="flex items-start gap-3">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-orange-500 text-white shadow-sm">
+                            <Megaphone className="h-5 w-5" />
+                        </div>
+                        <div>
+                            <h2 className="text-lg font-bold text-gray-900 sm:text-xl">
+                                Step 2: Set Campaign Details
+                            </h2>
+                            <p className="mt-1 max-w-xl text-sm text-gray-500">
+                                Add the core details for your campaign. You can customise the earn, redeem, and contact pages in the next steps.
+                            </p>
+                        </div>
+                    </div>
+                    <span className="inline-flex items-center gap-1.5 self-start rounded-full border border-orange-200 bg-orange-50 px-3 py-1 text-xs font-semibold text-orange-600">
+                        <QrCode className="h-3.5 w-3.5" />
+                        QR Code Campaign
+                    </span>
+                </div>
+            </div>
+
+            <div className="space-y-8 p-5 sm:p-6">
+                {/* Campaign basics */}
+                <section className="space-y-4">
+                    <div className="flex items-center gap-2.5">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-orange-600">
+                            <Sparkles className="h-4 w-4" />
+                        </span>
+                        <div>
+                            <h3 className="text-sm font-bold text-gray-900">Campaign basics</h3>
+                            <p className="text-xs text-gray-500">Name your campaign and confirm its type.</p>
+                        </div>
                     </div>
 
-                    <div>
-                        <Label htmlFor="rewardToAttach">Rewards to Attach (Optional)</Label>
-                        <Select<RewardOption, true>
-                            isMulti
-                            options={rewardOptions}
-                            value={rewardOptions.filter(option => formData.rewardIds.includes(option.value))}
-                            onChange={(selectedOptions: MultiValue<RewardOption>) => {
-                                const selectedIds = selectedOptions ? selectedOptions.map(option => option.value) : [];
-                                if (formData.maxRewardsPerCampaign && formData.maxRewardsPerCampaign !== -1 && selectedIds.length > formData.maxRewardsPerCampaign) {
-                                    return; // Prevent selection if it exceeds the limit
-                                }
-                                updateFormData({ rewardIds: selectedIds });
-                            }}
-                            isOptionDisabled={() => (formData.maxRewardsPerCampaign !== undefined && formData.maxRewardsPerCampaign !== -1 && formData.rewardIds.length >= formData.maxRewardsPerCampaign) || isRewardLocked}
-                            styles={selectErrorStyle}
-                            isLoading={isLoadingRewards}
-                            placeholder={isRewardLocked ? "Locked (Business Owners Only)" : (isLoadingRewards ? "Loading rewards..." : "Select...")}
-                            isDisabled={isRewardLocked}
-                        />
-                        {isRewardLocked ? (
-                            <p className="text-sm text-red-500 mt-1">
-                                Only business owners are allowed to add rewards.
+                    <div className="grid gap-5 md:grid-cols-3">
+                        <div className="space-y-1.5 md:col-span-2">
+                            <Label htmlFor="campaignName" className="text-sm font-semibold text-gray-800">
+                                Campaign name <span className="text-orange-500">*</span>
+                            </Label>
+                            <Input
+                                id="campaign-name-input"
+                                placeholder="e.g., Summer Sale Campaign"
+                                value={formData.campaignName}
+                                onChange={(e) => updateFormData({ campaignName: e.target.value })}
+                                className={fieldInputClass(Boolean(errors.campaignName))}
+                            />
+                            <p className="text-xs text-gray-500">
+                                The name of your campaign, as it will be displayed to customers.
                             </p>
-                        ) : (
-                            <p className="text-sm text-gray-500 mt-1">
-                                (Optional) Choose the rewards to be given out in this campaign. Allowed businesses to set the reward.
-                                {formData.maxRewardsPerCampaign && formData.maxRewardsPerCampaign !== -1 && (
-                                    <span className="text-red-500 ml-1">
-                                        (Max {formData.maxRewardsPerCampaign} rewards allowed for this tier)
-                                    </span>
-                                )}
-                            </p>
-                        )}
-                    </div>
+                            {errors.campaignName && (
+                                <p className="text-xs font-medium text-red-500">Campaign name is required.</p>
+                            )}
+                        </div>
 
-                    <div className="space-y-4">
-                        {isSeasonal ? (
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div>
-                                    <Label>Start Date & Time</Label>
-                                    <div className="p-2 bg-gray-50 border rounded-md text-sm text-gray-700">
-                                        {selectedTiers.length > 0 ? (
-                                            <ul className="list-disc pl-4 space-y-1">
-                                                {selectedTiers.map(tier => (
-                                                    <li key={tier.id}>
-                                                        <span className="font-semibold">{tier.name}:</span> {tier.season?.startDate ? format(new Date(tier.season.startDate), 'PPP') : 'N/A'}
-                                                    </li>
-                                                ))}
-                                            </ul>
-                                        ) : (
-                                            <span className="text-gray-400">No seasonal tier selected.</span>
-                                        )}
-                                    </div>
-                                    <p className="text-sm text-gray-500 mt-1">When the campaign will become active.</p>
-                                </div>
-                                <div>
-                                    <Label>End Date & Time</Label>
-                                    <div className="p-2 bg-gray-50 border rounded-md text-sm text-gray-700">
-                                        {selectedTiers.length > 0 ? (
-                                            <ul className="list-disc pl-4 space-y-1">
-                                                {selectedTiers.map(tier => (
-                                                    <li key={tier.id}>
-                                                        <span className="font-semibold">{tier.name}:</span> {tier.season?.endDate ? format(new Date(tier.season.endDate), 'PPP') : 'N/A'}
-                                                    </li>
-                                                ))}
-                                            </ul>
-                                        ) : (
-                                            <span className="text-gray-400">No seasonal tier selected.</span>
-                                        )}
-                                    </div>
-                                    <p className="text-sm text-gray-500 mt-1">When the campaign will automatically deactivate.</p>
-                                </div>
+                        <div className="space-y-1.5">
+                            <Label className="text-sm font-semibold text-gray-800">Campaign type</Label>
+                            <div className="flex h-11 items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 px-3.5 text-sm font-medium text-gray-700">
+                                <QrCode className="h-4 w-4 text-orange-500" />
+                                QR Code Campaign
                             </div>
-                        ) : null}
+                            <p className="text-xs text-gray-500">All campaigns use QR codes.</p>
+                        </div>
                     </div>
+                </section>
 
-                    <div>
-                        <Label htmlFor="rewardsAvailable">Number of Rewards Available</Label>
-                        <Input
-                            id="rewardsAvailable"
-                            type="number"
-                            placeholder="0"
-                            value={formData.rewardsAvailable}
-                            onChange={(e) => updateFormData({ rewardsAvailable: e.target.value === '' ? '' : Number(e.target.value) })}
-                            disabled={isRewardLocked}
-                        />
-                        {isRewardLocked ? (
-                            <p className="text-sm text-red-500 mt-1">
-                                Only business owners are allowed to set availability.
+                {/* Rewards & availability */}
+                <section className="space-y-3">
+                    <div className="flex items-center gap-2.5">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-orange-600">
+                            <Gift className="h-4 w-4" />
+                        </span>
+                        <div>
+                            <h3 className="text-sm font-bold text-gray-900">Rewards &amp; availability</h3>
+                            <p className="text-xs text-gray-500">
+                                Rewards and claim limits are configured by the business owner.
                             </p>
-                        ) : (
-                            <p className="text-sm text-gray-500 mt-1">The total number of rewards that can be claimed.</p>
-                        )}
+                        </div>
                     </div>
 
-                    <div>
-                        <Label>Audience Type</Label>
-                        <div className="flex flex-col space-y-1">
-                            <div className="flex items-center space-x-2">
-                                <Checkbox
-                                    id="members"
-                                    checked={formData.audienceType.includes('members')}
-                                    onCheckedChange={(checked) => {
-                                        const newAudienceType = checked
-                                            ? [...formData.audienceType, 'members']
-                                            : formData.audienceType.filter(t => t !== 'members');
-                                        updateFormData({ audienceType: newAudienceType });
-                                    }}
+                    <div className="grid gap-5 md:grid-cols-2">
+                        <div className="space-y-1.5">
+                            <Label htmlFor="rewardToAttach" className="text-sm font-semibold text-gray-800">
+                                Rewards to attach
+                                <span className="ml-2 rounded-full border border-gray-200 bg-white px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-gray-400">
+                                    Optional
+                                </span>
+                            </Label>
+                            <div className="flex h-11 items-center justify-between rounded-xl border border-gray-200 bg-gray-100 px-3.5 text-sm text-gray-500">
+                                <span>Locked — managed by business owners</span>
+                                <Lock className="h-4 w-4 shrink-0 text-gray-400" />
+                            </div>
+                            <p className="text-xs text-gray-500">
+                                Business owners attach their own rewards when they use this template.
+                            </p>
+                        </div>
+
+                        <div className="space-y-1.5">
+                            <Label htmlFor="rewardsAvailable" className="text-sm font-semibold text-gray-800">
+                                Number of rewards available
+                            </Label>
+                            <div className="relative">
+                                <Input
+                                    id="rewardsAvailable"
+                                    type="number"
+                                    placeholder="0"
+                                    value={formData.rewardsAvailable}
+                                    onChange={(e) =>
+                                        updateFormData({ rewardsAvailable: e.target.value === '' ? '' : Number(e.target.value) })
+                                    }
+                                    disabled
+                                    className="h-11 cursor-not-allowed rounded-xl border-gray-200 bg-gray-100 pr-10 text-sm text-gray-500 opacity-100 shadow-sm"
                                 />
-                                <Label htmlFor="members">Members</Label>
+                                <Lock className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
                             </div>
-                            <div className="flex items-center space-x-2">
+                            <p className="text-xs text-gray-500">
+                                Availability is managed by the business owner.
+                            </p>
+                        </div>
+                    </div>
+                </section>
+
+                {/* Audience */}
+                <section className="space-y-3">
+                    <div className="flex items-center gap-2.5">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-orange-600">
+                            <Users className="h-4 w-4" />
+                        </span>
+                        <div>
+                            <h3 className="text-sm font-bold text-gray-900">
+                                Audience <span className="text-orange-500">*</span>
+                            </h3>
+                            <p className="text-xs text-gray-500">Choose who can participate in this campaign.</p>
+                        </div>
+                    </div>
+
+                    <div className={`grid gap-3 sm:grid-cols-2 ${errors.audienceType ? 'rounded-2xl border border-red-300 bg-red-50/30 p-3' : ''}`}>
+                        <div
+                            className={`flex items-start gap-3 rounded-2xl border p-4 transition-colors ${
+                                formData.audienceType.includes('members')
+                                    ? 'border-orange-200 bg-orange-50/50'
+                                    : 'border-gray-200 bg-gray-50/50 hover:border-gray-300'
+                            }`}
+                        >
+                            <Checkbox
+                                id="members"
+                                checked={formData.audienceType.includes('members')}
+                                onCheckedChange={(checked) => {
+                                    const newAudienceType = checked
+                                        ? [...formData.audienceType, 'members']
+                                        : formData.audienceType.filter(t => t !== 'members');
+                                    updateFormData({ audienceType: newAudienceType });
+                                }}
+                                className="mt-0.5"
+                            />
+                            <div>
+                                <Label htmlFor="members" className="cursor-pointer text-sm font-semibold text-gray-800">
+                                    Members
+                                </Label>
+                                <p className="mt-0.5 text-xs text-gray-500">
+                                    Available to all loyalty members.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div
+                            className={`rounded-2xl border p-4 transition-colors ${
+                                formData.audienceType.includes('badge_level')
+                                    ? 'border-orange-200 bg-orange-50/50'
+                                    : 'border-gray-200 bg-gray-50/50 hover:border-gray-300'
+                            }`}
+                        >
+                            <div className="flex items-start gap-3">
                                 <Checkbox
                                     id="badge_level"
                                     checked={formData.audienceType.includes('badge_level')}
@@ -308,207 +310,251 @@ export default function StepSetCampaignDetails({ onNext, onBack }: StepProps) {
                                             : formData.audienceType.filter(t => t !== 'badge_level');
                                         updateFormData({ audienceType: newAudienceType });
                                     }}
+                                    className="mt-0.5"
                                 />
-                                <Label htmlFor="badge_level">Badge Level</Label>
-                            </div>
-                        </div>
-                        <p className="text-sm text-gray-500 mt-1">Choose who can participate in this campaign.</p>
-                        {formData.audienceType.includes('badge_level') && (
-                            <ShadcnSelect
-                                value={formData.badgeLevels?.join(', ')}
-                                onValueChange={(value) => updateFormData({ badgeLevels: value ? [value] : [] })}
-                            >
-                                <SelectTrigger className="mt-2">
-                                    <SelectValue placeholder="Select a badge level" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {['BRONZE', 'SILVER', 'GOLD', 'PLATINUM'].map(level => (
-                                        <SelectItem key={level} value={level}>{level}</SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </ShadcnSelect>
-                        )}
-                    </div>
-
-                    <div>
-                        <Label htmlFor="campaignMessage">Campaign Message / Caption</Label>
-                        <Textarea
-                            id="campaignMessage"
-                            placeholder="What customers will see..."
-                            value={formData.campaignMessage}
-                            onChange={(e) => updateFormData({ campaignMessage: e.target.value })}
-                        />
-                        <p className="text-sm text-gray-500 mt-1">A catchy message to attract customers.</p>
-                    </div>
-
-                    <div>
-                        <div className="flex items-center gap-4">
-                            <Label>Image or Banner (optional)</Label>
-                            <CloudinaryUpload onFileSelect={handleFileSelect} aspectRatio={3} />
-                        </div>
-                        <p className="text-sm text-gray-500 mt-1">Upload a banner image for your campaign. Recommended size: 1200x400 pixels (3:1 aspect ratio).</p>
-                        {imagePreviewUrl && ( // Display image preview if available
-                            <div className="mt-4">
-                                <p className="text-sm font-medium">Image Preview:</p>
-                                <div className="relative h-32 w-full rounded-lg overflow-hidden bg-gray-200">
-                                    <Image src={imagePreviewUrl} alt="Campaign Banner Preview" layout="fill" objectFit="cover" />
+                                <div>
+                                    <Label htmlFor="badge_level" className="cursor-pointer text-sm font-semibold text-gray-800">
+                                        Badge level
+                                    </Label>
+                                    <p className="mt-0.5 text-xs text-gray-500">
+                                        Target customers with a specific badge.
+                                    </p>
                                 </div>
                             </div>
-                        )}
-                    </div>
 
-                    <div>
-                        <div className="flex items-center gap-4">
-                            <Label>Logo (optional)</Label>
-                            <CloudinaryUpload onFileSelect={handleLogoSelect} />
-                        </div>
-                        <p className="text-sm text-gray-500 mt-1">Upload your business logo.</p>
-                        {logoPreviewUrl && (
-                            <div className="mt-4">
-                                <p className="text-sm font-medium">Logo Preview:</p>
-                                <div className="relative h-24 w-24 rounded-full overflow-hidden bg-gray-200">
-                                    <Image src={logoPreviewUrl} alt="Logo Preview" layout="fill" objectFit="cover" />
+                            {formData.audienceType.includes('badge_level') && (
+                                <div className="mt-3 pl-7">
+                                    <ShadcnSelect
+                                        value={formData.badgeLevels?.join(', ')}
+                                        onValueChange={(value) => updateFormData({ badgeLevels: value ? [value] : [] })}
+                                    >
+                                        <SelectTrigger
+                                            className={`h-11 rounded-xl bg-white ${
+                                                errors.badgeLevels
+                                                    ? 'border-red-400 focus:ring-red-100'
+                                                    : 'border-gray-200 focus:ring-orange-100'
+                                            }`}
+                                        >
+                                            <SelectValue placeholder="Select a badge level" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {['BRONZE', 'SILVER', 'GOLD', 'PLATINUM'].map(level => (
+                                                <SelectItem key={level} value={level}>{level}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </ShadcnSelect>
+                                    {errors.badgeLevels && (
+                                        <p className="mt-1.5 text-xs font-medium text-red-500">
+                                            Select a badge level.
+                                        </p>
+                                    )}
                                 </div>
-                            </div>
+                            )}
+                        </div>
+                    </div>
+                    {errors.audienceType && (
+                        <p className="text-xs font-medium text-red-500">Select at least one audience type.</p>
+                    )}
+                </section>
+
+                {/* Campaign Message */}
+                <section className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5">
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-orange-600">
+                                <MessageSquareText className="h-4 w-4" />
+                            </span>
+                            <Label htmlFor="campaignMessage" className="text-sm font-bold text-gray-900">
+                                Campaign message / caption <span className="text-orange-500">*</span>
+                            </Label>
+                        </div>
+                        <span className="text-xs text-gray-400">{formData.campaignMessage.length} characters</span>
+                    </div>
+                    <Textarea
+                        id="campaignMessage"
+                        placeholder="What customers will see..."
+                        value={formData.campaignMessage}
+                        onChange={(e) => updateFormData({ campaignMessage: e.target.value })}
+                        className={`min-h-[120px] resize-y rounded-xl border bg-white px-3.5 py-3 text-sm text-gray-900 shadow-sm transition-colors placeholder:text-gray-400 focus-visible:outline-none focus-visible:ring-2 ${
+                            errors.campaignMessage
+                                ? 'border-red-400 focus-visible:border-red-400 focus-visible:ring-red-100'
+                                : 'border-gray-200 focus-visible:border-orange-400 focus-visible:ring-orange-100'
+                        }`}
+                    />
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs text-gray-500">A catchy message to attract customers.</p>
+                        {errors.campaignMessage && (
+                            <p className="text-xs font-medium text-red-500">Campaign message is required.</p>
                         )}
                     </div>
+                </section>
 
-                    <div>
-                        <Label htmlFor="ctaButtonText">CTA Button</Label>
+                {/* Media */}
+                <section className="space-y-3">
+                    <div className="flex items-center gap-2.5">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-orange-600">
+                            <ImageIcon className="h-4 w-4" />
+                        </span>
+                        <div>
+                            <h3 className="text-sm font-bold text-gray-900">Campaign media</h3>
+                            <p className="text-xs text-gray-500">
+                                Add a banner and logo to make your campaign stand out (optional).
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="grid gap-4 md:grid-cols-3">
+                        <div className="rounded-2xl border border-gray-200 bg-gray-50/50 p-4 md:col-span-2">
+                            <div className="mb-3 flex items-start justify-between gap-2">
+                                <div>
+                                    <Label className="text-sm font-semibold text-gray-800">Banner image</Label>
+                                    <p className="mt-0.5 text-xs text-gray-500">
+                                        Recommended size: 1200 × 400px (3:1 aspect ratio).
+                                    </p>
+                                </div>
+                                <span className="rounded-full border border-gray-200 bg-white px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-gray-400">
+                                    Optional
+                                </span>
+                            </div>
+                            <CloudinaryUpload
+                                value={imagePreviewUrl || undefined}
+                                onFileSelect={handleFileSelect}
+                                aspectRatio={3}
+                                className="h-44 w-full rounded-2xl"
+                                title="Upload campaign banner"
+                                description="PNG, JPG or WebP · 3:1 ratio"
+                            />
+                        </div>
+
+                        <div className="rounded-2xl border border-gray-200 bg-gray-50/50 p-4">
+                            <div className="mb-3 flex items-start justify-between gap-2">
+                                <div>
+                                    <Label className="text-sm font-semibold text-gray-800">Logo</Label>
+                                    <p className="mt-0.5 text-xs text-gray-500">Square works best.</p>
+                                </div>
+                                <span className="rounded-full border border-gray-200 bg-white px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-gray-400">
+                                    Optional
+                                </span>
+                            </div>
+                            <CloudinaryUpload
+                                value={logoPreviewUrl || undefined}
+                                onFileSelect={handleLogoSelect}
+                                aspectRatio={1}
+                                className="mx-auto h-44 w-44 rounded-2xl"
+                                title="Upload logo"
+                                description="PNG, JPG or WebP"
+                            />
+                        </div>
+                    </div>
+                </section>
+
+                {/* Call to action & styling */}
+                <section className="space-y-4">
+                    <div className="flex items-center gap-2.5">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-orange-600">
+                            <Tag className="h-4 w-4" />
+                        </span>
+                        <div>
+                            <h3 className="text-sm font-bold text-gray-900">Call to action &amp; styling</h3>
+                            <p className="text-xs text-gray-500">
+                                Choose the button label and colours shown on the campaign.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="space-y-1.5 md:max-w-sm">
+                        <Label htmlFor="ctaButtonText" className="text-sm font-semibold text-gray-800">
+                            CTA button <span className="text-orange-500">*</span>
+                        </Label>
                         <ShadcnSelect
                             value={formData.ctaButtonText}
-                            onValueChange={(value: 'Claim Reward' | 'Join Now' | 'Refer & Earn') => updateFormData({ ctaButtonText: value })}
+                            onValueChange={(value: 'Claim Reward' | 'Join Now' | 'Refer & Earn') =>
+                                updateFormData({ ctaButtonText: value })
+                            }
                         >
-                            <SelectTrigger>
+                            <SelectTrigger
+                                className={`h-11 rounded-xl bg-white shadow-sm ${
+                                    errors.ctaButtonText
+                                        ? 'border-red-400 focus:ring-red-100'
+                                        : 'border-gray-200 focus:ring-orange-100'
+                                }`}
+                            >
                                 <SelectValue placeholder="Select CTA text" />
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="Claim Reward">Claim Reward</SelectItem>
                                 <SelectItem value="Join Now">Join Now</SelectItem>
-                                <SelectItem value="Refer & Earn">Refer & Earn</SelectItem>
+                                <SelectItem value="Refer & Earn">Refer &amp; Earn</SelectItem>
                             </SelectContent>
                         </ShadcnSelect>
-                        <p className="text-sm text-gray-500 mt-1">The call-to-action text for the button.</p>
+                        <p className="text-xs text-gray-500">The call-to-action text for the button.</p>
+                        {errors.ctaButtonText && (
+                            <p className="text-xs font-medium text-red-500">CTA button text is required.</p>
+                        )}
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                            <Label htmlFor="bgColor">BG Color</Label>
-                            <Input
-                                id="bgColor"
-                                type="color"
-                                value={formData.bgColor}
-                                onChange={(e) => updateFormData({ bgColor: e.target.value })}
-                            />
-                            <p className="text-sm text-gray-500 mt-1">Background color of the campaign card.</p>
-                        </div>
-                        <div>
-                            <Label htmlFor="bgColorTextColor">BG Text Color</Label>
-                            <Input
-                                id="bgColorTextColor"
-                                type="color"
-                                value={formData.bgColorTextColor}
-                                onChange={(e) => updateFormData({ bgColorTextColor: e.target.value })}
-                            />
-                            <p className="text-sm text-gray-500 mt-1">Text color on the campaign card.</p>
-                        </div>
-                        <div>
-                            <Label htmlFor="ctaBgColor">CTA BG Color</Label>
-                            <Input
-                                id="ctaBgColor"
-                                type="color"
-                                value={formData.ctaBgColor}
-                                onChange={(e) => updateFormData({ ctaBgColor: e.target.value })}
-                            />
-                            <p className="text-sm text-gray-500 mt-1">Background color of the CTA button.</p>
-                        </div>
-                        <div>
-                            <Label htmlFor="ctaTextColor">CTA Text Color</Label>
-                            <Input
-                                id="ctaTextColor"
-                                type="color"
-                                value={formData.ctaTextColor}
-                                onChange={(e) => updateFormData({ ctaTextColor: e.target.value })}
-                            />
-                            <p className="text-sm text-gray-500 mt-1">Text color of the CTA button.</p>
-                        </div>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        {colorField(
+                            'bgColor',
+                            'Card background',
+                            'Background colour of the campaign card.',
+                            formData.bgColor || '',
+                            '#ffffff',
+                            (value) => updateFormData({ bgColor: value }),
+                        )}
+                        {colorField(
+                            'bgColorTextColor',
+                            'Card text colour',
+                            'Text colour on the campaign card.',
+                            formData.bgColorTextColor || '',
+                            '#111827',
+                            (value) => updateFormData({ bgColorTextColor: value }),
+                        )}
+                        {colorField(
+                            'ctaBgColor',
+                            'Button background',
+                            'Background colour of the CTA button.',
+                            formData.ctaBgColor || '',
+                            '#f97316',
+                            (value) => updateFormData({ ctaBgColor: value }),
+                        )}
+                        {colorField(
+                            'ctaTextColor',
+                            'Button text colour',
+                            'Text colour on the CTA button.',
+                            formData.ctaTextColor || '',
+                            '#ffffff',
+                            (value) => updateFormData({ ctaTextColor: value }),
+                        )}
                     </div>
+                </section>
+            </div>
 
-                    {/* Campaign Preview Section */}
-                    <div className="mt-6 p-6 bg-gradient-to-br from-gray-100 to-gray-200 rounded-xl shadow-xl border border-gray-300">
-                        <h4 className="text-xl font-bold text-gray-800 mb-4 text-center">Campaign Preview</h4>
-                        <p className="text-sm text-gray-600 mb-4 text-center">See how your campaign will appear on web and mobile devices.</p>
-
-                        <div className="bg-white rounded-lg shadow-lg overflow-hidden border border-gray-200" style={{ backgroundColor: formData.bgColor }}>
-                            <div className="relative h-48 w-full overflow-hidden bg-gray-200">
-                                {imagePreviewUrl && (
-                                    <Image src={imagePreviewUrl} alt="Campaign Preview" layout="fill" objectFit="cover" />
-                                )}
-                            </div>
-                            <div className="relative px-5">
-                                <div className="absolute -top-12 left-1/2 -translate-x-1/2">
-                                    <div className="relative h-24 w-24 rounded-full overflow-hidden border-4 border-white bg-gray-300 shadow-md">
-                                        {logoPreviewUrl ? (
-                                            <Image src={logoPreviewUrl} alt="Logo Preview" layout="fill" objectFit="cover" />
-                                        ) : (
-                                            <div className="h-full w-full flex items-center justify-center text-gray-500">
-                                                <span className="text-xs">Logo</span>
-                                            </div>
-                                        )}
-                                    </div>
-                                </div>
-                            </div>
-                            <div className="pt-16 p-5 text-center" style={{ color: formData.bgColorTextColor }}>
-                                <h5 className="font-extrabold text-2xl mb-2">{formData.campaignName || '[Campaign Name]'}</h5>
-                                <p className="text-base mb-4">{formData.campaignMessage || '[Campaign Message]'}</p>
-
-                                <div className="space-y-3 text-sm mb-5 border-t pt-4">
-                                    <div className="flex items-center justify-between">
-                                        <span className="flex items-center font-medium"><Gift className="h-4 w-4 mr-2 text-blue-500" />Rewards:</span>
-                                        <span className="text-right">{formData.rewardIds.map(id => rewards.find(r => r.id === id)?.title).join(', ') || '[Select Rewards]'}</span>
-                                    </div>
-                                    <div className="flex items-center justify-between">
-                                        <span className="flex items-center font-medium"><Tag className="h-4 w-4 mr-2 text-green-500" />Available:</span>
-                                        <span className="text-right">{Number(formData.rewardsAvailable) > 0 ? formData.rewardsAvailable : 'Unlimited'}</span>
-                                    </div>
-                                    {isSeasonal && (
-                                        <>
-                                            <div className="flex items-center justify-between">
-                                                <span className="flex items-center font-medium"><Calendar className="h-4 w-4 mr-2 text-purple-500" />Starts:</span>
-                                                <span className="text-right">{formData.startDate ? formData.startDate.toLocaleDateString() : '[Start Date]'}</span>
-                                            </div>
-                                            <div className="flex items-center justify-between">
-                                                <span className="flex items-center font-medium"><Calendar className="h-4 w-4 mr-2 text-red-500" />Ends:</span>
-                                                <span className="text-right">{formData.endDate ? formData.endDate.toLocaleDateString() : '[End Date]'}</span>
-                                            </div>
-                                        </>
-                                    )}
-                                    <div className="flex items-center justify-between">
-                                        <span className="flex items-center font-medium"><Users className="h-4 w-4 mr-2 text-orange-500" />Audience:</span>
-                                        <span className="text-right">
-                                            {formData.audienceType.map(type => {
-                                                if (type === 'badge_level') {
-                                                    return `Badge: ${formData.badgeLevels?.join(', ') || '[Level]'}`;
-                                                }
-
-                                                return type.charAt(0).toUpperCase() + type.slice(1);
-                                            }).join(', ')}
-                                        </span>
-                                    </div>
-                                </div>
-                                <Button className="w-full py-3 text-lg font-semibold transition-colors duration-200" style={{ backgroundColor: formData.ctaBgColor, color: formData.ctaTextColor }}>
-                                    {formData.ctaButtonText}
-                                </Button>
-                            </div>
-                        </div>
-                    </div>
-
+            {/* Footer */}
+            <div className="flex flex-col-reverse gap-3 border-t border-gray-100 bg-gray-50/70 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+                <p className="text-xs text-gray-500">
+                    Fields marked <span className="font-semibold text-orange-500">*</span> are required.
+                </p>
+                <div className="flex items-center justify-end gap-2">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        onClick={onBack}
+                        className="h-10 rounded-xl border-gray-200 bg-white px-5"
+                    >
+                        <ArrowLeft className="h-4 w-4" />
+                        Back
+                    </Button>
+                    <Button
+                        type="button"
+                        onClick={handleNextClick}
+                        className="h-10 rounded-xl bg-gradient-to-r from-orange-500 to-rose-500 px-6 font-semibold text-white shadow-sm hover:from-orange-600 hover:to-rose-600"
+                    >
+                        Next
+                        <ArrowRight className="h-4 w-4" />
+                    </Button>
                 </div>
-                <div className="flex justify-between mt-6">
-                    <Button variant="outline" onClick={onBack}>Back</Button>
-                    <Button onClick={onNext} disabled={!isFormValid()}>Next</Button>
-                </div>
-            </CardContent>
-        </Card>
+            </div>
+        </div>
     );
 }

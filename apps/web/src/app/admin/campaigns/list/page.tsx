@@ -10,7 +10,7 @@ import Link from 'next/link';
 import { useGetAdminCampaigns, useDeleteCampaign } from '@/services/campaigns/hook';
 import { CampaignResponse } from '@/services/campaigns/types';
 import LoadingSpinner from '@/components/ui/Loading';
-import { Trash2 } from 'lucide-react';
+import { Megaphone, Trash2 } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -29,6 +29,61 @@ import {
 } from "@/components/ui/tooltip";
 import { toast } from 'sonner';
 
+function isValidImageUrl(url: string | null | undefined) {
+  if (!url) return false;
+  return url.startsWith('http') || url.startsWith('/') || url.startsWith('blob:');
+}
+
+function CampaignBanner({ src }: { src?: string | null }) {
+  const [failed, setFailed] = useState(false);
+  const showImage = isValidImageUrl(src) && !failed;
+
+  if (!showImage) {
+    return (
+      <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-100 via-gray-100 to-slate-200 p-6">
+        <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-gray-200 bg-white/80 text-gray-400 shadow-sm">
+          <Megaphone className="h-6 w-6" />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <Image
+      src={src as string}
+      alt=""
+      fill
+      sizes="(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"
+      className="object-cover"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
+function CampaignLogo({ src, name }: { src?: string | null; name: string }) {
+  const [failed, setFailed] = useState(false);
+  const showImage = isValidImageUrl(src) && !failed;
+
+  if (!showImage) {
+    return (
+      <div className="flex h-full w-full items-center justify-center text-gray-500">
+        <span className="text-xs">Logo</span>
+      </div>
+    );
+  }
+
+  return (
+    <Image
+      src={src as string}
+      alt={`${name} logo`}
+      fill
+      sizes="96px"
+      className="object-cover"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
 export default function AdminCampaignsPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [page, setPage] = useState(1);
@@ -46,11 +101,6 @@ export default function AdminCampaignsPage() {
       return matchesSearch;
     });
   }, [searchTerm, campaigns]);
-
-  const isValidUrl = (url: string | null | undefined) => {
-    if (!url) return false;
-    return url.startsWith('http') || url.startsWith('/') || url.startsWith('blob:');
-  };
 
   const handleDeleteClick = (id: string) => {
     setDeleteCampaignId(id);
@@ -150,9 +200,7 @@ export default function AdminCampaignsPage() {
             {filteredCampaigns.map((campaign: CampaignResponse) => (
               <Card key={campaign.id} className="bg-white rounded-lg shadow-lg overflow-hidden border border-gray-200 transform hover:-translate-y-1 transition-transform duration-300">
                 <div className="relative h-48 w-full overflow-hidden bg-gray-200">
-                  {isValidUrl(campaign.bannerUrl) && (
-                    <Image src={campaign.bannerUrl} alt={campaign.name} layout="fill" objectFit="cover" />
-                  )}
+                  <CampaignBanner src={campaign.bannerUrl} />
                   <Badge variant={!campaign.disabled ? 'default' : 'secondary'} className="absolute top-3 right-3 text-sm px-3 py-1">
                     {!campaign.disabled ? 'Active' : 'Disabled'}
                   </Badge>
@@ -160,17 +208,11 @@ export default function AdminCampaignsPage() {
                 <div className="relative px-5">
                   <div className="absolute -top-12 left-1/2 -translate-x-1/2">
                     <div className="relative h-24 w-24 rounded-full overflow-hidden border-4 border-white bg-gray-300 shadow-md">
-                      {isValidUrl(campaign.logoUrl) ? (
-                        <Image src={campaign.logoUrl} alt={`${campaign.name} Logo`} layout="fill" objectFit="cover" />
-                      ) : (
-                        <div className="h-full w-full flex items-center justify-center text-gray-500">
-                          <span className="text-xs">Logo</span>
-                        </div>
-                      )}
+                      <CampaignLogo src={campaign.logoUrl} name={campaign.name} />
                     </div>
                   </div>
                 </div>
-                <CardContent className="pt-16 p-5 text-center">
+                <CardContent className="px-5 pb-5 pt-16 text-center">
                   <h5 className="font-extrabold text-xl text-gray-900 mb-2 truncate">{campaign.name}</h5>
                   <p className="text-gray-600 text-sm mb-4 h-10 overflow-hidden text-ellipsis">{campaign.campaignMessage}</p>
 

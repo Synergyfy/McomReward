@@ -287,7 +287,8 @@ export class McomPackagesService implements OnModuleInit {
     );
 
     const method = this.mapMethod(dto.provider);
-    if (method === PaymentCheckoutMethod.WALLET && !business.mcomUserId) {
+    const mcomUserId = business.mcomUserId?.trim();
+    if (!mcomUserId) {
       throw new BadRequestException({
         code: "ACCOUNT_NOT_LINKED",
         message:
@@ -305,7 +306,10 @@ export class McomPackagesService implements OnModuleInit {
       0,
       255,
     );
-    const metadata = this.checkoutMetadata(business, variant, price, dto);
+    const metadata = {
+      ...this.checkoutMetadata(business, variant, price, dto),
+      payerMcomUserId: mcomUserId,
+    };
 
     const checkout = await this.checkoutService.getOrCreate({
       businessId: business.id,
@@ -317,7 +321,16 @@ export class McomPackagesService implements OnModuleInit {
       idempotencyKey,
       reference,
       metadata,
+      payerMcomUserId: mcomUserId,
     });
+
+    const webBase = this.mcomPayments.getWebBaseUrl();
+    const returnUrl =
+      dto.returnUrl?.trim() ||
+      `${webBase}/payment/callback?checkoutId=${encodeURIComponent(checkout.id)}`;
+    const cancelUrl =
+      dto.cancelUrl?.trim() ||
+      `${webBase}/dashboard/subscription?payment=cancelled`;
 
     let response: McomChargeResponse;
     try {
@@ -330,10 +343,11 @@ export class McomPackagesService implements OnModuleInit {
         description: `Plan: ${variant.plan?.name || "Rewards Plan"} (${
           variant.tierLevel?.name || "Standard"
         })`,
-        // Send the CHS identity for card/PayPal too when we have it: it is what
-        // lets support tie a payment to a person (guide B4.1a).
-        mcomUserId: business.mcomUserId || undefined,
+        // CHS identity is required for every rail (guide B4.1a).
+        mcomUserId,
         externalCustomerId: business.id,
+        returnUrl,
+        cancelUrl,
         metadata: { ...metadata, checkoutId: checkout.id },
         idempotencyKey,
       });
@@ -346,6 +360,16 @@ export class McomPackagesService implements OnModuleInit {
     }
 
     const updated = await this.checkoutService.attachCharge(checkout, response);
+
+    // Wallet charges settle at create time, and the provider webhook may race
+    // ahead of the local chargeId write. Fulfil synchronously when already paid.
+    if (
+      updated.status === PaymentCheckoutStatus.PAID &&
+      !updated.fulfilledAt
+    ) {
+      await this.fulfillmentService.fulfill(updated);
+      await this.checkoutService.markFulfilled(updated);
+    }
 
     return {
       success: true,
@@ -399,7 +423,10 @@ export class McomPackagesService implements OnModuleInit {
     const checkout = await this.resolveCheckout(business.id, dto);
 
     if (checkout.purpose === PaymentCheckoutPurpose.PLAN_RENEWAL) {
+      const mcomUserId =
+        await this.checkoutService.resolvePayerMcomUserId(checkout);
       await this.billingService.confirmRenewal(checkout, {
+        mcomUserId,
         ...(dto.paymentIntentId
           ? { paymentIntentId: dto.paymentIntentId }
           : {}),
@@ -428,9 +455,12 @@ export class McomPackagesService implements OnModuleInit {
       }
 
       try {
+        const mcomUserId =
+          await this.checkoutService.resolvePayerMcomUserId(checkout);
         const response = await this.mcomPayments.confirmCharge(
           checkout.chargeId,
           {
+            mcomUserId,
             ...(dto.paymentIntentId
               ? { paymentIntentId: dto.paymentIntentId }
               : {}),

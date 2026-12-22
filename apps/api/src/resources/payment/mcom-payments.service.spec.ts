@@ -73,6 +73,7 @@ describe("McomPaymentsService", () => {
       amountMinor: "1000",
       method: "stripe" as const,
       reference: "plan-1",
+      mcomUserId: "user_1",
       idempotencyKey: "mcom-rewards-plan-1",
     };
 
@@ -123,6 +124,7 @@ describe("McomPaymentsService", () => {
         amountMinor: "1000",
         method: "wallet",
         reference: "plan-1",
+        mcomUserId: "user_1",
         idempotencyKey: "key-1",
       }),
     ).rejects.toMatchObject({
@@ -141,6 +143,7 @@ describe("McomPaymentsService", () => {
       amountMinor: "1000",
       method: "stripe",
       reference: "plan-1",
+      mcomUserId: "user_1",
       idempotencyKey: "key-1",
     });
 
@@ -160,6 +163,7 @@ describe("McomPaymentsService", () => {
         amountMinor: "1000",
         method: "stripe",
         reference: "plan-1",
+        mcomUserId: "user_1",
         idempotencyKey: "key-1",
       }),
     ).rejects.toBeInstanceOf(McomPaymentsError);
@@ -173,6 +177,7 @@ describe("McomPaymentsService", () => {
         amountMinor: "10.5",
         method: "stripe",
         reference: "plan-1",
+        mcomUserId: "user_1",
         idempotencyKey: "key-1",
       }),
     ).toThrow("amountMinor must be a positive integer string in minor units");
@@ -190,6 +195,7 @@ describe("McomPaymentsService", () => {
         amountMinor: "1000",
         method: "wallet",
         reference: "plan-1",
+        mcomUserId: "user_1",
         idempotencyKey: "key-1",
       }),
     ).rejects.toMatchObject({
@@ -205,6 +211,7 @@ describe("McomPaymentsService", () => {
         method: "wallet",
         reference: "order-1",
         intent: "ORDER",
+        mcomUserId: "user_1",
         idempotencyKey: "key-1",
         splits: [
           {
@@ -229,6 +236,7 @@ describe("McomPaymentsService", () => {
       method: "wallet",
       reference: "order-1",
       intent: "ORDER",
+      mcomUserId: "user_1",
       idempotencyKey: "order-1",
       splits: [
         {
@@ -315,8 +323,79 @@ describe("McomPaymentsService", () => {
         amountMinor: "1000",
         method: "stripe",
         reference: "plan-1",
+        mcomUserId: "user_1",
         idempotencyKey: "bad\nkey",
       }),
     ).rejects.toThrow("Invalid idempotency key format");
+  });
+
+  it("rejects guest charges without a CHS mcomUserId", () => {
+    expect(() =>
+      service.createCharge({
+        amountMinor: "1000",
+        method: "stripe",
+        reference: "plan-1",
+        mcomUserId: "  ",
+        idempotencyKey: "key-1",
+      }),
+    ).toThrow("mcomUserId is required");
+
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it("sends mcomUserId when confirming a charge", async () => {
+    (global.fetch as jest.Mock).mockResolvedValue(
+      ok({ charge: { id: "ch_1", status: "paid", amountMinor: "1000" } }),
+    );
+
+    await service.confirmCharge("ch_1", {
+      mcomUserId: "user_1",
+      paymentIntentId: "pi_1",
+    });
+
+    const [url, init] = (global.fetch as jest.Mock).mock.calls[0];
+    expect(url).toBe(
+      "http://localhost:3010/api/v1/app-payments/charges/ch_1/confirm",
+    );
+    expect(JSON.parse(init.body)).toEqual({
+      mcomUserId: "user_1",
+      paymentIntentId: "pi_1",
+    });
+  });
+
+  it("rejects a confirm without mcomUserId before calling MCOM", () => {
+    expect(() =>
+      service.confirmCharge("ch_1", { mcomUserId: "" }),
+    ).toThrow("mcomUserId is required to confirm a charge");
+
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it("forwards returnUrl/cancelUrl for PayPal redirects", async () => {
+    (global.fetch as jest.Mock).mockResolvedValue(
+      ok({
+        charge: { id: "ch_1", status: "pending", amountMinor: "1000" },
+        approvalUrl: "https://www.sandbox.paypal.com/checkoutnow?token=1",
+      }),
+    );
+
+    await service.createCharge({
+      amountMinor: "1000",
+      method: "paypal",
+      reference: "plan-1",
+      mcomUserId: "user_1",
+      returnUrl: "http://localhost:3005/payment/callback?checkoutId=c1",
+      cancelUrl: "http://localhost:3005/dashboard/subscription",
+      idempotencyKey: "key-1",
+    });
+
+    const [, init] = (global.fetch as jest.Mock).mock.calls[0];
+    const body = JSON.parse(init.body);
+    expect(body.returnUrl).toBe(
+      "http://localhost:3005/payment/callback?checkoutId=c1",
+    );
+    expect(body.cancelUrl).toBe(
+      "http://localhost:3005/dashboard/subscription",
+    );
   });
 });

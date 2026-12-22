@@ -17,8 +17,8 @@ export const REWARD_CREATION_STEPS: GuideStep[] = [
 
 export const CAMPAIGN_CREATION_STEPS: GuideStep[] = [
     {
-        title: "Choose Campaign Type",
-        description: "You have a reward! Now let's create a campaign to distribute it. Select the type of campaign that best fits your goals (e.g., QR Code for in-store)."
+        title: "Select Target Tier",
+        description: "Choose the tier(s) this QR Code campaign should be available to."
     },
     {
         title: "Set Campaign Details",

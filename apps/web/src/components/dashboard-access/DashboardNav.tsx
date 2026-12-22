@@ -316,7 +316,7 @@ export function DashboardNav({
               className="list-none"
             >
               {showHeading && !isCollapsed && (
-                <div className="px-3 pb-1 pt-3 text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                <div className="px-3 pb-1.5 pt-5 text-[11px] font-semibold uppercase tracking-[0.08em] text-gray-400">
                   {section.label}
                 </div>
               )}

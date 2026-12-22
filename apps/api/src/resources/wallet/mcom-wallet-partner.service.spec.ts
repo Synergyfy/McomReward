@@ -197,6 +197,7 @@ describe("McomWalletPartnerService", () => {
 
     await service.placeHold("user-1", 25, {
       description: "Reserve for order",
+      reference: "order-1",
       idempotencyKey: "hold-key-1",
     });
     await service.captureHold("hold_1");
@@ -212,6 +213,11 @@ describe("McomWalletPartnerService", () => {
     expect((placeInit as RequestInit).headers).toMatchObject({
       "X-Idempotency-Key": "hold-key-1",
     });
+    expect(JSON.parse(String((placeInit as RequestInit).body))).toMatchObject({
+      userId: "user-1",
+      amount: 25,
+      reference: "order-1",
+    });
     expect(captureUrl).toBe(
       "http://localhost:3010/api/v1/wallet/partner/hold/capture",
     );
@@ -220,6 +226,19 @@ describe("McomWalletPartnerService", () => {
       "http://localhost:3010/api/v1/wallet/partner/hold/release",
     );
     expect(releaseInit.body).toBe(JSON.stringify({ holdId: "hold_1" }));
+  });
+
+  it("requires a reference on holds", async () => {
+    const service = new McomWalletPartnerService(
+      config({
+        MCOM_SOLUTIONS_URL: "http://localhost:3010",
+        MCOM_HMAC_SECRET: HMAC_SECRET,
+      }),
+    );
+
+    await expect(
+      service.placeHold("user-1", 25, { reference: "", idempotencyKey: "k" }),
+    ).rejects.toThrow("reference is required to place a wallet hold");
   });
 
   it("looks up a transaction by idempotency key", async () => {

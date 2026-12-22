@@ -139,12 +139,43 @@ export default function BusinessHeader({
     return Math.max(0, Math.ceil(diff / (1000 * 60 * 60 * 24)));
   }, [isTrial, myPackage?.daysRemaining, myPackage?.expiresAt, subscription?.expiresAt]);
 
+  // Plan family + variant, e.g. "Growth Plan Standard", "Gold Pro", "Silver Pro+".
+  const variantRaw = (
+    myPackage?.subscription?.planVariant?.tierLevel?.name ||
+    myPackage?.membershipLevel ||
+    ''
+  ).toUpperCase();
+  const variantLabel =
+    variantRaw === 'STANDARD'
+      ? 'Standard'
+      : variantRaw === 'PRO'
+        ? 'Pro'
+        : variantRaw === 'PRO_PLUS'
+          ? 'Pro+'
+          : '';
+  const basePlanName = myPackage?.planName || tierName || 'Standard';
+  const planNameWithVariant = (() => {
+    if (!variantLabel || !basePlanName || basePlanName === 'Free') {
+      return basePlanName;
+    }
+    const lower = basePlanName.toLowerCase().trim();
+    const alreadyIncludesVariant =
+      variantLabel === 'Standard'
+        ? /\bstandard$/.test(lower)
+        : variantLabel === 'Pro'
+          ? /\bpro$/.test(lower)
+          : /(pro\s*\+|pro_plus)$/.test(lower);
+    return alreadyIncludesVariant
+      ? basePlanName
+      : `${basePlanName} ${variantLabel}`;
+  })();
+
   // Override tier name for Super Business or Trial
   const displayTierName = isSuperBusiness
     ? 'Super Business'
     : isTrial
       ? `14-Day Trial · ${trialDaysRemaining}d Left`
-      : (myPackage?.planName || tierName || 'Standard');
+      : planNameWithVariant;
 
   const TierIcon = displayTierName ? (tierIcons[displayTierName as TierName] || Crown) : Crown;
   // Use Platinum style for Super Business or default

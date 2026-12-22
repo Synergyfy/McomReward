@@ -72,25 +72,19 @@ export class McomPaymentWebhookController {
       this.configService.get<string>("SSO_API_SECRET");
 
     if (!secret) {
-      if (process.env.NODE_ENV !== "production") {
+      if (process.env.NODE_ENV === "test") {
         this.logger.warn(
-          "MCOM_WEBHOOK_SECRET is not configured (allowed only in non-production)",
+          "MCOM_WEBHOOK_SECRET is not configured (allowed only in tests)",
         );
         return true;
       }
       this.logger.error(
-        "MCOM_WEBHOOK_SECRET is required in production to verify MCOM Pay webhooks",
+        "MCOM_WEBHOOK_SECRET is required to verify MCOM Pay webhooks",
       );
       return false;
     }
 
     if (!signature || !signature.startsWith("sha256=")) {
-      if (process.env.NODE_ENV !== "production") {
-        this.logger.warn(
-          "MCOM Pay webhook signature missing (allowed only in non-production)",
-        );
-        return true;
-      }
       return false;
     }
 

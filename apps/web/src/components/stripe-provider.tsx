@@ -11,7 +11,13 @@ export const stripePromise: Promise<Stripe | null> | null = STRIPE_PUBLISHABLE_K
   ? loadStripe(STRIPE_PUBLISHABLE_KEY)
   : null;
 
-const StripeProvider = ({ children }: { children: ReactNode }) => {
+const StripeProvider = ({
+  children,
+  clientSecret,
+}: {
+  children: ReactNode;
+  clientSecret?: string;
+}) => {
   if (!stripePromise) {
     // Render a fallback or error message if the key is missing
     console.error("Stripe publishable key (NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY) is not set. Stripe will not function.");
@@ -22,7 +28,14 @@ const StripeProvider = ({ children }: { children: ReactNode }) => {
     );
   }
 
-  return <Elements stripe={stripePromise}>{children}</Elements>;
+  return (
+    <Elements
+      stripe={stripePromise}
+      options={clientSecret ? { clientSecret } : undefined}
+    >
+      {children}
+    </Elements>
+  );
 };
 
 export default StripeProvider;

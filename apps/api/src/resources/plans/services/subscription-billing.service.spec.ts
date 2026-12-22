@@ -71,10 +71,13 @@ describe("SubscriptionBillingService", () => {
     checkoutService = {
       getOrCreate: jest.fn(),
       attachCharge: jest.fn(),
+      resolvePayerMcomUserId: jest.fn().mockResolvedValue("mcom-user-1"),
     };
     mcomPayments = {
       isConfigured: jest.fn().mockReturnValue(true),
       createCharge: jest.fn(),
+      confirmCharge: jest.fn(),
+      getWebBaseUrl: jest.fn().mockReturnValue("http://localhost:3005"),
     };
     expiryService = {
       calculateExpiryForTierLevel: jest.fn((_tier: string, start: Date) => {
@@ -188,7 +191,11 @@ describe("SubscriptionBillingService", () => {
       expect.objectContaining({
         amountMinor: "5000",
         method: "stripe",
+        mcomUserId: "mcom-user-1",
         idempotencyKey: "mcom-rewards-sub-sub-1-2026-11-01",
+        returnUrl: expect.stringContaining(
+          "/payment/callback?checkoutId=checkout-1",
+        ),
       }),
     );
   });

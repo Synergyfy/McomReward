@@ -27,10 +27,12 @@ import { PaymentElement, useStripe, useElements } from "@stripe/react-stripe-js"
 // Specialized Stripe Form for Circle Contributions
 function StripeContributionForm({
     onSuccess,
-    onCancel
+    onCancel,
+    returnUrl
 }: {
     onSuccess: (transactionId: string) => void;
     onCancel: () => void;
+    returnUrl?: string;
 }) {
     const stripe = useStripe();
     const elements = useElements();
@@ -43,6 +45,7 @@ function StripeContributionForm({
         setIsProcessing(true);
         const { error, paymentIntent } = await stripe.confirmPayment({
             elements,
+            confirmParams: returnUrl ? { return_url: returnUrl } : undefined,
             redirect: 'if_required',
         });
 
@@ -246,10 +249,19 @@ export function ContributionDialog({
                                 animate={{ opacity: 1, scale: 1 }}
                                 className="space-y-4"
                             >
-                                <StripeProvider>
+                                <StripeProvider clientSecret={initiateData.clientSecret}>
                                     <StripeContributionForm
                                         onSuccess={handleVerify}
                                         onCancel={() => setStep(1)}
+                                        returnUrl={
+                                            typeof window !== 'undefined'
+                                                ? `${window.location.origin}/payment/circle-contribution/callback${
+                                                      initiateData?.checkoutId
+                                                          ? `?checkoutId=${encodeURIComponent(initiateData.checkoutId)}`
+                                                          : ''
+                                                  }`
+                                                : undefined
+                                        }
                                     />
                                 </StripeProvider>
                             </motion.div>

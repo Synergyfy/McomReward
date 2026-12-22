@@ -256,16 +256,21 @@ export class McomWalletPartnerService {
     amount: number,
     opts: {
       description?: string;
-      reference?: string;
+      reference: string;
       metadata?: Record<string, unknown>;
       idempotencyKey?: string;
-    } = {},
+    },
   ): Promise<CentralHold> {
     this.assertAmount(amount);
+    if (!opts?.reference?.trim()) {
+      throw new BadRequestException(
+        "reference is required to place a wallet hold",
+      );
+    }
     const { idempotencyKey, ...payload } = opts;
     return this.write(
       "hold/place",
-      { userId, amount, ...payload },
+      { userId, amount, ...payload, reference: payload.reference.trim() },
       idempotencyKey,
     );
   }

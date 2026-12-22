@@ -6,13 +6,14 @@ import { Loader2 } from 'lucide-react';
 
 interface StripePaymentFormProps {
   onSuccess: (paymentIntentId: string) => void;
+  returnUrl?: string;
 }
 
 /**
  * Stripe Elements form for MCOM Pay charges. The parent owns the charge and
  * calls the confirm endpoint with the returned PaymentIntent id.
  */
-const StripePaymentForm = ({ onSuccess }: StripePaymentFormProps) => {
+const StripePaymentForm = ({ onSuccess, returnUrl }: StripePaymentFormProps) => {
   const stripe = useStripe();
   const elements = useElements();
 
@@ -29,6 +30,7 @@ const StripePaymentForm = ({ onSuccess }: StripePaymentFormProps) => {
 
     const { error, paymentIntent } = await stripe.confirmPayment({
       elements,
+      confirmParams: returnUrl ? { return_url: returnUrl } : undefined,
       redirect: 'if_required',
     });
 

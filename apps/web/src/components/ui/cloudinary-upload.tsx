@@ -15,9 +15,20 @@ interface CloudinaryUploadProps {
   className?: string;
   disabled?: boolean;
   aspectRatio?: number;
+  title?: string;
+  description?: string;
 }
 
-export function CloudinaryUpload({ value, onChange, onFileSelect, className, disabled, aspectRatio = 1 }: CloudinaryUploadProps) {
+export function CloudinaryUpload({
+  value,
+  onChange,
+  onFileSelect,
+  className,
+  disabled,
+  aspectRatio = 1,
+  title = 'Select Image',
+  description = 'PNG, JPG or WebP. Max 5MB recommended for faster loading.',
+}: CloudinaryUploadProps) {
   const [preview, setPreview] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [tempImage, setTempImage] = useState<string | null>(null);
@@ -111,8 +122,8 @@ export function CloudinaryUpload({ value, onChange, onFileSelect, className, dis
               <Upload size={32} />
             </div>
             <div className="space-y-1">
-              <p className="text-sm font-bold text-gray-900">Select Deal Image</p>
-              <p className="text-xs text-gray-400 font-medium max-w-[200px]">PNG, JPG or WebP. Max 5MB recommended for faster loading.</p>
+              <p className="text-sm font-bold text-gray-900">{title}</p>
+              <p className="text-xs text-gray-400 font-medium max-w-[200px]">{description}</p>
             </div>
           </div>
         )}

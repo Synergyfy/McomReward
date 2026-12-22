@@ -180,8 +180,10 @@ export interface Reward {
   title: string;
   points_required: number;
   pointsRequired?: number;
+  maxPoints?: number;
   stamps_required?: number;
   stampsRequired?: number;
+  maxStampsRequired?: number;
   value: number;
   description: string;
   image: string;
@@ -200,19 +202,49 @@ export interface PublicCampaignResponse {
   remainingSlots?: number;
   audience_type: string;
   banner_url: string;
-  // Adding camelCase alternatives as potential fix for display issues if API returns camelCase
+  // CamelCase fields returned by the API's CamelCaseInterceptor
+  campaignType?: string;
+  campaignMessage?: string;
+  startDate?: string;
+  endDate?: string;
+  audienceType?: string;
   bannerUrl?: string;
   logo_url: string | null;
   logoUrl?: string | null;
   cta_text: string;
-  cta_background_color: string;
   cta_text_color: string;
+  cta_background_color: string;
   text_color: string;
   background_color: string;
+  ctaText?: string;
+  ctaBackgroundColor?: string;
+  ctaTextColor?: string;
+  textColor?: string;
+  backgroundColor?: string;
   disabled: boolean;
   rewards: Reward[];
   businessRewards?: BusinessReward[];
   uniqueCode?: string; // Present in my-created-campaigns example
+  signUpPoint?: number | null;
+  rewardMode?: string;
+  rewardType?: string;
+  reward_type?: string;
+  regularPointsThreshold?: number | null;
+  matchingPointsThreshold?: number | null;
+  totalPointsEarned?: number;
+  totalPointsRedeemed?: number;
+  earnPointPageTitle?: string | null;
+  earnPointPageDescription?: string | null;
+  redeemRewardPageTitle?: string | null;
+  redeemRewardPageDescription?: string | null;
+  contactUsPageTitle?: string | null;
+  contactUsPageDescription?: string | null;
+  contactEmail?: string | null;
+  contactPhoneNumber?: string | null;
+  footerText?: string | null;
+  initialAudienceSize?: number | null;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface Business {

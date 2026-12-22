@@ -23,7 +23,6 @@ import {
 import { ReferralService } from "../../referral/referral.service";
 import { CreateBusinessDto } from "../dto/create-business.dto";
 import { UpdateBusinessDto } from "../dto/update-business.dto";
-import { UpdateBusinessProfileDto } from "../dto/update-business-profile.dto";
 import { OnboardingDto } from "../dto/onboarding.dto";
 import { HashService } from "../../../common/hash/hash.service";
 import { SectorService } from "../../sector/services/sector.service";
@@ -48,9 +47,26 @@ import { ProvisionService } from "../../provision/provision.service";
 import { ProvisionType } from "../../provision/entities/provision.entity";
 import { PlanSubscriptionService } from "../../plans/services/plan-subscription.service";
 import { PlanType } from "../../plans/entities/plan-subscription.entity";
-import { McomCentralService } from "../../sso/mcom-central.service";
+import {
+  CentralBusinessProfile,
+  McomCentralService,
+} from "../../sso/mcom-central.service";
 import { AccessPassService } from "../../access-passes/access-pass.service";
 import { formatPlanDisplayName } from "../../plans/utils/plan-display.util";
+
+export type BusinessProfileView = Business & {
+  description?: string | null;
+  country?: string | null;
+  businessType?: string | null;
+  openingHours?: string | null;
+  industry?: string | null;
+  categoryLabel?: string | null;
+  subCategoryLabel?: string | null;
+  logoUrl?: string | null;
+  bannerUrl?: string | null;
+  centralProfile?: CentralBusinessProfile | null;
+  centralProfileSyncedAt?: string | null;
+};
 
 @Injectable()
 export class BusinessService {
@@ -645,6 +661,7 @@ export class BusinessService {
       : await this.accessPassService.findActiveForBusiness(businessId);
     const monthlyAllowance =
       (tierLevel as any)?.configuration?.quotas?.monthlyPointsAllowance ??
+      activeSub?.planVariant?.configuration?.quotas?.monthlyPointsAllowance ??
       accessPass?.configuration?.quotas?.monthlyPointsAllowance ??
       0;
 
@@ -683,6 +700,7 @@ export class BusinessService {
       : await this.accessPassService.findActiveForBusiness(businessId);
     const monthlyAllowance =
       (tierLevel as any)?.configuration?.quotas?.monthlyStampsAllowance ??
+      activeSub?.planVariant?.configuration?.quotas?.monthlyStampsAllowance ??
       accessPass?.configuration?.quotas?.monthlyStampsAllowance ??
       0;
 
@@ -747,6 +765,7 @@ export class BusinessService {
       activeSub?.planVariant?.tierLevel || activeSub?.planVariant?.plan;
     const monthlyAllowance =
       (tierLevel as any)?.configuration?.quotas?.monthlyPointsAllowance ??
+      activeSub?.planVariant?.configuration?.quotas?.monthlyPointsAllowance ??
       accessPass?.configuration?.quotas?.monthlyPointsAllowance ??
       0;
 
@@ -904,7 +923,7 @@ export class BusinessService {
       currency: "GBP",
     };
   }
-  async getOwnProfile(id: string): Promise<Business> {
+  async getOwnProfile(id: string): Promise<BusinessProfileView> {
     const business = await this.findById(id, [
       "sector",
       "category",
@@ -913,23 +932,105 @@ export class BusinessService {
     if (!business) {
       throw new NotFoundException("Business not found");
     }
-    return business;
-  }
 
-  async updateOwnProfile(
-    id: string,
-    updateBusinessProfileDto: UpdateBusinessProfileDto,
-  ): Promise<Business> {
-    const business = await this.findById(id);
-    if (!business) {
-      throw new NotFoundException("Business not found");
+    const central = business.mcomUserId
+      ? await this.mcomCentralService.fetchEcosystemBusinessProfile(
+          business.mcomUserId,
+        )
+      : null;
+
+    if (!central) {
+      return Object.assign(business, {
+        description: null,
+        country: null,
+        businessType: null,
+        openingHours: null,
+        industry: business.sector?.name ?? null,
+        categoryLabel: business.category?.name ?? null,
+        subCategoryLabel: business.subCategory?.name ?? null,
+        logoUrl: null,
+        bannerUrl: null,
+        centralProfile: null,
+        centralProfileSyncedAt: null,
+      });
     }
-    const updatedBusiness = this.businessRepository.merge(
-      business,
-      updateBusinessProfileDto,
-    );
-    await this.businessRepository.save(updatedBusiness);
-    return this.getOwnProfile(id);
+
+    const centralText = (value: unknown): string | null => {
+      if (typeof value !== "string") return null;
+      const trimmed = value.trim();
+      return trimmed.length > 0 ? trimmed : null;
+    };
+
+    const nextName = centralText(central.businessName);
+    const nextEmail = centralText(central.email);
+    const patch: Partial<Business> = {};
+
+    if (nextName && nextName !== business.name) {
+      patch.name = nextName;
+    }
+
+    if (nextEmail && nextEmail !== business.email) {
+      const emailOwner = await this.businessRepository.findOne({
+        where: { email: nextEmail },
+      });
+      if (!emailOwner || emailOwner.id === business.id) {
+        patch.email = nextEmail;
+      }
+    }
+
+    const syncNullable = (
+      key: "phone" | "address" | "postalCode" | "website",
+      sourceValue: unknown,
+    ) => {
+      if (!(key in business) && sourceValue === undefined) return;
+      const nextValue = centralText(sourceValue);
+      if ((business[key] ?? null) !== nextValue) {
+        (patch as Record<string, unknown>)[key] = nextValue;
+      }
+    };
+
+    if ("phone" in central) syncNullable("phone", central.phone);
+    if ("address" in central) syncNullable("address", central.address);
+    if ("postcode" in central) syncNullable("postalCode", central.postcode);
+    if ("website" in central) syncNullable("website", central.website);
+
+    if (Object.keys(patch).length > 0) {
+      const updated = this.businessRepository.merge(business, patch);
+      await this.businessRepository.save(updated);
+    }
+
+    const synced = await this.findById(id, [
+      "sector",
+      "category",
+      "subCategory",
+    ]);
+    const profile = (synced ?? business) as BusinessProfileView;
+
+    if (nextName) profile.name = nextName;
+    if (nextEmail) profile.email = nextEmail;
+    if ("phone" in central) profile.phone = centralText(central.phone);
+    if ("address" in central) profile.address = centralText(central.address);
+    if ("postcode" in central) {
+      profile.postalCode = centralText(central.postcode);
+    }
+    if ("website" in central) profile.website = centralText(central.website);
+
+    profile.description = centralText(central.description);
+    profile.country = centralText(central.country);
+    profile.businessType = centralText(central.businessType);
+    profile.openingHours = centralText(central.openingHours);
+    profile.industry =
+      centralText(central.industry) ?? profile.sector?.name ?? null;
+    profile.categoryLabel =
+      centralText(central.category) ?? profile.category?.name ?? null;
+    profile.subCategoryLabel =
+      centralText(central.subCategory) ?? profile.subCategory?.name ?? null;
+    profile.logoUrl = centralText(central.logoUrl);
+    profile.bannerUrl = centralText(central.bannerUrl);
+    profile.centralProfile = central;
+    profile.centralProfileSyncedAt = new Date().toISOString();
+
+    return profile;
   }
 
   async getTierUsage(businessId: string) {
@@ -946,7 +1047,9 @@ export class BusinessService {
       ? null
       : await this.accessPassService.findActiveForBusiness(businessId);
     const tierConfig =
-      (tierLevel as any)?.configuration || accessPass?.configuration;
+      (tierLevel as any)?.configuration ||
+      activeSub?.planVariant?.configuration ||
+      accessPass?.configuration;
 
     if ((!activeSub || !tierConfig) && !accessPass) {
       return {

@@ -7,9 +7,16 @@ interface DateTimePickerType {
   setDate: (date: Date) => void;
   disabled?: boolean;
   minDate?: Date;
+  placeholderText?: string;
 }
 
-const DateTimePicker: React.FC<DateTimePickerType> = ({ date, setDate, disabled, minDate }) => {
+const DateTimePicker: React.FC<DateTimePickerType> = ({
+  date,
+  setDate,
+  disabled,
+  minDate,
+  placeholderText = 'Select date & time',
+}) => {
   const isToday = (someDate: Date) => {
     const today = new Date();
     return someDate.getDate() === today.getDate() &&
@@ -18,7 +25,7 @@ const DateTimePicker: React.FC<DateTimePickerType> = ({ date, setDate, disabled,
   };
 
   return (
-    <div>
+    <div className="w-full">
       <DatePicker
         selected={date}
         onChange={date => {
@@ -28,7 +35,9 @@ const DateTimePicker: React.FC<DateTimePickerType> = ({ date, setDate, disabled,
         timeFormat="HH:mm"
         timeIntervals={15}
         dateFormat="MMMM d, yyyy h:mm aa"
-        className="w-full h-[2rem] border-b outline-blue-600 p-2"
+        placeholderText={placeholderText}
+        wrapperClassName="w-full"
+        className="w-full bg-transparent px-1 py-2.5 text-sm text-gray-900 outline-none placeholder:text-gray-400 disabled:cursor-not-allowed disabled:text-gray-400"
         disabled={disabled}
         minDate={minDate ?? new Date()}
         minTime={date && isToday(date) ? new Date() : undefined}

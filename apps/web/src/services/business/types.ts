@@ -80,10 +80,21 @@ export interface BusinessProfile {
   email: string;
   phone: string;
   address: string;
+  postalCode?: string;
   website: string;
   profileImage?: string;
   banner?: string;
-  description?: string;
+  description?: string | null;
+  country?: string | null;
+  businessType?: string | null;
+  openingHours?: string | null;
+  industry?: string | null;
+  categoryLabel?: string | null;
+  subCategoryLabel?: string | null;
+  logoUrl?: string | null;
+  bannerUrl?: string | null;
+  centralProfile?: Record<string, unknown> | null;
+  centralProfileSyncedAt?: string | null;
   category?: { id: string; name: string; imageUrl?: string | null };
   sector?: { id: string; name: string; imageUrl?: string | null };
   subCategory?: { id: string; name: string; imageUrl?: string | null };
@@ -99,21 +110,6 @@ export interface BusinessProfile {
   totalPointsEarned: number;
   totalPointsRedeemed: number;
   isSuperBusiness?: boolean;
-}
-
-export interface UpdateBusinessProfileDto {
-  name?: string;
-  email?: string;
-  phone?: string;
-  address?: string;
-  website?: string;
-  profile_image?: string;
-  banner?: string | null;
-  description?: string;
-  socialMedia?: { name: string; link: string }[];
-  sector?: string;
-  category?: string;
-  subCategory?: string;
 }
 
 // --- Business Balances & Feature Usage ---

@@ -604,6 +604,7 @@ describe("CampaignService", () => {
       const paginationDto: PaginationDto = { page: 1, limit: 10 };
       const campaigns = [[{ id: "campaign-1" }], 1] as [Campaign[], number];
       (campaignRepository.createQueryBuilder as jest.Mock).mockReturnValue({
+        leftJoinAndSelect: jest.fn().mockReturnThis(),
         where: jest.fn().mockReturnThis(),
         andWhere: jest.fn().mockReturnThis(),
         orderBy: jest.fn().mockReturnThis(),

@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useGetGeneralAnalytics, useGetChartData } from "@/services/business-dashboard/hook";
 import { useGetMySubscription } from '@/services/tiers/hook';
+import { getPackageQuotas, useGetMyPackage } from '@/services/mcom-packages';
 import { useGetBusinessProfile } from "@/services/business/hook";
 import { useGetBusinessTierUsage } from "@/services/business/hook";
 import { useGetMatchingPointBalance } from "@/services/matching-points/hook";
@@ -41,6 +42,7 @@ export default function BusinessDashboard() {
   const { data: analyticsData, isLoading: isAnalyticsLoading, isError: isAnalyticsError } = useGetGeneralAnalytics();
   const { data: chartData, isLoading: isChartLoading, isError: isChartError } = useGetChartData({ period: timeRange });
   const { data: subscription, isLoading: isLoadingSubscription } = useGetMySubscription();
+  const { data: myPackage } = useGetMyPackage();
   const { data: profile, isLoading: isProfileLoading } = useGetBusinessProfile();
   const { data: matchingBalanceData } = useGetMatchingPointBalance();
   const { data: tierUsage } = useGetBusinessTierUsage();
@@ -84,9 +86,10 @@ export default function BusinessDashboard() {
   const tierUsed = tierUsage?.features?.campaigns?.used ?? 0;
   const tierProgress = isSuperBusiness
     ? 100
-    : tierLimit === 0
+    : tierLimit === -1 || tierLimit === 0
       ? 0
       : Math.min(100, Math.round((tierUsed / tierLimit) * 100));
+  const packageQuotas = getPackageQuotas(myPackage);
 
   const updateKpiTracker = useCallback(() => {
     const element = kpiScrollRef.current;
@@ -230,11 +233,15 @@ export default function BusinessDashboard() {
       </Card>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-5 lg:gap-8 mb-4 sm:mb-6 lg:mb-8">
-        <TierProgress tier={{ name: tierName, progress: tierProgress }} hasPlan={tierLimit > 0} />
+        <TierProgress tier={{ name: tierName, progress: tierProgress }} hasPlan={isSuperBusiness || tierLimit !== 0} />
         <PointsSummary
           summary={{ earned: displayData?.totalPointsEarned || 0, spent: displayData?.totalPointsRedeemed || 0, matchingAvailable: matchingBalanceData?.matching_points || 0 }}
           isTrial={subscription?.isTrial}
-          trialQuota={subscription?.tier?.configuration?.quotas?.monthlyPointsAllowance}
+          trialQuota={
+            typeof packageQuotas.monthlyPointsAllowance === 'number'
+              ? packageQuotas.monthlyPointsAllowance
+              : subscription?.tier?.configuration?.quotas?.monthlyPointsAllowance
+          }
         />
       </div>
 

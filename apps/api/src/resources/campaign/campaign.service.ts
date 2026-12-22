@@ -446,6 +446,7 @@ export class CampaignService {
 
     const qb = this.campaignRepository
       .createQueryBuilder("campaign")
+      .leftJoinAndSelect("campaign.rewards", "rewards")
       .where("campaign.business_id IS NULL")
       .andWhere(
         "NOT EXISTS (SELECT 1 FROM business_campaigns bc WHERE bc.campaign_id = campaign.id AND bc.business_id = :businessId)",

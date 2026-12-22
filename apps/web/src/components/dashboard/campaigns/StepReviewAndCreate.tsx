@@ -34,9 +34,10 @@ interface StepProps {
   campaignId?: string;
   isClaimed?: boolean;
   originalCampaign?: CampaignResponse | BusinessCampaign;
+  stepNumber?: number;
 }
 
-export default function StepReviewAndCreate({ onBack, campaignId, isClaimed = false, originalCampaign }: StepProps) {
+export default function StepReviewAndCreate({ onBack, campaignId, isClaimed = false, originalCampaign, stepNumber = 7 }: StepProps) {
   const router = useRouter();
   const { formData, resetFormData } = useCampaignForm();
   const [showSuccessDialog, setShowSuccessDialog] = useState(false);
@@ -369,7 +370,7 @@ export default function StepReviewAndCreate({ onBack, campaignId, isClaimed = fa
     <>
       <Card>
         <CardHeader>
-          <CardTitle>Step 7: Review and {campaignId ? 'Update' : 'Create'} Campaign</CardTitle>
+          <CardTitle>Step {stepNumber}: Review and {campaignId ? 'Update' : 'Create'} Campaign</CardTitle>
         </CardHeader>
         <CardContent>
           {/* Preview Launch Section */}

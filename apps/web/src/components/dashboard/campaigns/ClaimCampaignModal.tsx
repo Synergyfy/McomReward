@@ -64,7 +64,9 @@ export default function ClaimCampaignModal({
                   </CardHeader>
                   <CardContent className="p-4 flex-grow">
                     <h4 className="font-bold">{campaign.name}</h4>
-                    <p className="text-xs text-gray-600 mt-1 h-12 overflow-hidden">{campaign.campaign_message}</p>
+                    <p className="text-xs text-gray-600 mt-1 h-12 overflow-hidden">
+                      {campaign.campaign_message || campaign.campaignMessage}
+                    </p>
                   </CardContent>
                   <CardFooter className="p-4">
                     <Button

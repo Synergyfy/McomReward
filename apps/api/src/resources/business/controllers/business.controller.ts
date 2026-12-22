@@ -4,15 +4,12 @@ import {
   Body,
   ValidationPipe,
   Get,
-  Patch,
   Delete,
   Request,
   UseGuards,
 } from "@nestjs/common";
 import { BusinessService } from "../services/business.service";
 import { CreateBusinessDto } from "../dto/create-business.dto";
-import { UpdateBusinessDto } from "../dto/update-business.dto";
-import { UpdateBusinessProfileDto } from "../dto/update-business-profile.dto";
 import { OnboardingDto } from "../dto/onboarding.dto";
 import {
   ApiTags,
@@ -77,27 +74,7 @@ export class BusinessController {
   @ApiOperation({ summary: "Get business profile" })
   @ApiResponse({ status: 200, description: "Return business profile." })
   async getProfile(@Request() req) {
-    return this.businessService.findById(req.user.id, [
-      "sector",
-      "category",
-      "subCategory",
-    ]);
-  }
-
-  @Roles(Role.Business)
-  @SkipMembershipCheck()
-  @Patch("profile")
-  @ApiOperation({ summary: "Update business profile" })
-  @ApiResponse({
-    status: 200,
-    description: "The business profile has been successfully updated.",
-  })
-  @ApiBody({ type: UpdateBusinessDto })
-  async updateProfile(
-    @Request() req,
-    @Body(new ValidationPipe()) updateBusinessDto: UpdateBusinessDto,
-  ) {
-    return this.businessService.update(req.user.id, updateBusinessDto);
+    return this.businessService.getOwnProfile(req.user.id);
   }
 
   @Roles(Role.Business)
@@ -212,24 +189,6 @@ export class BusinessController {
     return this.businessService.getOwnProfile(req.user.id);
   }
 
-  @Roles(Role.Business)
-  @Patch("me")
-  @ApiOperation({ summary: "Update current business profile" })
-  @ApiResponse({
-    status: 200,
-    description: "The business profile has been successfully updated.",
-  })
-  @ApiBody({ type: UpdateBusinessProfileDto })
-  async updateOwnProfile(
-    @Request() req,
-    @Body(new ValidationPipe())
-    updateBusinessProfileDto: UpdateBusinessProfileDto,
-  ) {
-    return this.businessService.updateOwnProfile(
-      req.user.id,
-      updateBusinessProfileDto,
-    );
-  }
   @Roles(Role.Business)
   @Get("tier-usage")
   @ApiOperation({ summary: "Get business tier usage and limits" })

@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
 import { usePathname } from 'next/navigation';
 import api from '../api';
+import { toCampaignPreview } from './transformers';
 import {
   CreateCampaignRequest,
   CreateCampaignPayload,
@@ -106,6 +107,18 @@ export const useGetClaimableCampaigns = (page: number = 1, limit: number = 10) =
     queryKey: [CAMPAIGNS_QUERY_KEY, 'claimable', { page, limit }],
     queryFn: () => getClaimableCampaigns(page, limit),
   });
+};
+
+export const useGetClaimableCampaignPreview = (campaignId?: string) => {
+  const { data, isLoading, isError, refetch } = useGetClaimableCampaigns(1, 100);
+  const campaignData = data?.data.find((campaign) => campaign.id === campaignId);
+
+  return {
+    campaign: campaignData ? toCampaignPreview(campaignData) : null,
+    isLoading,
+    isError,
+    refetch,
+  };
 };
 
 // Admin-created campaign templates that a business can review during onboarding.

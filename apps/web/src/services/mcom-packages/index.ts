@@ -174,6 +174,24 @@ export interface MyPackageResponse {
   renewalAttempts?: number;
 }
 
+/** Local plan quotas from GET /mcom/packages/my-package. */
+export function getPackageQuotas(
+  myPackage?: MyPackageResponse | null,
+): Record<string, number | boolean> {
+  const subscriptionQuotas =
+    myPackage?.subscription?.planVariant?.configuration?.quotas;
+  if (subscriptionQuotas && typeof subscriptionQuotas === 'object') {
+    return subscriptionQuotas as Record<string, number | boolean>;
+  }
+
+  const accessPassQuotas = myPackage?.accessPass?.configuration?.quotas;
+  if (accessPassQuotas && typeof accessPassQuotas === 'object') {
+    return accessPassQuotas as Record<string, number | boolean>;
+  }
+
+  return {};
+}
+
 
 const MCOM_PACKAGES_KEY = 'mcom-packages';
 

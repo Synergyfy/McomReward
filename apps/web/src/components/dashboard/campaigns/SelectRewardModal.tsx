@@ -16,6 +16,7 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { useGetMySubscription } from '@/services/tiers/hook';
 import { useGetBusinessProfile } from '@/services/business/hook';
+import { useGetMyPackage } from '@/services/mcom-packages';
 import TierLimitModal from './TierLimitModal';
 
 interface SelectRewardModalProps {
@@ -49,6 +50,7 @@ export default function SelectRewardModal({
 
   const { data: rewardsData, isLoading, error } = useGetBusinessRewards(1, 100);
   const { data: subscriptionData } = useGetMySubscription();
+  const { data: myPackage } = useGetMyPackage();
   const { data: profile } = useGetBusinessProfile();
 
   // Initialize selected rewards when modal opens or initialSelectedIds changes
@@ -65,9 +67,24 @@ export default function SelectRewardModal({
     if (isSelecting) {
       // Super Business has no limits
       if (!profile?.isSuperBusiness) {
-        const maxRewards = subscriptionData?.tier?.configuration?.quotas?.maxRewardsPerCampaign || 0;
-        // If maxRewards is -1, it means unlimited
-        if (maxRewards !== -1 && selectedRewards.length >= maxRewards) {
+        const legacyTier = subscriptionData?.tier as unknown as
+          | { configuration?: { quotas?: { maxRewardsPerCampaign?: number } } }
+          | undefined;
+        const packageQuotas = myPackage?.subscription?.planVariant?.configuration?.quotas as
+          | Record<string, unknown>
+          | undefined;
+        const maxRewards =
+          legacyTier?.configuration?.quotas?.maxRewardsPerCampaign ??
+          (typeof packageQuotas?.maxRewardsPerCampaign === 'number'
+            ? packageQuotas.maxRewardsPerCampaign
+            : undefined);
+
+        // If the active plan has a finite reward limit, enforce it locally.
+        if (
+          typeof maxRewards === 'number' &&
+          maxRewards !== -1 &&
+          selectedRewards.length >= maxRewards
+        ) {
           setTierLimitMessage('Upgrade to a higher tier to get more limits');
           setIsTierLimitModalOpen(true);
           return;

@@ -18,6 +18,7 @@ import { differenceInDays, parseISO, isValid } from 'date-fns';
 import { useGetBusinessTierUsage, useGetBusinessProfile } from '@/services/business/hook';
 import { useGetGeneralAnalytics } from '@/services/business-dashboard/hook';
 import { useGetMySubscription } from '@/services/tiers/hook';
+import { getPackageQuotas, useGetMyPackage } from '@/services/mcom-packages';
 import UsageCard from '@/components/dashboard/shared/UsageCard';
 
 import { useGetMyCreatedCampaigns, useGetMyClaimedCampaigns, useGetClaimableCampaigns, useDeleteCampaign } from '@/services/campaigns/hook';
@@ -186,6 +187,7 @@ export default function CampaignsListPage() {
   const { data: claimableCampaignsData } = useGetClaimableCampaigns(1, 20);
   const { data: tierUsageData, isLoading: isLoadingTierUsage } = useGetBusinessTierUsage();
   const { data: subscriptionData, isLoading: isLoadingSubscription } = useGetMySubscription();
+  const { data: myPackage, isLoading: isLoadingMyPackage } = useGetMyPackage();
   const { data: analyticsData } = useGetGeneralAnalytics();
   const { data: profile } = useGetBusinessProfile();
   const { mutate: deleteCampaign } = useDeleteCampaign();
@@ -210,9 +212,9 @@ export default function CampaignsListPage() {
     }
 
     // 3. Ongoing Check
-    const startDate = new Date(campaign.start_date);
+    const startDate = new Date(campaign.start_date || campaign.startDate || '');
     const now = new Date();
-    const endDate = new Date(campaign.end_date);
+    const endDate = new Date(campaign.end_date || campaign.endDate || '');
 
     // Logic: If started AND NOT expired, it is ongoing.
     if (startDate < now && endDate > now) {
@@ -259,7 +261,7 @@ export default function CampaignsListPage() {
     return campaigns.filter(campaign => {
       const matchesSearch =
         campaign.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        campaign.campaign_message
+        (campaign.campaign_message || campaign.campaignMessage || '')
           .toLowerCase()
           .includes(searchTerm.toLowerCase());
       return matchesSearch;
@@ -269,11 +271,21 @@ export default function CampaignsListPage() {
   const filteredCreatedCampaigns = useMemo(() => filterCampaigns(createdCampaignsData?.data), [searchTerm, createdCampaignsData]);
   const filteredClaimedCampaigns = useMemo(() => filterCampaigns(claimedCampaignsData?.data), [searchTerm, claimedCampaignsData]);
 
-  // Check if user has reached their campaign limit
-  const maxActiveCampaigns = subscriptionData?.tier?.configuration?.quotas?.maxActiveCampaigns ?? 0;
-  const currentActiveCampaigns = tierUsageData?.features?.campaigns?.used ?? 0;
-  // Bypass limit for Super Business
-  const hasReachedCampaignLimit = !profile?.isSuperBusiness && (maxActiveCampaigns !== -1 && currentActiveCampaigns >= maxActiveCampaigns);
+  // Local plan configuration is the source of truth for the campaign quota.
+  const packageQuotas = getPackageQuotas(myPackage);
+  const rawMaxActiveCampaigns =
+    typeof packageQuotas.maxActiveCampaigns === 'number'
+      ? packageQuotas.maxActiveCampaigns
+      : tierUsageData?.features?.campaigns?.limit;
+  const currentActiveCampaigns =
+    tierUsageData?.features?.campaigns?.used ?? analyticsData?.totalActiveCampaigns ?? 0;
+  // Bypass limit for Super Business; -1 means unlimited.
+  const hasReachedCampaignLimit = Boolean(
+    !profile?.isSuperBusiness &&
+      typeof rawMaxActiveCampaigns === 'number' &&
+      rawMaxActiveCampaigns !== -1 &&
+      currentActiveCampaigns >= rawMaxActiveCampaigns
+  );
 
   // New helper function to get all applicable status badges
   const getCampaignBadges = (campaign: PublicCampaignResponse): { label: string; variant: 'default' | 'secondary' | 'destructive' | 'outline' }[] => {
@@ -411,7 +423,7 @@ export default function CampaignsListPage() {
                   {campaign.name}
                 </h5>
                 <p className="text-gray-600 text-[10px] sm:text-xs mb-2 h-4 sm:h-8 overflow-hidden line-clamp-1 sm:line-clamp-2">
-                  {campaign.campaign_message}
+                  {campaign.campaign_message || campaign.campaignMessage}
                 </p>
 
                 <div className="space-y-1 text-[10px] sm:text-xs text-gray-800 my-2 sm:my-3 border-t pt-2">
@@ -571,9 +583,9 @@ export default function CampaignsListPage() {
 
           <ClaimableCampaignsTicker />
 
-          {isLoadingTierUsage || isLoadingSubscription ? (
+          {isLoadingTierUsage || isLoadingSubscription || isLoadingMyPackage ? (
              <div className="max-w-md h-24 bg-gray-200 animate-pulse rounded-xl"></div>
-          ) : (tierUsageData || subscriptionData) ? (
+          ) : (tierUsageData || subscriptionData || myPackage) ? (
             <div className="max-w-md">
               <UsageCard
                 title="Campaign Usage"
@@ -583,9 +595,11 @@ export default function CampaignsListPage() {
                   remaining: -1,
                   extraPoints: 0
                 } : (tierUsageData?.features?.campaigns || {
-                  limit: subscriptionData?.tier?.configuration?.quotas?.maxActiveCampaigns ?? 0,
-                  used: 0,
-                  remaining: subscriptionData?.tier?.configuration?.quotas?.maxActiveCampaigns ?? 0,
+                  limit: typeof rawMaxActiveCampaigns === 'number' ? rawMaxActiveCampaigns : 0,
+                  used: currentActiveCampaigns,
+                  remaining: typeof rawMaxActiveCampaigns === 'number' && rawMaxActiveCampaigns !== -1
+                    ? Math.max(0, rawMaxActiveCampaigns - currentActiveCampaigns)
+                    : -1,
                   extraPoints: 0
                 })}
               />

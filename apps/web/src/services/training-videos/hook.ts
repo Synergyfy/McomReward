@@ -44,7 +44,11 @@ const getTrainingVideos = async (params: GetTrainingVideosParams): Promise<Train
     videoUrl: item.video_url || item.videoUrl, // Handle both just in case
     coverImage: item.cover_image || item.coverImage,
     targetAudience: item.target_audience || item.targetAudience,
-    targetTierIds: item.target_tier_ids || item.targetTierIds,
+    targetPlanIds: item.target_plan_ids || item.targetPlanIds || (Array.isArray(item.targetPlans) ? item.targetPlans.map((p: { id: string }) => p.id) : undefined),
+    targetPlanVariantIds: item.target_plan_variant_ids || item.targetPlanVariantIds || (Array.isArray(item.targetPlanVariants) ? item.targetPlanVariants.map((v: { id: string }) => v.id) : undefined),
+    targetPlanVariants: Array.isArray(item.targetPlanVariants) ? item.targetPlanVariants : [],
+    targetAccessPassIds: item.target_access_pass_ids || item.targetAccessPassIds || (Array.isArray(item.targetAccessPasses) ? item.targetAccessPasses.map((p: { id: string }) => p.id) : undefined),
+    targetAccessPasses: Array.isArray(item.targetAccessPasses) ? item.targetAccessPasses : [],
     createdAt: item.created_at || item.createdAt,
   }));
 
@@ -72,7 +76,11 @@ const getTrainingVideo = async (id: string): Promise<TrainingVideo> => {
     videoUrl: data.video_url || data.videoUrl,
     coverImage: data.cover_image || data.coverImage,
     targetAudience: data.target_audience || data.targetAudience,
-    targetTierIds: data.target_tier_ids || data.targetTierIds,
+    targetPlanIds: data.target_plan_ids || data.targetPlanIds || (Array.isArray(data.targetPlans) ? data.targetPlans.map((p: { id: string }) => p.id) : undefined),
+    targetPlanVariantIds: data.target_plan_variant_ids || data.targetPlanVariantIds || (Array.isArray(data.targetPlanVariants) ? data.targetPlanVariants.map((v: { id: string }) => v.id) : undefined),
+    targetPlanVariants: Array.isArray(data.targetPlanVariants) ? data.targetPlanVariants : [],
+    targetAccessPassIds: data.target_access_pass_ids || data.targetAccessPassIds || (Array.isArray(data.targetAccessPasses) ? data.targetAccessPasses.map((p: { id: string }) => p.id) : undefined),
+    targetAccessPasses: Array.isArray(data.targetAccessPasses) ? data.targetAccessPasses : [],
     createdAt: data.created_at || data.createdAt,
   };
 };

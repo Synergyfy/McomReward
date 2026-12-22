@@ -43,12 +43,35 @@ export class CreatePointPackageDto {
   currency?: string;
 
   @ApiProperty({
-    description: "Array of Tier IDs that can purchase this package",
+    description: "Array of Plan IDs that can purchase this package",
     type: [String],
+    required: false,
   })
   @IsArray()
   @IsString({ each: true })
-  tier_ids: string[];
+  @IsOptional()
+  plan_ids?: string[];
+
+  @ApiProperty({
+    description:
+      "Array of Plan Variant IDs that can purchase this package (preferred)",
+    type: [String],
+    required: false,
+  })
+  @IsArray()
+  @IsString({ each: true })
+  @IsOptional()
+  plan_variant_ids?: string[];
+
+  @ApiProperty({
+    description: "Array of Access Pass IDs that can purchase this package",
+    type: [String],
+    required: false,
+  })
+  @IsArray()
+  @IsString({ each: true })
+  @IsOptional()
+  access_pass_ids?: string[];
 
   @ApiProperty({
     description: "Whether the package is active",

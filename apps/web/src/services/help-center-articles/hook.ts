@@ -40,7 +40,21 @@ const mapItems = (items: any[]): HelpCenterArticle[] =>
     content: item.content,
     short_description: item.short_description ?? item.shortDescription ?? '',
     target_audience: item.target_audience ?? item.targetAudience ?? 'all',
-    targetTiers: item.targetTiers ?? item.target_tiers ?? [],
+    targetPlans: item.targetPlans ?? item.target_plans ?? [],
+    targetPlanVariants: item.targetPlanVariants ?? item.target_plan_variants ?? [],
+    targetPlanVariantIds:
+      item.target_plan_variant_ids ??
+      item.targetPlanVariantIds ??
+      (Array.isArray(item.targetPlanVariants)
+        ? item.targetPlanVariants.map((v: { id: string }) => v.id)
+        : []),
+    targetAccessPasses: item.targetAccessPasses ?? item.target_access_passes ?? [],
+    targetAccessPassIds:
+      item.target_access_pass_ids ??
+      item.targetAccessPassIds ??
+      (Array.isArray(item.targetAccessPasses)
+        ? item.targetAccessPasses.map((p: { id: string }) => p.id)
+        : []),
     createdAt: item.created_at ?? item.createdAt ?? '',
   }));
 

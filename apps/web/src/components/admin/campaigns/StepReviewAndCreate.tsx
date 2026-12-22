@@ -23,7 +23,6 @@ import RedeemPointsPagePreview from './previews/RedeemPointsPagePreview';
 import ContactUsPagePreview from './previews/ContactUsPagePreview';
 
 import FooterPreview from './previews/FooterPreview';
-import { useGetTiers } from '@/services/tiers/hook'; // Import to get tiers for seasonal dates
 
 interface StepProps {
   onBack: () => void;
@@ -41,7 +40,6 @@ export default function StepReviewAndCreate({ onBack }: StepProps) {
 
   const { mutateAsync: createCampaign, isPending: isCreating } = useCreateCampaign(); // Use mutateAsync for Promise handling
   const [isUploading, setIsUploading] = useState(false);
-  const { data: allTiers } = useGetTiers(); // Fetch tiers to get configured dates for seasonal
 
   const uploadImage = async (blobUrl: string): Promise<string | null> => {
     try {
@@ -92,13 +90,12 @@ export default function StepReviewAndCreate({ onBack }: StepProps) {
       return;
     }
 
-    // Determine target tiers
-    const targetTierIds = (formData.target_tier_ids && formData.target_tier_ids.length > 0)
-      ? formData.target_tier_ids
-      : (formData.target_tier_id ? [formData.target_tier_id] : []);
+    // Determine target plan variants & access passes
+    const targetPlanVariantIds = formData.target_plan_variant_ids || [];
+    const targetAccessPassIds = formData.target_access_pass_ids || [];
 
-    if (targetTierIds.length === 0) {
-      alert("No tier selected.");
+    if (targetPlanVariantIds.length === 0 && targetAccessPassIds.length === 0) {
+      alert("No plan variant or access pass selected.");
       setIsUploading(false);
       return;
     }
@@ -111,15 +108,16 @@ export default function StepReviewAndCreate({ onBack }: StepProps) {
         start_date: '', // Templates don't need dates, they use tier seasons
         end_date: '',
         quantity: Number(formData.rewardsAvailable) || 0,
+        total_slots: Number(formData.totalSlots) || 0,
         audience_type: formData.audienceType[0] || 'members',
         signUpPoint: 0,
         banner_url: bannerUrl,
         logo_url: logoUrl,
-        cta_text: formData.ctaButtonText,
-        cta_background_color: formData.ctaBgColor,
-        cta_text_color: formData.ctaTextColor,
-        text_color: formData.bgColorTextColor,
-        background_color: formData.bgColor,
+        cta_text: formData.ctaButtonText || '',
+        cta_background_color: formData.ctaBgColor || '',
+        cta_text_color: formData.ctaTextColor || '',
+        text_color: formData.bgColorTextColor || '',
+        background_color: formData.bgColor || '',
         reward_type: 'regular',
         regular_points_threshold: 0,
         matching_points_threshold: 0,
@@ -133,7 +131,9 @@ export default function StepReviewAndCreate({ onBack }: StepProps) {
         contact_phone_number: formData.contactPhone || '',
         footer_text: formData.footerText || '',
         ...(formData.rewardIds && formData.rewardIds.length > 0 ? { reward_ids: formData.rewardIds } : {}),
-        ...({ target_tier_ids: targetTierIds } as any)
+        target_plan_ids: formData.target_plan_ids || [],
+        target_plan_variant_ids: targetPlanVariantIds,
+        target_access_pass_ids: targetAccessPassIds
       };
 
       await createCampaign(payload);
@@ -204,7 +204,7 @@ export default function StepReviewAndCreate({ onBack }: StepProps) {
           <div className="flex justify-between mt-6">
             <Button variant="outline" onClick={onBack} disabled={isCreating || isUploading}>Back</Button>
             <Button id="campaign-submit-btn" onClick={handleCreateCampaign} disabled={isCreating || isUploading}>
-              {isUploading ? 'Uploading Images...' : isCreating ? 'Creating... (' + (formData.target_tier_ids?.length || 1) + ')' : 'Create Campaign'}
+              {isUploading ? 'Uploading Images...' : isCreating ? 'Creating... (' + ((formData.target_plan_variant_ids?.length || 0) + (formData.target_access_pass_ids?.length || 0) || 1) + ' targets)' : 'Create Campaign'}
             </Button>
           </div>
         </CardContent>

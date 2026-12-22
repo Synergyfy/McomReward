@@ -12,14 +12,19 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Loader2 } from 'lucide-react';
 import { TrainingGuide } from '@/services/training-guides/types';
 import { useCreateTrainingGuide, useUpdateTrainingGuide } from '@/services/training-guides/hook';
 import { useGetTrainingVideos } from '@/services/training-videos/hook';
 import { useGetHelpCenterArticles } from '@/services/help-center-articles/hook';
-import { useGetTiers } from '@/services/tiers/hook';
+import { useGetAdminPlans } from '@/services/admin/plans';
+import { useGetAdminAccessPassPlans } from '@/services/admin/access-passes';
+import { PlanVariantSelector } from '@/components/admin/plans/PlanVariantSelector';
+import {
+  derivePlanIdsFromVariantIds,
+  resolveVariantIdsFromLegacyPlanIds,
+} from '@/lib/plan-variants';
 import { FeedbackDialog } from '@/components/ui/feedback-dialog';
 
 interface AddEditModuleModalProps {
@@ -37,11 +42,14 @@ export function AddEditModuleModal({
 }: AddEditModuleModalProps) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [targetTierId, setTargetTierId] = useState('');
+  const [selectedPlanVariantIds, setSelectedPlanVariantIds] = useState<string[]>([]);
+  const [selectedAccessPassIds, setSelectedAccessPassIds] = useState<string[]>([]);
   const [selectedVideoIds, setSelectedVideoIds] = useState<string[]>([]);
   const [selectedArticleIds, setSelectedArticleIds] = useState<string[]>([]);
 
-  const { data: tiers = [] } = useGetTiers();
+  const { data: plans = [] } = useGetAdminPlans();
+  const { data: accessPasses = [], isLoading: isLoadingAccessPasses } =
+    useGetAdminAccessPassPlans();
   const { data: videosData } = useGetTrainingVideos({ page: 1, limit: 100 });
   const { data: articlesData } = useGetHelpCenterArticles({ page: 1, limit: 100 });
 
@@ -70,13 +78,22 @@ export function AddEditModuleModal({
     if (initialData) {
       setTitle(initialData.title);
       setDescription(initialData.description);
-      setTargetTierId(initialData.target_tier_id || '');
+      const variantIds =
+        initialData.targetPlanVariantIds && initialData.targetPlanVariantIds.length > 0
+          ? initialData.targetPlanVariantIds
+          : resolveVariantIdsFromLegacyPlanIds(
+              plans ?? [],
+              initialData.target_plan_id ? [initialData.target_plan_id] : [],
+            );
+      setSelectedPlanVariantIds(variantIds);
+      setSelectedAccessPassIds(initialData.targetAccessPassIds || []);
       setSelectedVideoIds((initialData.videos ?? []).map((v) => v.id));
       setSelectedArticleIds((initialData.articles ?? []).map((a) => a.id));
     } else {
       setTitle('');
       setDescription('');
-      setTargetTierId('');
+      setSelectedPlanVariantIds([]);
+      setSelectedAccessPassIds([]);
       setSelectedVideoIds([]);
       setSelectedArticleIds([]);
     }
@@ -85,7 +102,9 @@ export function AddEditModuleModal({
   const handleSave = () => {
     const errors: string[] = [];
     if (!title.trim()) errors.push('Title is required.');
-    if (!targetTierId) errors.push('Target Tier is required.');
+    if (selectedPlanVariantIds.length === 0 && selectedAccessPassIds.length === 0) {
+      errors.push('At least one target plan variant or access pass is required.');
+    }
     if (selectedVideoIds.length === 0 && selectedArticleIds.length === 0) {
       errors.push('At least one resource must be selected.');
     }
@@ -102,10 +121,13 @@ export function AddEditModuleModal({
       return;
     }
 
+    const derivedPlanIds = derivePlanIdsFromVariantIds(plans ?? [], selectedPlanVariantIds);
     const payload = {
       title: title.trim(),
       description: description.trim(),
-      target_tier_id: targetTierId,
+      target_plan_id: derivedPlanIds[0],
+      target_plan_variant_ids: selectedPlanVariantIds,
+      target_access_pass_ids: selectedAccessPassIds,
       video_ids: selectedVideoIds,
       article_ids: selectedArticleIds,
     };
@@ -154,18 +176,22 @@ export function AddEditModuleModal({
             <Label htmlFor="description" className="text-right">Description</Label>
             <Textarea id="description" value={description} onChange={(e) => setDescription(e.target.value)} className="col-span-3" />
           </div>
-          <div className="grid grid-cols-4 items-center gap-4">
-            <Label htmlFor="targetTier" className="text-right">Target Tier</Label>
-            <Select value={targetTierId || undefined} onValueChange={setTargetTierId}>
-              <SelectTrigger className="col-span-3">
-                <SelectValue placeholder="Select tier" />
-              </SelectTrigger>
-              <SelectContent className="z-[10000]">
-                {tiers.map((tier) => (
-                  <SelectItem key={tier.id} value={tier.id}>{tier.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          <div className="grid grid-cols-4 items-start gap-4">
+            <Label htmlFor="targetPlan" className="text-right pt-2">Target Plans, Variants &amp; Access Passes</Label>
+            <div className="col-span-3 space-y-2">
+              <PlanVariantSelector
+                plans={plans ?? []}
+                selectedVariantIds={selectedPlanVariantIds}
+                onChange={setSelectedPlanVariantIds}
+                emptyMessage="No plans or access passes available."
+                maxHeightClassName="max-h-40"
+                accessPasses={accessPasses}
+                selectedAccessPassIds={selectedAccessPassIds}
+                onAccessPassChange={setSelectedAccessPassIds}
+                accessPassesLoading={isLoadingAccessPasses}
+              />
+              <p className="text-xs text-muted-foreground">Select a plan to reveal its variants, or include standalone access passes.</p>
+            </div>
           </div>
 
           {/* Resources */}

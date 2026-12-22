@@ -19,13 +19,17 @@ import { Role } from "../../../common/role.enum";
 import { RolesGuard } from "../../../common/guards/roles.guard";
 import { CurrentUser } from "../../../common/decorators/current-user.decorator";
 import { PaginationDto } from "../../../common/dto/pagination.dto";
+import { PlanSubscriptionService } from "../../plans/services/plan-subscription.service";
 
 @ApiTags("Stamp Packages")
 @ApiBearerAuth()
 @UseGuards(RolesGuard)
 @Controller("stamp-packages")
 export class StampPackageController {
-  constructor(private readonly stampPackageService: StampPackageService) {}
+  constructor(
+    private readonly stampPackageService: StampPackageService,
+    private readonly planSubscriptionService: PlanSubscriptionService,
+  ) {}
 
   @Post()
   @Roles(Role.Admin)
@@ -47,15 +51,24 @@ export class StampPackageController {
   @Get("available")
   @Roles(Role.Business)
   @ApiOperation({
-    summary: "Business: Get available stamp packages for my tier",
+    summary: "Business: Get available stamp packages for my plan",
   })
-  getAvailable(@CurrentUser() user: any, @Query() pagination: PaginationDto) {
-    // Assuming user.tier.id is available. If not, we might need to fetch business tier.
-    // For now, let's assume we fetch the business first.
-    return this.stampPackageService.getAvailablePackages(
-      user.tierId,
-      pagination.page || 1,
-      pagination.limit || 10,
+  async getAvailable(@CurrentUser() user: any, @Query() pagination: PaginationDto) {
+    const page = pagination.page || 1;
+    const limit = pagination.limit || 10;
+    const subscription =
+      await this.planSubscriptionService.findActiveSubscription(user.id);
+    const planTargetId =
+      subscription?.planVariant?.id ||
+      subscription?.planVariant?.planId ||
+      subscription?.planVariantId ||
+      null;
+
+    return this.stampPackageService.getAvailablePackagesForBusiness(
+      user.id,
+      planTargetId,
+      page,
+      limit,
     );
   }
 

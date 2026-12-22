@@ -7,8 +7,10 @@ export interface CampaignFormData {
   campaignType: string;
   campaignName: string;
   totalSlots: number | string;
-  target_tier_id?: string;
-  target_tier_ids?: string[];
+  target_plan_id?: string;
+  target_plan_ids?: string[];
+  target_plan_variant_ids?: string[];
+  target_access_pass_ids?: string[];
   tierSpecificDates?: Record<string, { startDate: Date | undefined; endDate: Date | undefined }>;
   maxRewardsPerCampaign?: number;
   rewardIds: string[];
@@ -66,8 +68,10 @@ const defaultFormData: CampaignFormData = {
   campaignType: 'qr_code',
   campaignName: '',
   totalSlots: '',
-  target_tier_id: undefined,
-  target_tier_ids: [],
+  target_plan_id: undefined,
+  target_plan_ids: [],
+  target_plan_variant_ids: [],
+  target_access_pass_ids: [],
   tierSpecificDates: {},
   maxRewardsPerCampaign: undefined,
   rewardIds: [],

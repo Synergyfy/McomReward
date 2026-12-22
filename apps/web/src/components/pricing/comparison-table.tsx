@@ -1,13 +1,12 @@
 import { Check, Minus, Loader2 } from "lucide-react"
-import { useGetTiers } from "@/services/tiers/hook"
-import { TierResponse } from "@/services/tiers/types"
+import { useGetPurchasablePlans, type McomPlan } from "@/services/mcom-packages"
 
 interface ComparisonTableProps {
   activeTab?: string;
 }
 
 export default function ComparisonTable({ activeTab = "standard" }: ComparisonTableProps) {
-  const { data: tiersData, isLoading, isError } = useGetTiers()
+  const { data: plansData, isLoading, isError } = useGetPurchasablePlans()
 
   // Define features to compare
   const features = [
@@ -18,8 +17,6 @@ export default function ComparisonTable({ activeTab = "standard" }: ComparisonTa
     "Edit Admin Campaigns",
     "Create Rewards from Scratch",
     "Create Campaigns from Scratch",
-    "Number of QR Plaques",
-    "NFC Items Supported",
     "Advanced Analytics",
     "Team Members",
     "Support"
@@ -34,7 +31,7 @@ export default function ComparisonTable({ activeTab = "standard" }: ComparisonTa
     )
   }
 
-  if (isError || !tiersData) {
+  if (isError || !plansData) {
     return (
       <div className="text-center py-20 text-red-500">
         Failed to load pricing table. Please try again later.
@@ -42,73 +39,57 @@ export default function ComparisonTable({ activeTab = "standard" }: ComparisonTa
     )
   }
 
-  const normalize = (str?: string) => str?.toLowerCase().trim() || '';
+  const plans = activeTab === 'seasonal'
+    ? []
+    : plansData
+        .filter((p) => p.isActive !== false && p.name.toLowerCase().trim() !== "trial")
+        .sort((a, b) => Number(a.quarterlyPrice ?? 0) - Number(b.quarterlyPrice ?? 0))
 
-  // Filter tiers based on activeTab
-  const tiers = tiersData.filter(t => {
-    const type = normalize(t.type);
-    const status = normalize(t.status);
-    const isVisible = status === 'published' || status === 'draft' || status === '';
-
-    if (activeTab === 'seasonal') {
-      return type === 'seasonal' && isVisible;
-    } else {
-      // Standard view
-      const isStandard = type === 'standard' || type === '';
-      return isStandard && isVisible && t.name !== "Trial";
-    }
-  });
-
-  // Sort tiers
-  if (activeTab === 'seasonal') {
-    tiers.sort((a, b) => {
-      const priceA = a.fixedPrice ? parseFloat(String(a.fixedPrice)) : 0;
-      const priceB = b.fixedPrice ? parseFloat(String(b.fixedPrice)) : 0;
-      return priceA - priceB;
-    });
-  } else {
-    tiers.sort((a, b) => {
-          const priceA = a.quarterlyPrice ? parseFloat(String(a.quarterlyPrice)) : 0;
-          const priceB = b.quarterlyPrice ? parseFloat(String(b.quarterlyPrice)) : 0;      return priceA - priceB;
-    });
+  if (plans.length === 0) {
+    return (
+      <div className="text-center py-20 text-muted-foreground">
+        No plans available to compare right now.
+      </div>
+    )
   }
 
-  const getFeatureValue = (tier: TierResponse, feature: string): string | boolean | number => {
-    const config = tier.configuration
-    const quotas = config?.quotas
-    const flags = config?.featureFlags
+  const getFeatureValue = (plan: McomPlan, feature: string): string | boolean | number => {
+    const config = plan.configuration
+    const quotas = (config?.quotas ?? {}) as Record<string, number | boolean | undefined>
+    const flags = (config?.featureFlags ?? {}) as Record<string, boolean | undefined>
 
     switch (feature) {
-      case "Monthly Points Allocation":
-        return quotas ? `${quotas.monthlyPointsAllowance.toLocaleString()} pts` : "0 pts"
-      case "Max Campaigns":
-        return quotas?.maxActiveCampaigns === -1 ? "Unlimited" : (quotas?.maxActiveCampaigns ?? 0)
-      case "Max Rewards per Campaign":
-        return quotas?.maxRewardsPerCampaign === -1 ? "Unlimited" : (quotas?.maxRewardsPerCampaign ?? 0)
+      case "Monthly Points Allocation": {
+        const allowance = quotas.monthlyPointsAllowance
+        return typeof allowance === 'number' ? `${allowance.toLocaleString()} pts` : "0 pts"
+      }
+      case "Max Campaigns": {
+        const maxCampaigns = quotas.maxActiveCampaigns
+        if (typeof maxCampaigns !== 'number') return 0
+        return maxCampaigns === -1 ? "Unlimited" : maxCampaigns
+      }
+      case "Max Rewards per Campaign": {
+        const maxRewards = quotas.maxRewardsPerCampaign
+        if (typeof maxRewards !== 'number') return 0
+        return maxRewards === -1 ? "Unlimited" : maxRewards
+      }
       case "Edit Admin Rewards":
       case "Edit Admin Campaigns":
         return !!flags?.canEditAdminTemplates
       case "Create Rewards from Scratch":
       case "Create Campaigns from Scratch":
         return !!flags?.canCreateCampaignFromScratch
-      case "Number of QR Plaques":
-        return tier.qrCodeCount === -1 ? "Unlimited" : (tier.qrCodeCount ?? 0)
-      case "NFC Items Supported":
-        // Based on logic from content.json (Silver+ has NFC items)
-        return (tier.qrCodeCount ?? 0) >= 10
       case "Advanced Analytics":
         return !!flags?.hasAccessToAdvancedAnalytics
-      case "Team Members":
-        // Fallback or specific logic if needed
-        if (tier.name === "Platinum") return "Unlimited"
-        if (tier.name === "Gold") return 7
-        if (tier.name === "Silver") return 3
-        return 1
-      case "Support":
-        if (tier.name === "Platinum") return "Dedicated Manager"
-        if (tier.name === "Gold") return "Chat"
-        if (tier.name === "Silver") return "Priority Email"
-        return "Email"
+      case "Team Members": {
+        const maxMembers = quotas.maxTeamMembers
+        if (typeof maxMembers !== 'number') return 0
+        return maxMembers === -1 ? "Unlimited" : maxMembers
+      }
+      case "Support": {
+        const supportFeature = (plan.features ?? []).find((f) => f.toLowerCase().includes('support'))
+        return supportFeature || "Email"
+      }
       default:
         return false
     }
@@ -123,9 +104,9 @@ export default function ComparisonTable({ activeTab = "standard" }: ComparisonTa
           <thead>
             <tr className="bg-primary text-primary-foreground">
               <th className="px-6 py-4 text-left font-semibold">Feature</th>
-              {tiers.map((tier) => (
-                <th key={tier.id} className="px-6 py-4 text-center font-semibold">
-                  {tier.name}
+              {plans.map((plan) => (
+                <th key={plan.id} className="px-6 py-4 text-center font-semibold">
+                  {plan.name}
                 </th>
               ))}
             </tr>
@@ -137,10 +118,10 @@ export default function ComparisonTable({ activeTab = "standard" }: ComparisonTa
                 className={`transition-colors ${idx % 2 === 0 ? "bg-background" : "bg-muted/30"} hover:bg-muted/50`}
               >
                 <td className="px-6 py-4 font-medium text-foreground">{feature}</td>
-                {tiers.map((tier) => (
-                  <td key={tier.id} className="px-6 py-4 text-center">
+                {plans.map((plan) => (
+                  <td key={plan.id} className="px-6 py-4 text-center">
                     {(() => {
-                      const value = getFeatureValue(tier, feature)
+                      const value = getFeatureValue(plan, feature)
                       if (typeof value === 'string' || typeof value === 'number') {
                         return <span className="text-sm font-medium text-foreground">{value}</span>
                       }

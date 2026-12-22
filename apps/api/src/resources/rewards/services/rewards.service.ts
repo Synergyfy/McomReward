@@ -25,7 +25,11 @@ import { RewardType } from "../enums/reward-type.enum";
 import { PlanSubscription } from "../../plans/entities/plan-subscription.entity";
 import { resolveEffectiveSubscription } from "../../plans/utils/subscription-priority.util";
 import { Sector } from "../../sector/entities/sector.entity";
-import { Tier } from "../../tier/entities/tier.entity";
+import { Plan } from "../../plans/entities/plan.entity";
+import { PlanVariant } from "../../plans/entities/plan-variant.entity";
+import { resolvePlanTargets } from "../../plans/utils/plan-target.util";
+import { AccessPassPlan } from "../../access-passes/entities/access-pass-plan.entity";
+import { resolveAccessPassTargets } from "../../access-passes/utils/access-pass-target.util";
 import { In, Brackets } from "typeorm";
 import { PaginationResult } from "../../../common/interfaces/pagination-result.interface";
 import { TierProgressionService } from "../../tier-progression/tier-progression.service";
@@ -59,8 +63,12 @@ export class RewardsService {
     private readonly planSubscriptionRepository: Repository<PlanSubscription>,
     @InjectRepository(Sector)
     private readonly sectorRepository: Repository<Sector>,
-    @InjectRepository(Tier)
-    private readonly tierRepository: Repository<Tier>,
+    @InjectRepository(Plan)
+    private readonly planRepository: Repository<Plan>,
+    @InjectRepository(PlanVariant)
+    private readonly planVariantRepository: Repository<PlanVariant>,
+    @InjectRepository(AccessPassPlan)
+    private readonly accessPassPlanRepository: Repository<AccessPassPlan>,
     @InjectRepository(PointHistory)
     private readonly pointHistoryRepository: Repository<PointHistory>,
     @Inject(forwardRef(() => TierProgressionService))
@@ -153,26 +161,43 @@ export class RewardsService {
       );
     }
 
-    const sectors = rest.sector_ids
-      ? await this.sectorRepository.findBy({ id: In(rest.sector_ids) })
+    const {
+      sector_ids,
+      plan_ids,
+      plan_variant_ids,
+      access_pass_ids,
+      ...rewardData
+    } = rest;
+
+    const sectors = sector_ids
+      ? await this.sectorRepository.findBy({ id: In(sector_ids) })
       : [];
-    if (rest.sector_ids && sectors.length !== rest.sector_ids.length) {
+    if (sector_ids && sectors.length !== sector_ids.length) {
       throw new NotFoundException("One or more sectors not found");
     }
 
-    const tiers = rest.tier_ids
-      ? await this.tierRepository.findBy({ id: In(rest.tier_ids) })
-      : [];
-    if (rest.tier_ids && tiers.length !== rest.tier_ids.length) {
-      throw new NotFoundException("One or more tiers not found");
-    }
+    const { plans, variants: planVariants } = await resolvePlanTargets(
+      this.planRepository,
+      this.planVariantRepository,
+      {
+        planIds: plan_ids,
+        variantIds: plan_variant_ids,
+      },
+    );
+
+    const accessPasses = await resolveAccessPassTargets(
+      this.accessPassPlanRepository,
+      access_pass_ids,
+    );
 
     const reward = this.rewardRepository.create({
-      ...rest,
+      ...rewardData,
       ...this.mapFulfilmentColumns(fulfilment),
       image: imageToUse,
       sectors,
-      tiers,
+      plans,
+      planVariants,
+      accessPasses,
     });
     return this.rewardRepository.save(reward);
   }
@@ -186,7 +211,16 @@ export class RewardsService {
   async findOne(id: string): Promise<Reward> {
     const reward = await this.rewardRepository.findOne({
       where: { id },
-      relations: ["sectors", "tiers", "businessRewards", "businessRewards.business"],
+      relations: [
+        "sectors",
+        "plans",
+        "planVariants",
+        "planVariants.plan",
+        "planVariants.tierLevel",
+        "accessPasses",
+        "businessRewards",
+        "businessRewards.business",
+      ],
     });
     if (!reward) {
       throw new NotFoundException(`Reward with ID ${id} not found`);
@@ -198,14 +232,48 @@ export class RewardsService {
     id: string,
     updateRewardDto: UpdateRewardDto,
   ): Promise<Reward> {
-    await this.findOne(id);
-    const { fulfilment, ...rest } = updateRewardDto as UpdateRewardDto & {
-      fulfilment?: any;
-    };
-    await this.rewardRepository.update(id, {
-      ...rest,
-      ...this.mapFulfilmentColumns(fulfilment),
-    });
+    const reward = await this.findOne(id);
+    const {
+      fulfilment,
+      sector_ids,
+      plan_ids,
+      plan_variant_ids,
+      access_pass_ids,
+      ...rest
+    } = updateRewardDto as UpdateRewardDto & { fulfilment?: any };
+
+    if (sector_ids) {
+      const sectors = await this.sectorRepository.findBy({
+        id: In(sector_ids),
+      });
+      if (sectors.length !== sector_ids.length) {
+        throw new NotFoundException("One or more sectors not found");
+      }
+      reward.sectors = sectors;
+    }
+
+    if (plan_variant_ids !== undefined || plan_ids !== undefined) {
+      const { plans, variants } = await resolvePlanTargets(
+        this.planRepository,
+        this.planVariantRepository,
+        {
+          planIds: plan_ids,
+          variantIds: plan_variant_ids,
+        },
+      );
+      reward.plans = plans;
+      reward.planVariants = variants;
+    }
+
+    if (access_pass_ids !== undefined) {
+      reward.accessPasses = await resolveAccessPassTargets(
+        this.accessPassPlanRepository,
+        access_pass_ids,
+      );
+    }
+
+    Object.assign(reward, rest, this.mapFulfilmentColumns(fulfilment));
+    await this.rewardRepository.save(reward);
     return this.findOne(id);
   }
 
@@ -738,7 +806,11 @@ export class RewardsService {
     const queryBuilder = this.rewardRepository
       .createQueryBuilder("reward")
       .leftJoinAndSelect("reward.sectors", "sectors")
-      .leftJoinAndSelect("reward.tiers", "tiers")
+      .leftJoinAndSelect("reward.plans", "plans")
+      .leftJoinAndSelect("reward.planVariants", "planVariants")
+      .leftJoinAndSelect("planVariants.plan", "planVariantsPlan")
+      .leftJoinAndSelect("planVariants.tierLevel", "planVariantsTierLevel")
+      .leftJoinAndSelect("reward.accessPasses", "accessPasses")
       .leftJoinAndSelect("reward.businessRewards", "businessRewards")
       .leftJoinAndSelect("businessRewards.business", "business");
 

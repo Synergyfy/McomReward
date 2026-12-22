@@ -7,6 +7,7 @@ import {
   IsBoolean,
   IsArray,
   IsUUID,
+  IsOptional,
 } from "class-validator";
 
 export class CreateStampPackageDto {
@@ -28,10 +29,33 @@ export class CreateStampPackageDto {
   is_active: boolean;
 
   @ApiProperty({
-    description: "Tiers that can purchase this package",
+    description: "Plans that can purchase this package",
     type: [String],
+    required: false,
   })
   @IsArray()
   @IsUUID("all", { each: true })
-  tier_ids: string[];
+  @IsOptional()
+  plan_ids?: string[];
+
+  @ApiProperty({
+    description:
+      "Plan variants that can purchase this package (preferred)",
+    type: [String],
+    required: false,
+  })
+  @IsArray()
+  @IsUUID("all", { each: true })
+  @IsOptional()
+  plan_variant_ids?: string[];
+
+  @ApiProperty({
+    description: "Access passes that can purchase this package",
+    type: [String],
+    required: false,
+  })
+  @IsArray()
+  @IsUUID("all", { each: true })
+  @IsOptional()
+  access_pass_ids?: string[];
 }

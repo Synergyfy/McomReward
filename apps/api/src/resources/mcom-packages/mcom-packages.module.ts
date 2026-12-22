@@ -2,7 +2,6 @@ import { Module } from "@nestjs/common";
 import { TypeOrmModule } from "@nestjs/typeorm";
 import { ScheduleModule } from "@nestjs/schedule";
 import { Business } from "../business/entities/business.entity";
-import { Tier } from "../tier/entities/tier.entity";
 import { PlanSubscription } from "../plans/entities/plan-subscription.entity";
 import { PlanPayment } from "../plans/entities/plan-payment.entity";
 import { SubscriptionInvoice } from "../plans/entities/subscription-invoice.entity";
@@ -23,7 +22,6 @@ import { SubscriptionBillingService } from "../plans/services/subscription-billi
   imports: [
     TypeOrmModule.forFeature([
       Business,
-      Tier,
       PlanSubscription,
       PlanPayment,
       SubscriptionInvoice,

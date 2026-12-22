@@ -13,8 +13,7 @@ import {
   SeasonalTierConfig,
   ProgressionBenefits,
   TrialTierConfig,
-} from "../tier/interfaces/tier-config.interface";
-import { TierType } from "../tier/entities/tier-type.enum";
+} from "../plans/interfaces/plan-config.interface";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Repository, Between } from "typeorm";
 import {

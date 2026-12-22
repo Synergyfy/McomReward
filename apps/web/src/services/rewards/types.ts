@@ -13,7 +13,9 @@ export interface CreateRewardRequest {
   expiry_datetime: string;
   status: string;
   sector_ids: string[];
-  tier_ids: string[];
+  plan_ids: string[];
+  plan_variant_ids?: string[];
+  access_pass_ids?: string[];
   is_points_enabled: boolean;
   is_stamps_enabled: boolean;
   stamp_emoji?: string;
@@ -56,7 +58,9 @@ export interface UpdateRewardRequest {
   emoji?: string;
   audience?: string;
   sector_ids?: string[];
-  tier_ids?: string[];
+  plan_ids?: string[];
+  plan_variant_ids?: string[];
+  access_pass_ids?: string[];
   fulfilment?: {
     provider: 'NONE' | 'MALL' | 'CENTRAL';
     kind: string;
@@ -83,6 +87,15 @@ export interface RewardResponse {
   rewardType: string;
   reward_type?: string;
   sectors?: { id: string; title: string; imageUrl?: string }[];
+  plans?: { id: string; name: string }[];
+  planVariants?: Array<{
+    id: string;
+    plan?: { id: string; name: string };
+    tierLevel?: { id: string; name: string; sortOrder?: number };
+  }>;
+  plan_variant_ids?: string[];
+  accessPasses?: Array<{ id: string; name: string; durationDays?: number }>;
+  access_pass_ids?: string[];
   businessRewards?: { id: string; business?: { id: string; name: string } }[];
   type: string;
   status: string;

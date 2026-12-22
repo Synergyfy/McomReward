@@ -15,8 +15,13 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { FeedbackDialog } from '@/components/ui/feedback-dialog';
-import { useGetTiers } from '@/services/tiers/hook';
-import { Checkbox } from '@/components/ui/checkbox';
+import { useGetAdminPlans } from '@/services/admin/plans';
+import { useGetAdminAccessPassPlans } from '@/services/admin/access-passes';
+import { PlanVariantSelector } from '@/components/admin/plans/PlanVariantSelector';
+import {
+  derivePlanIdsFromVariantIds,
+  resolveVariantIdsFromLegacyPlanIds,
+} from '@/lib/plan-variants';
 import { TrainingVideo, CreateTrainingVideoDto } from '@/services/training-videos/types';
 import { useCreateTrainingVideo } from '@/services/training-videos/hook';
 import { getYouTubeThumbnail } from '@/lib/video-utils';
@@ -44,10 +49,13 @@ export function AddEditVideoModal({
   const [videoUrl, setVideoUrl] = useState('');
   const [coverImage, setCoverImage] = useState('');
   const [targetAudience, setTargetAudience] = useState<'business' | 'participant' | ''>('');
-  const [selectedTierIds, setSelectedTierIds] = useState<string[]>([]);
+  const [selectedPlanVariantIds, setSelectedPlanVariantIds] = useState<string[]>([]);
+  const [selectedAccessPassIds, setSelectedAccessPassIds] = useState<string[]>([]);
   const [isUploading, setIsUploading] = useState(false);
 
-  const { data: tiers = [] } = useGetTiers();
+  const { data: plans = [] } = useGetAdminPlans();
+  const { data: accessPasses = [], isLoading: isLoadingAccessPasses } =
+    useGetAdminAccessPassPlans();
   const createVideoMutation = useCreateTrainingVideo();
   const { mutateAsync: uploadToCloudinary } = useUploadToCloudinary();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -76,14 +84,20 @@ export function AddEditVideoModal({
       setVideoUrl(initialData.videoUrl);
       setCoverImage(initialData.coverImage || '');
       setTargetAudience(initialData.targetAudience);
-      setSelectedTierIds(initialData.targetTierIds || []);
+      const variantIds =
+        initialData.targetPlanVariantIds && initialData.targetPlanVariantIds.length > 0
+          ? initialData.targetPlanVariantIds
+          : resolveVariantIdsFromLegacyPlanIds(plans ?? [], initialData.targetPlanIds);
+      setSelectedPlanVariantIds(variantIds);
+      setSelectedAccessPassIds(initialData.targetAccessPassIds || []);
     } else {
       setTitle('');
       setDescription('');
       setVideoUrl('');
       setCoverImage('');
       setTargetAudience('');
-      setSelectedTierIds([]);
+      setSelectedPlanVariantIds([]);
+      setSelectedAccessPassIds([]);
     }
   }, [initialData, isOpen]);
 
@@ -151,7 +165,9 @@ export function AddEditVideoModal({
         video_url: videoUrl,
         cover_image: coverImage,
         target_audience: targetAudience as 'business' | 'participant',
-        target_tier_ids: targetAudience === 'business' ? selectedTierIds : [],
+        target_plan_ids: targetAudience === 'business' ? derivePlanIdsFromVariantIds(plans ?? [], selectedPlanVariantIds) : [],
+        target_plan_variant_ids: targetAudience === 'business' ? selectedPlanVariantIds : [],
+        target_access_pass_ids: targetAudience === 'business' ? selectedAccessPassIds : [],
     };
 
     createVideoMutation.mutate(payload, {
@@ -164,14 +180,6 @@ export function AddEditVideoModal({
             handleShowLocalFeedback("Error", error?.response?.data?.message || "Failed to save video.");
         }
     });
-  };
-
-  const handleTierToggle = (tierId: string) => {
-    setSelectedTierIds(prev =>
-      prev.includes(tierId)
-        ? prev.filter(id => id !== tierId)
-        : [...prev, tierId]
-    );
   };
 
   const dialogTitle = initialData ? `Edit Video: ${initialData.title}` : 'Add New Training Video';
@@ -286,30 +294,23 @@ export function AddEditVideoModal({
             </Select>
           </div>
 
-          {/* Target Tiers (Conditional) */}
+          {/* Target Plans (Conditional) */}
           {targetAudience === 'business' && (
              <div className="grid grid-cols-4 items-start gap-4">
-                <Label className="text-right pt-2">Target Tiers</Label>
-                <div className="col-span-3 space-y-2 border rounded-md p-3 max-h-40 overflow-y-auto">
-                    {tiers.length === 0 ? (
-                        <p className="text-sm text-muted-foreground">No tiers available.</p>
-                    ) : (
-                        tiers.map((tier) => (
-                            <div key={tier.id} className="flex items-center space-x-2">
-                                <Checkbox
-                                    id={`tier-${tier.id}`}
-                                    checked={selectedTierIds.includes(tier.id)}
-                                    onCheckedChange={() => handleTierToggle(tier.id)}
-                                />
-                                <Label htmlFor={`tier-${tier.id}`} className="cursor-pointer font-normal">
-                                    {tier.name}
-                                </Label>
-                            </div>
-                        ))
-                    )}
-                </div>
-                <div className="col-start-2 col-span-3">
-                    <p className="text-xs text-muted-foreground">Select specific business tiers (leave empty for all).</p>
+                <Label className="text-right pt-2">Target Plans, Variants &amp; Access Passes</Label>
+                <div className="col-span-3 space-y-2">
+                    <PlanVariantSelector
+                        plans={plans ?? []}
+                        selectedVariantIds={selectedPlanVariantIds}
+                        onChange={setSelectedPlanVariantIds}
+                        emptyMessage="No plans or access passes available."
+                        maxHeightClassName="max-h-40"
+                        accessPasses={accessPasses}
+                        selectedAccessPassIds={selectedAccessPassIds}
+                        onAccessPassChange={setSelectedAccessPassIds}
+                        accessPassesLoading={isLoadingAccessPasses}
+                    />
+                    <p className="text-xs text-muted-foreground">Select a plan to reveal its variants, or include standalone access passes. Leave empty for all.</p>
                 </div>
              </div>
           )}

@@ -20,7 +20,6 @@ import { SubCategory } from "../resources/subcategory/entities/subcategory.entit
 import { Partner } from "../resources/partner/entities/partner.entity";
 import { QrPlaque } from "../resources/qr-plaques/entities/qr-plaque.entity";
 import { PlanSubscription } from "../resources/plans/entities/plan-subscription.entity";
-import { Tier } from "../resources/tier/entities/tier.entity";
 import { Coupon } from "../resources/coupon/entities/coupon.entity";
 import { PaymentHistory } from "../resources/payment-history/entities/payment-history.entity";
 
@@ -46,7 +45,6 @@ import { PaymentHistory } from "../resources/payment-history/entities/payment-hi
       Partner,
       QrPlaque,
       PlanSubscription,
-      Tier,
       Coupon,
       PaymentHistory,
     ]),

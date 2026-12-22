@@ -12,6 +12,7 @@ export interface AdminPlanPrice {
 
 export interface AdminPlanVariant {
   id: string;
+  planId?: string;
   tierLevel?: {
     id: string;
     name: 'STANDARD' | 'PRO' | 'PRO_PLUS' | string;

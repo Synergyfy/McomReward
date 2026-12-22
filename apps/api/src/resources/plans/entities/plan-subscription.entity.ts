@@ -12,7 +12,7 @@ import { Business } from "../../business/entities/business.entity";
 import { PlanVariant } from "./plan-variant.entity";
 import { PlanPrice } from "./plan-price.entity";
 import { PlanPayment } from "./plan-payment.entity";
-import { PaymentProvider } from "../../payment-history/entities/payment-history.entity";
+import { PaymentProvider } from "../../payment-history/entities/payment-provider.enum";
 
 export enum SubscriptionStatus {
   ACTIVE = "active",

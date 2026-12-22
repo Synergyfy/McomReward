@@ -15,6 +15,13 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { HelpCenterArticle } from '@/services/help-center-articles/types';
 import { useCreateHelpCenterArticle, useUpdateHelpCenterArticle } from '@/services/help-center-articles/hook';
+import { useGetAdminPlans } from '@/services/admin/plans';
+import { useGetAdminAccessPassPlans } from '@/services/admin/access-passes';
+import { PlanVariantSelector } from '@/components/admin/plans/PlanVariantSelector';
+import {
+  derivePlanIdsFromVariantIds,
+  resolveVariantIdsFromLegacyPlanIds,
+} from '@/lib/plan-variants';
 import { FeedbackDialog } from '@/components/ui/feedback-dialog';
 
 interface AddEditArticleModalProps {
@@ -35,7 +42,12 @@ export function AddEditArticleModal({
   const [category, setCategory] = useState('');
   const [shortDescription, setShortDescription] = useState('');
   const [targetAudience, setTargetAudience] = useState<'participant' | 'business' | 'all' | ''>('');
+  const [selectedPlanVariantIds, setSelectedPlanVariantIds] = useState<string[]>([]);
+  const [selectedAccessPassIds, setSelectedAccessPassIds] = useState<string[]>([]);
 
+  const { data: plans = [] } = useGetAdminPlans();
+  const { data: accessPasses = [], isLoading: isLoadingAccessPasses } =
+    useGetAdminAccessPassPlans();
   const createArticleMutation = useCreateHelpCenterArticle();
   const updateArticleMutation = useUpdateHelpCenterArticle();
   const isPending = createArticleMutation.isPending || updateArticleMutation.isPending;
@@ -64,12 +76,23 @@ export function AddEditArticleModal({
       setCategory(initialData.category);
       setShortDescription(initialData.short_description);
       setTargetAudience(initialData.target_audience);
+      const variantIds =
+        initialData.targetPlanVariantIds && initialData.targetPlanVariantIds.length > 0
+          ? initialData.targetPlanVariantIds
+          : resolveVariantIdsFromLegacyPlanIds(
+              plans ?? [],
+              (initialData.targetPlans ?? []).map((plan) => plan.id),
+            );
+      setSelectedPlanVariantIds(variantIds);
+      setSelectedAccessPassIds(initialData.targetAccessPassIds || []);
     } else {
       setTitle('');
       setContent('');
       setCategory('');
       setShortDescription('');
       setTargetAudience('');
+      setSelectedPlanVariantIds([]);
+      setSelectedAccessPassIds([]);
     }
   }, [initialData, isOpen]);
 
@@ -92,12 +115,18 @@ export function AddEditArticleModal({
       return;
     }
 
+    const appliesToBusiness = targetAudience === 'business' || targetAudience === 'all';
     const payload = {
       title: title.trim(),
       content: content.trim(),
       category: category.trim(),
       short_description: shortDescription.trim(),
       target_audience: targetAudience as 'participant' | 'business' | 'all',
+      target_plan_ids: appliesToBusiness
+        ? derivePlanIdsFromVariantIds(plans ?? [], selectedPlanVariantIds)
+        : [],
+      target_plan_variant_ids: appliesToBusiness ? selectedPlanVariantIds : [],
+      target_access_pass_ids: appliesToBusiness ? selectedAccessPassIds : [],
     };
 
     const onSuccess = () => {
@@ -146,6 +175,25 @@ export function AddEditArticleModal({
               </SelectContent>
             </Select>
           </div>
+          {(targetAudience === 'business' || targetAudience === 'all') && (
+            <div className="grid grid-cols-4 items-start gap-4">
+              <Label className="text-right pt-2">Target Plans, Variants &amp; Access Passes</Label>
+              <div className="col-span-3 space-y-2">
+                <PlanVariantSelector
+                  plans={plans ?? []}
+                  selectedVariantIds={selectedPlanVariantIds}
+                  onChange={setSelectedPlanVariantIds}
+                  emptyMessage="No plans or access passes available."
+                  maxHeightClassName="max-h-40"
+                  accessPasses={accessPasses}
+                  selectedAccessPassIds={selectedAccessPassIds}
+                  onAccessPassChange={setSelectedAccessPassIds}
+                  accessPassesLoading={isLoadingAccessPasses}
+                />
+                <p className="text-xs text-muted-foreground">Select a plan to reveal its variants, or include standalone access passes. Leave empty for all.</p>
+              </div>
+            </div>
+          )}
           <div className="grid grid-cols-4 items-center gap-4">
             <Label htmlFor="shortDescription" className="text-right">Short Description</Label>
             <Textarea id="shortDescription" value={shortDescription} onChange={(e) => setShortDescription(e.target.value)} className="col-span-3" rows={2} />

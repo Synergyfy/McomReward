@@ -13,9 +13,28 @@ export class CreateTrainingGuideDto {
   @IsString()
   description: string;
 
-  @ApiProperty({ example: "tier-uuid" })
+  @ApiProperty({ example: "plan-uuid", required: false })
   @IsUUID()
-  target_tier_id: string;
+  @IsOptional()
+  target_plan_id?: string;
+
+  @ApiPropertyOptional({
+    type: [String],
+    description: "IDs of Targeted Plan Variants (preferred)",
+  })
+  @IsArray()
+  @IsUUID("4", { each: true })
+  @IsOptional()
+  target_plan_variant_ids?: string[];
+
+  @ApiPropertyOptional({
+    type: [String],
+    description: "IDs of Targeted Access Passes",
+  })
+  @IsArray()
+  @IsUUID("4", { each: true })
+  @IsOptional()
+  target_access_pass_ids?: string[];
 
   @ApiPropertyOptional({
     type: [String],
@@ -47,5 +66,5 @@ export class FilterTrainingGuideDto extends PaginationDto {
   @ApiPropertyOptional()
   @IsUUID()
   @IsOptional()
-  target_tier_id?: string;
+  target_plan_id?: string;
 }

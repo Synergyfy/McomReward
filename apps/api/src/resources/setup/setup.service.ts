@@ -4,7 +4,7 @@ import { Repository, IsNull } from "typeorm";
 import { BusinessReward } from "../rewards/entities/business-reward.entity";
 import { BusinessCampaign } from "../campaign/entities/business-campaign.entity";
 import { Staff } from "../staff/entities/staff.entity";
-import { Tier } from "../tier/entities/tier.entity";
+import { Plan } from "../plans/entities/plan.entity";
 import { Reward } from "../rewards/entities/reward.entity";
 import { Campaign } from "../campaign/entities/campaign.entity";
 import { PointPackage } from "../point-package/entities/point-package.entity";
@@ -19,8 +19,8 @@ export class SetupService {
     private readonly businessCampaignRepository: Repository<BusinessCampaign>,
     @InjectRepository(Staff)
     private readonly staffRepository: Repository<Staff>,
-    @InjectRepository(Tier)
-    private readonly tierRepository: Repository<Tier>,
+    @InjectRepository(Plan)
+    private readonly planRepository: Repository<Plan>,
     @InjectRepository(Reward)
     private readonly rewardRepository: Repository<Reward>,
     @InjectRepository(Campaign)
@@ -61,16 +61,16 @@ export class SetupService {
   }
 
   async getAdminSetupStatus() {
-    const [hasTiers, hasRewards, hasCampaigns, hasPointPackages] =
+    const [hasPlans, hasRewards, hasCampaigns, hasPointPackages] =
       await Promise.all([
-        this.tierRepository.count(),
+        this.planRepository.count(),
         this.rewardRepository.count(),
         this.campaignRepository.count({ where: { business: IsNull() } }),
         this.pointPackageRepository.count(),
       ]);
 
     return {
-      hasTiers: hasTiers > 0,
+      hasPlans: hasPlans > 0,
       hasRewards: hasRewards > 0,
       hasCampaigns: hasCampaigns > 0,
       hasPointPackages: hasPointPackages > 0,

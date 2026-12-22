@@ -9,6 +9,7 @@ import type { AdminCampaignTemplate } from "@/services/campaigns/types";
 import FieldRequirementHint from "@/components/onboarding/FieldRequirementHint";
 import { formTypography } from "./formTypography";
 import SetupProgress from "./SetupProgress";
+import { formatTargetAudienceLabels } from "@/lib/plan-variants";
 
 interface CampaignsScreenProps {
   campaigns: AdminCampaignTemplate[];
@@ -211,7 +212,11 @@ function CampaignDetailPage({
   const campaignType = humanize(campaign.campaign_type || campaign.campaignType);
   const audience = humanize(campaign.audience_type || campaign.audienceType);
   const rewardMode = humanize(campaign.reward_mode || campaign.rewardMode);
-  const targetTiers = campaign.targetTiers?.map((tier) => tier.name).filter(Boolean).join(", ");
+  const targetPlans = formatTargetAudienceLabels(
+    campaign.targetPlanVariants,
+    campaign.targetPlans,
+    campaign.targetAccessPasses,
+  ).join(", ");
   const overview = [
     ["Campaign type", campaignType],
     ["Audience", audience],
@@ -219,7 +224,7 @@ function CampaignDetailPage({
     ["Sign-up points", formatNumber(campaign.signUpPoint)],
     ["Points threshold", formatNumber(campaign.regular_points_threshold ?? campaign.regularPointsThreshold)],
     ["Initial audience", formatNumber(campaign.initial_audience_size ?? campaign.initialAudienceSize)],
-    ["Eligible tiers", targetTiers],
+    ["Eligible plans & passes", targetPlans],
     ["Campaign code", campaign.uniqueCode],
   ].filter((item): item is [string, string] => Boolean(item[1]));
   const hasChanges = selectedRewardKeys.length !== assignedRewardKeys.length || selectedRewardKeys.some((key) => !assignedRewardKeys.includes(key));

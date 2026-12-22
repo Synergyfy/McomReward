@@ -1,5 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { ProgressionBenefits } from "../../tier/interfaces/tier-config.interface";
+import { ProgressionBenefits } from "../../plans/interfaces/plan-config.interface";
 
 class ProgressionRequirement {
   @ApiProperty()

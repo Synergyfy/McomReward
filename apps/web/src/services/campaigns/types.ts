@@ -1,6 +1,5 @@
 
 import { BusinessReward } from '../business-reward/types';
-import { TierResponse } from '../tiers/types';
 
 export interface UpdateCampaignPayload extends Partial<CreateCampaignPayload> {
   // reward_ids for claimed campaigns (Admin Rewards)
@@ -50,7 +49,9 @@ export interface CreateCampaignPayload {
   footer_text: string;
   reward_ids?: string[];
   business_reward_ids?: string[];
-  target_tier_ids?: string[];
+  target_plan_ids?: string[];
+  target_plan_variant_ids?: string[];
+  target_access_pass_ids?: string[];
 }
 
 export interface CampaignResponse {
@@ -98,7 +99,13 @@ export interface CampaignResponse {
   matchingPointsDisabledByAdmin: boolean;
   rewardMode?: 'points' | 'stamps' | 'both';
   business_reward_ids?: string[];
-  targetTiers?: TierResponse[];
+  targetPlans?: Array<{ id: string; name: string; slug?: string }>;
+  targetPlanVariants?: Array<{
+    id: string;
+    plan?: { id: string; name: string; slug?: string };
+    tierLevel?: { id: string; name: string; sortOrder?: number };
+  }>;
+  targetAccessPasses?: Array<{ id: string; name: string; durationDays?: number }>;
 }
 
 /** An admin-created campaign template returned to a business during onboarding. */
@@ -145,7 +152,13 @@ export interface AdminCampaignTemplate {
   totalPointsEarned?: number;
   total_points_redeemed?: number;
   totalPointsRedeemed?: number;
-  targetTiers?: Array<{ id: string; name: string }>;
+  targetPlans?: Array<{ id: string; name: string }>;
+  targetPlanVariants?: Array<{
+    id: string;
+    plan?: { id: string; name: string };
+    tierLevel?: { id: string; name: string; sortOrder?: number };
+  }>;
+  targetAccessPasses?: Array<{ id: string; name: string; durationDays?: number }>;
   disabled?: boolean;
   rewards?: Reward[];
 }

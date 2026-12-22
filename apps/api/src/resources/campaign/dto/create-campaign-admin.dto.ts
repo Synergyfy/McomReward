@@ -22,12 +22,33 @@ export class CreateCampaignAdminDto extends BaseCampaignDto {
   reward_ids?: string[];
 
   @ApiProperty({
-    description: "The IDs of the target tiers for this campaign.",
+    description: "The IDs of the target plans for this campaign.",
     type: [String],
     required: false,
   })
   @IsOptional()
   @IsArray()
   @IsUUID("all", { each: true })
-  target_tier_ids?: string[];
+  target_plan_ids?: string[];
+
+  @ApiProperty({
+    description:
+      "The IDs of the target plan variants for this campaign (preferred).",
+    type: [String],
+    required: false,
+  })
+  @IsOptional()
+  @IsArray()
+  @IsUUID("all", { each: true })
+  target_plan_variant_ids?: string[];
+
+  @ApiProperty({
+    description: "The IDs of the target access passes for this campaign.",
+    type: [String],
+    required: false,
+  })
+  @IsOptional()
+  @IsArray()
+  @IsUUID("all", { each: true })
+  target_access_pass_ids?: string[];
 }

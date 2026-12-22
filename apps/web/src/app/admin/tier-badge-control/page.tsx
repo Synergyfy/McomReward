@@ -8,7 +8,6 @@ import { PlusCircle, Award as AwardIcon, Crown, User, Loader2, Settings } from '
 import { FeedbackDialog } from '@/components/ui/feedback-dialog';
 import { AddEditTierBadgeModal } from '@/components/admin/tier-badge-control/AddEditTierBadgeModal';
 import { ManualOverrideModal } from '@/components/admin/tier-badge-control/ManualOverrideModal';
-import { TierProgressionModal } from '@/components/admin/tier-badge-control/TierProgressionModal';
 import {
   useGetCustomerBadges,
   useDeleteCustomerBadge,
@@ -18,12 +17,11 @@ import {
   useOverrideCustomerBadge
 } from '@/services/progression/hook';
 import { CustomerBadge, CreateCustomerBadgePayload } from '@/services/progression/types';
-import { useGetTiers, useUpdateTierProgression } from '@/services/payment/hook';
-import { Tier, UpdateTierProgressionDto } from '@/services/payment/types';
+import { useGetAdminPlans } from '@/services/admin/plans';
 
 export default function TierBadgeControlPage() {
   // Queries
-  const { data: tiers, isLoading: isLoadingTiers, error: tiersError } = useGetTiers();
+  const { data: plans, isLoading: isLoadingPlans, error: plansError } = useGetAdminPlans();
   const { data: consumerBadges, isLoading: isLoadingBadges, error: badgesError } = useGetCustomerBadges();
 
   // Mutations
@@ -32,7 +30,6 @@ export default function TierBadgeControlPage() {
   const { mutate: updateBadge } = useUpdateCustomerBadge();
   const { mutate: overrideTier } = useOverrideBusinessTier();
   const { mutate: overrideBadge } = useOverrideCustomerBadge();
-  const { mutate: updateTierProgression, isPending: isUpdatingProgression } = useUpdateTierProgression();
 
   // State for Feedback Dialog
   const [showFeedbackDialog, setShowFeedbackDialog] = useState(false);
@@ -51,9 +48,6 @@ export default function TierBadgeControlPage() {
   const [addEditModalType, setAddEditModalType] = useState<'tier' | 'badge'>('badge');
   const [currentEditData, setCurrentEditData] = useState<CustomerBadge | undefined>(undefined);
 
-  // State for Tier Progression Modal
-  const [showProgressionModal, setShowProgressionModal] = useState(false);
-  const [selectedTier, setSelectedTier] = useState<Tier | null>(null);
 
   // State for Manual Override Modal
   const [showManualOverrideModal, setShowManualOverrideModal] = useState(false);
@@ -96,23 +90,6 @@ export default function TierBadgeControlPage() {
     });
   };
 
-  const handleOpenProgressionModal = (tier: Tier) => {
-    setSelectedTier(tier);
-    setShowProgressionModal(true);
-  };
-
-  const handleSaveProgression = (data: UpdateTierProgressionDto) => {
-    if (selectedTier) {
-      updateTierProgression({ id: selectedTier.id, payload: data }, {
-        onSuccess: () => {
-          handleShowFeedback("Progression Updated", `Progression for tier "${selectedTier.name}" has been updated.`);
-          setShowProgressionModal(false);
-        },
-        onError: () => handleShowFeedback("Error", "Failed to update tier progression.")
-      });
-    }
-  };
-
   const handleManualOverride = (userId: string, newLevelId: string, type: 'tier' | 'badge') => {
     if (type === 'tier') {
       overrideTier({ businessId: userId, tierId: newLevelId }, {
@@ -127,11 +104,11 @@ export default function TierBadgeControlPage() {
     }
   };
 
-  if (isLoadingTiers || isLoadingBadges) {
+  if (isLoadingPlans || isLoadingBadges) {
     return <div className="flex justify-center items-center h-96"><Loader2 className="h-8 w-8 animate-spin" /></div>;
   }
 
-  if (tiersError || badgesError) {
+  if (plansError || badgesError) {
     return <div className="text-red-500">Error loading data. Please try again.</div>;
   }
 
@@ -144,69 +121,72 @@ export default function TierBadgeControlPage() {
 
       <Tabs defaultValue="business-tiers" className="space-y-4">
         <TabsList>
-          <TabsTrigger value="business-tiers">Subscription Tiers</TabsTrigger>
+          <TabsTrigger value="business-tiers">Subscription Plans</TabsTrigger>
           <TabsTrigger value="consumer-badges">Consumer Badges</TabsTrigger>
         </TabsList>
 
         <TabsContent value="business-tiers" className="space-y-4">
           <div className="flex justify-between items-center">
-            <h2 className="text-2xl font-semibold">Subscription Tiers Management</h2>
+            <h2 className="text-2xl font-semibold">Subscription Plans</h2>
             {/* Add New Tier button removed as it's usually handled in Financials/Plans, but could be added if needed */}
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {tiers?.map((tier) => {
-              const getTierStyle = (name: string) => {
+            {(plans ?? []).map((plan) => {
+              const getPlanStyle = (name: string) => {
                 const n = name.toLowerCase();
                 if (n.includes('bronze')) return 'bg-gradient-to-br from-orange-50 to-orange-100 border-orange-200 hover:shadow-orange-100';
                 if (n.includes('silver')) return 'bg-gradient-to-br from-slate-50 to-slate-100 border-slate-200 hover:shadow-slate-100';
                 if (n.includes('gold')) return 'bg-gradient-to-br from-yellow-50 to-yellow-100 border-yellow-200 hover:shadow-yellow-100';
                 if (n.includes('platinum')) return 'bg-gradient-to-br from-cyan-50 to-cyan-100 border-cyan-200 hover:shadow-cyan-100';
-                if (n.includes('diamond')) return 'bg-gradient-to-br from-blue-50 to-purple-100 border-purple-200 hover:shadow-purple-100';
                 return 'bg-gradient-to-br from-gray-50 to-gray-100 border-gray-200';
               };
-
               const getIconColor = (name: string) => {
                 const n = name.toLowerCase();
                 if (n.includes('bronze')) return 'text-orange-600';
                 if (n.includes('silver')) return 'text-slate-600';
                 if (n.includes('gold')) return 'text-yellow-600';
                 if (n.includes('platinum')) return 'text-cyan-600';
-                if (n.includes('diamond')) return 'text-purple-600';
                 return 'text-gray-600';
               };
+              const features = plan.variants?.[0]?.features ?? [];
+              const standardVariant = plan.variants?.find((v) => v.tierLevel?.name === 'STANDARD') || plan.variants?.[0];
+              const standardPrice = standardVariant?.prices?.find((p) => p.isActive) || standardVariant?.prices?.[0];
 
               return (
-                <Card key={tier.id} className={`shadow-sm hover:shadow-lg transition-all duration-300 border-2 ${getTierStyle(tier.name)}`}>
+                <Card key={plan.id} className={`shadow-sm hover:shadow-lg transition-all duration-300 border-2 ${getPlanStyle(plan.name)}`}>
                   <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                     <CardTitle className="text-xl font-bold flex items-center gap-2">
-                      <div className={`p-2 rounded-full bg-white/50 backdrop-blur-sm ${getIconColor(tier.name)}`}>
+                      <div className={`p-2 rounded-full bg-white/50 backdrop-blur-sm ${getIconColor(plan.name)}`}>
                         <AwardIcon className="h-6 w-6" />
                       </div>
-                      {tier.name}
+                      {plan.name}
                     </CardTitle>
-                    <Button variant="secondary" size="sm" className="bg-white/80 hover:bg-white shadow-sm" onClick={() => handleOpenProgressionModal(tier)}>
-                      <Settings className="mr-2 h-4 w-4" /> Progression
-                    </Button>
+                    <span className={`text-xs font-medium ${plan.isActive ? 'text-emerald-700' : 'text-gray-500'}`}>
+                      {plan.isActive ? 'Active' : 'Inactive'}
+                    </span>
                   </CardHeader>
                   <CardContent className="space-y-4 text-sm mt-2">
-                    <p className="text-muted-foreground font-medium">{tier.description}</p>
+                    <p className="text-muted-foreground font-medium">{plan.description || 'Subscription plan'}</p>
                     <div className="bg-white/40 p-3 rounded-lg backdrop-blur-sm">
                       <h4 className="font-semibold mb-2 text-xs uppercase tracking-wider opacity-70">Pricing</h4>
                       <div className="flex justify-between items-center">
-                        <span className="text-lg font-bold">£{tier.monthlyPrice}<span className="text-xs font-normal text-muted-foreground">/mo</span></span>
-                        <span className="text-muted-foreground">£{tier.annualPrice}<span className="text-xs">/yr</span></span>
+                        <span className="text-lg font-bold">
+                          {standardPrice ? `£${standardPrice.amount}` : '—'}
+                          <span className="text-xs font-normal text-muted-foreground"> / {standardVariant?.tierLevel?.durationDays ?? 90} days</span>
+                        </span>
+                        <span className="text-muted-foreground">{plan.variants?.length ?? 0} variants</span>
                       </div>
                     </div>
                     <div>
                       <h4 className="font-semibold mb-2 text-xs uppercase tracking-wider opacity-70">Key Features</h4>
                       <ul className="space-y-1">
-                        {tier.features?.slice(0, 3).map((f, i) => (
+                        {features.slice(0, 3).map((f, i) => (
                           <li key={i} className="flex items-center gap-2">
-                            <div className={`h-1.5 w-1.5 rounded-full ${getIconColor(tier.name).replace('text-', 'bg-')}`} />
+                            <div className={`h-1.5 w-1.5 rounded-full ${getIconColor(plan.name).replace('text-', 'bg-')}`} />
                             {f}
                           </li>
                         ))}
-                        {tier.features?.length > 3 && <li className="text-xs text-muted-foreground pl-3.5">+{tier.features.length - 3} more features</li>}
+                        {features.length > 3 && <li className="text-xs text-muted-foreground pl-3.5">+{features.length - 3} more features</li>}
                       </ul>
                     </div>
                   </CardContent>
@@ -274,16 +254,6 @@ export default function TierBadgeControlPage() {
           handleSaveBadge(data as CreateCustomerBadgePayload);
         }}
       />
-
-      {selectedTier && (
-        <TierProgressionModal
-          isOpen={showProgressionModal}
-          onClose={() => setShowProgressionModal(false)}
-          tier={selectedTier}
-          onSave={handleSaveProgression}
-          isLoading={isUpdatingProgression}
-        />
-      )}
 
       <ManualOverrideModal
         isOpen={showManualOverrideModal}

@@ -87,7 +87,7 @@ export class PointPackageController {
   @Roles(Role.Business)
   @ApiBearerAuth()
   @ApiOperation({
-    summary: "Get available point packages for current business tier",
+    summary: "Get available point packages for current business plan",
   })
   @ApiQuery({ name: "page", required: false, type: Number })
   @ApiQuery({ name: "limit", required: false, type: Number })
@@ -97,22 +97,20 @@ export class PointPackageController {
     @Query("limit") limit = 10,
   ) {
     const businessId = req.user.id;
-    const hasActive =
-      await this.planSubscriptionService.hasActiveSubscription(businessId);
+    const subscription =
+      await this.planSubscriptionService.findActiveSubscription(businessId);
+    const planTargetId =
+      subscription?.planVariant?.id ||
+      subscription?.planVariant?.planId ||
+      subscription?.planVariantId ||
+      null;
 
-    if (!hasActive) {
-      return {
-        data: [],
-        total: 0,
-        page: Number(page),
-        limit: Number(limit),
-        totalPages: 0,
-        next: null,
-        previous: null,
-      };
-    }
-
-    return this.pointPackageService.findAll(page, limit);
+    return this.pointPackageService.getAvailablePackagesForBusiness(
+      businessId,
+      planTargetId,
+      page,
+      limit,
+    );
   }
 
   @Post("business/buy")
@@ -176,15 +174,15 @@ export class PointPackageController {
     return this.pointPackageService.getAggregateBalance(req.user.id);
   }
 
-  @Get("tier/:tierId")
+  @Get("plan/:planId")
   @Public()
-  @ApiOperation({ summary: "Get point packages for a specific tier" })
-  @ApiParam({ name: "tierId", description: "The ID of the tier" })
+  @ApiOperation({ summary: "Get point packages for a specific plan" })
+  @ApiParam({ name: "planId", description: "The ID of the plan" })
   @ApiResponse({
     status: 200,
-    description: "Return point packages for the tier.",
+    description: "Return point packages for the plan.",
   })
-  async getPointPackagesForTier(@Param("tierId") tierId: string) {
-    return this.pointPackageService.findByTier(tierId);
+  async getPointPackagesForPlan(@Param("planId") planId: string) {
+    return this.pointPackageService.findByPlan(planId);
   }
 }

@@ -28,7 +28,6 @@ import { Partner } from "../partner/entities/partner.entity";
 import { Sector } from "../sector/entities/sector.entity";
 import { Category } from "../category/entities/category.entity";
 import { SubCategory } from "../subcategory/entities/subcategory.entity";
-import { Tier } from "../tier/entities/tier.entity";
 import {
   PlanSubscription,
   PlanSubscriptionStatus,
@@ -52,8 +51,6 @@ export class NetworkService {
     private readonly categoryRepository: Repository<Category>,
     @InjectRepository(SubCategory)
     private readonly subCategoryRepository: Repository<SubCategory>,
-    @InjectRepository(Tier)
-    private readonly tierRepository: Repository<Tier>,
     @InjectRepository(PlanSubscription)
     private readonly planSubscriptionRepository: Repository<PlanSubscription>,
     private readonly hashService: HashService,

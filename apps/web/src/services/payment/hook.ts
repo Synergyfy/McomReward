@@ -1,8 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import api from '../api';
 import {
-  Tier,
-  UpdateTierProgressionDto,
   PointPackage,
   BuyPackageDto,
   ConfirmPurchaseDto,
@@ -11,33 +9,6 @@ import {
 } from './types';
 
 const PAYMENT_QUERY_KEY = 'payment';
-
-const getTiers = async (): Promise<Tier[]> => {
-  const { data } = await api.get<Tier[]>('/tier');
-  return data;
-};
-
-export const useGetTiers = () => {
-  return useQuery({
-    queryKey: [PAYMENT_QUERY_KEY, 'tiers'],
-    queryFn: getTiers,
-  });
-};
-
-const updateTierProgression = async ({ id, payload }: { id: string; payload: UpdateTierProgressionDto }): Promise<Tier> => {
-  const { data } = await api.patch<Tier>(`/tier/${id}/progression`, payload);
-  return data;
-};
-
-export const useUpdateTierProgression = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: updateTierProgression,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [PAYMENT_QUERY_KEY, 'tiers'] });
-    },
-  });
-};
 
 // Point Package Hooks
 const getAvailablePointPackages = async (): Promise<PointPackage[]> => {
@@ -84,19 +55,6 @@ export const useBuyPointPackage = () => {
   });
 };
 
-
-const getPointPackagesByTier = async (tierId: string): Promise<PointPackage[]> => {
-  const { data } = await api.get<PointPackage[]>(`/point-packages/tier/${tierId}`);
-  return data;
-};
-
-export const useGetPointPackagesByTier = (tierId?: string) => {
-  return useQuery({
-    queryKey: [PAYMENT_QUERY_KEY, 'pointPackagesByTier', tierId],
-    queryFn: () => getPointPackagesByTier(tierId!),
-    enabled: !!tierId,
-  });
-};
 
 const confirmPointPackagePurchase = async (payload: ConfirmPurchaseDto): Promise<BusinessPointPackage> => {
   const { data } = await api.post<BusinessPointPackage>('/point-packages/business/confirm-purchase', payload);

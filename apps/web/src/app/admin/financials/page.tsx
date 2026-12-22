@@ -11,12 +11,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Bar, BarChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, Legend } from 'recharts';
 import { useGetPaymentHistory, useGetPointPackages, useDeletePointPackage } from '@/services/financials';
 import { PaymentHistoryItem, PointPackage } from '@/services/financials/types';
-import { Tier } from '@/services/financials/types';
 import { AddEditPointPackageModal } from '@/components/admin/financials/AddEditPointPackageModal';
+import { formatTargetAudienceLabels } from '@/lib/plan-variants';
 import { useDebounce } from '@/hooks/use-debounce';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { SeasonManagement } from '@/components/admin/financials/SeasonManagement';
 import { PaymentHistorySearchParams } from '@/services/financials/types';
 import {
   useGetEscrows,
@@ -190,7 +189,7 @@ export default function FinancialsPage() {
         <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2">
           <Landmark className="h-8 w-8" /> Financials
         </h1>
-        <p className="text-muted-foreground">Manage payment history, escrow, seasons, point packages, and payouts.</p>
+        <p className="text-muted-foreground">Manage payment history, escrow, point packages, and payouts.</p>
       </div>
 
       <Card>
@@ -229,7 +228,6 @@ export default function FinancialsPage() {
         <TabsList>
           <TabsTrigger value="payment-history">Payment History</TabsTrigger>
           <TabsTrigger value="escrow-management">Escrow Management</TabsTrigger>
-          <TabsTrigger value="seasons">Seasons</TabsTrigger>
           <TabsTrigger value="payout-requests">Payout Requests</TabsTrigger>
           <TabsTrigger value="point-packages">Point Packages</TabsTrigger>
         </TabsList>
@@ -471,11 +469,6 @@ export default function FinancialsPage() {
           </Card>
         </TabsContent>
 
-        {/* Seasons Tab */}
-        <TabsContent value="seasons">
-          <SeasonManagement />
-        </TabsContent>
-
         {/* Payout Requests Tab */}
         <TabsContent value="payout-requests">
           <Card>
@@ -532,7 +525,7 @@ export default function FinancialsPage() {
                     <TableHead>Name</TableHead>
                     <TableHead>Points</TableHead>
                     <TableHead>Price</TableHead>
-                    <TableHead>Tiers</TableHead>
+                    <TableHead>Plans, Variants &amp; Access Passes</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
@@ -558,7 +551,7 @@ export default function FinancialsPage() {
                         <TableCell>{pkg.name}</TableCell>
                         <TableCell>{pkg.points}</TableCell>
                         <TableCell>£{Number(pkg.price).toFixed(2)}</TableCell>
-                        <TableCell>{pkg.tiers.map((t: Tier) => t.name).join(', ') || 'All'}</TableCell>
+                        <TableCell>{formatTargetAudienceLabels(pkg.planVariants, pkg.plans, pkg.accessPasses).join(', ') || 'All'}</TableCell>
                         <TableCell><Badge variant={pkg.isActive ? 'default' : 'secondary'}>{pkg.isActive ? 'Active' : 'Inactive'}</Badge></TableCell>
                         <TableCell className="text-right">
                           <div className="flex justify-end gap-2">

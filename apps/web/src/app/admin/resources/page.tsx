@@ -20,6 +20,7 @@ import {
   useDeleteHelpCenterArticle,
 } from '@/services/help-center-articles/hook';
 import { useGetTrainingGuides, useDeleteTrainingGuide } from '@/services/training-guides/hook';
+import { formatTargetAudienceLabels } from '@/lib/plan-variants';
 
 export default function ResourcesPage() {
   const [videoPage, setVideoPage] = useState(1);
@@ -158,6 +159,7 @@ export default function ResourcesPage() {
                   <TableRow>
                     <TableHead>Title</TableHead>
                     <TableHead>Target Audience</TableHead>
+                    <TableHead>Target Plans, Variants &amp; Access Passes</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -166,6 +168,17 @@ export default function ResourcesPage() {
                     <TableRow key={video.id}>
                       <TableCell className="font-medium">{video.title}</TableCell>
                       <TableCell>{video.targetAudience === 'business' ? 'Business Owners' : 'Consumers'}</TableCell>
+                      <TableCell>
+                        <div className="flex flex-wrap gap-1">
+                          {video.targetAudience === 'business' && (
+                            formatTargetAudienceLabels(video.targetPlanVariants, null, video.targetAccessPasses).length > 0
+                              ? formatTargetAudienceLabels(video.targetPlanVariants, null, video.targetAccessPasses).map((label, index) => (
+                                  <Badge key={`${label}-${index}`} variant="secondary">{label}</Badge>
+                                ))
+                              : <span className="text-xs text-muted-foreground">All plans &amp; passes</span>
+                          )}
+                        </div>
+                      </TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
                           <Button variant="outline" size="sm" onClick={() => handleAddEditVideo(video)}><Edit className="h-4 w-4" /></Button>
@@ -176,7 +189,7 @@ export default function ResourcesPage() {
                   ))}
                   {(!videoData?.items || videoData.items.length === 0) && (
                     <TableRow>
-                      <TableCell colSpan={3} className="text-center text-muted-foreground py-6">
+                      <TableCell colSpan={4} className="text-center text-muted-foreground py-6">
                         No videos found.
                       </TableCell>
                     </TableRow>
@@ -213,6 +226,7 @@ export default function ResourcesPage() {
                   <TableRow>
                     <TableHead>Title</TableHead>
                     <TableHead>Category</TableHead>
+                    <TableHead>Target Plans, Variants &amp; Access Passes</TableHead>
                     <TableHead>Last Updated</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
@@ -222,6 +236,17 @@ export default function ResourcesPage() {
                     <TableRow key={article.id}>
                       <TableCell className="font-medium">{article.title}</TableCell>
                       <TableCell><Badge>{article.category}</Badge></TableCell>
+                      <TableCell>
+                        <div className="flex flex-wrap gap-1">
+                          {(article.target_audience === 'business' || article.target_audience === 'all') && (
+                            formatTargetAudienceLabels(article.targetPlanVariants, article.targetPlans, article.targetAccessPasses).length > 0
+                              ? formatTargetAudienceLabels(article.targetPlanVariants, article.targetPlans, article.targetAccessPasses).map((label, index) => (
+                                  <Badge key={`${label}-${index}`} variant="secondary">{label}</Badge>
+                                ))
+                              : <span className="text-xs text-muted-foreground">All plans &amp; passes</span>
+                          )}
+                        </div>
+                      </TableCell>
                       <TableCell>{article.createdAt ? new Date(article.createdAt).toLocaleDateString() : '—'}</TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
@@ -233,7 +258,7 @@ export default function ResourcesPage() {
                   ))}
                   {articles.length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={4} className="text-center text-muted-foreground py-6">
+                      <TableCell colSpan={5} className="text-center text-muted-foreground py-6">
                         No articles found.
                       </TableCell>
                     </TableRow>
@@ -269,7 +294,7 @@ export default function ResourcesPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Title</TableHead>
-                    <TableHead>Target Tier</TableHead>
+                    <TableHead>Target Plans, Variants &amp; Access Passes</TableHead>
                     <TableHead># of Resources</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
@@ -278,7 +303,17 @@ export default function ResourcesPage() {
                   {guides.map((mod) => (
                     <TableRow key={mod.id}>
                       <TableCell className="font-medium">{mod.title}</TableCell>
-                      <TableCell><Badge variant="secondary">{mod.targetTier?.name ?? '—'}</Badge></TableCell>
+                      <TableCell>
+                        <div className="flex flex-wrap gap-1">
+                          {formatTargetAudienceLabels(
+                            mod.targetPlanVariants,
+                            mod.targetPlan ? [mod.targetPlan] : [],
+                            mod.targetAccessPasses,
+                          ).map((label, index) => (
+                            <Badge key={`${label}-${index}`} variant="secondary">{label}</Badge>
+                          ))}
+                        </div>
+                      </TableCell>
                       <TableCell>{(mod.videos?.length ?? 0) + (mod.articles?.length ?? 0)}</TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">

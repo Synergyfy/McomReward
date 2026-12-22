@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { useGetTiers } from '@/services/tiers/hook';
+import { useGetPurchasablePlans } from '@/services/mcom-packages';
 
 const benefits = [
   {
@@ -52,8 +52,8 @@ const TIER_STYLES = [
 
 export default function ForBusinesses() {
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'annually'>('monthly');
-  const { data: tiersData, isLoading: tiersLoading, isError: tiersError } = useGetTiers();
-  const tiers = tiersData ?? [];
+  const { data: plansData, isLoading: tiersLoading, isError: tiersError } = useGetPurchasablePlans();
+  const tiers = plansData ?? [];
 
   return (
     <div className="bg-surface-bright text-on-surface min-h-screen py-12 space-y-24">

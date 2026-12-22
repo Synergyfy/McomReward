@@ -8,7 +8,6 @@ import { useGetCampaignById } from '@/services/campaigns/hook';
 import { Loader2 } from 'lucide-react';
 import { CampaignResponse, BusinessCampaign } from '@/services/campaigns/types';
 
-import StepChooseCampaignType from '@/components/dashboard/campaigns/StepChooseCampaignType';
 import StepSetCampaignDetails from '@/components/dashboard/campaigns/StepSetCampaignDetails';
 import StepConfigureEarnPoints from '@/components/dashboard/campaigns/StepConfigureEarnPoints';
 import StepConfigureRedeemPoints from '@/components/dashboard/campaigns/StepConfigureRedeemPoints';
@@ -22,7 +21,7 @@ function EditCampaignContent() {
   const { updateFormData } = useCampaignForm();
   const [currentStep, setCurrentStep] = useState(1);
   const [dataLoaded, setDataLoaded] = useState(false);
-  const totalSteps = 7;
+  const totalSteps = 6; // All campaigns are QR code campaigns
 
   const { data: campaignData, isLoading, isError } = useGetCampaignById(campaignId);
 
@@ -132,24 +131,22 @@ function EditCampaignContent() {
   }
 
   const handleNext = () => setCurrentStep((prev) => prev + 1);
-  const handleBack = () => setCurrentStep((prev) => prev - 1);
+  const handleBack = () => setCurrentStep((prev) => Math.max(1, prev - 1));
 
   const renderStep = () => {
     switch (currentStep) {
       case 1:
-        return <StepChooseCampaignType onNext={handleNext} onBack={handleBack} />;
+        return <StepSetCampaignDetails stepNumber={1} onNext={handleNext} />;
       case 2:
-        return <StepSetCampaignDetails onNext={handleNext} onBack={handleBack} />;
-      case 3:
         return <StepConfigureEarnPoints onNext={handleNext} onBack={handleBack} />;
-      case 4:
+      case 3:
         return <StepConfigureRedeemPoints onNext={handleNext} onBack={handleBack} />;
-      case 5:
+      case 4:
         return <StepConfigureContactUs onNext={handleNext} onBack={handleBack} />;
-      case 6:
+      case 5:
         return <StepConfigureFooter onNext={handleNext} onBack={handleBack} />;
-      case 7:
-        return <StepReviewAndCreate onBack={handleBack} campaignId={campaignId} isClaimed={isClaimed} originalCampaign={campaignData} />;
+      case 6:
+        return <StepReviewAndCreate stepNumber={6} onBack={handleBack} campaignId={campaignId} isClaimed={isClaimed} originalCampaign={campaignData} />;
       default:
         return null;
     }

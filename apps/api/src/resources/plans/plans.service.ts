@@ -3,7 +3,6 @@ import {
   ConflictException,
   NotFoundException,
   BadRequestException,
-  InternalServerErrorException,
   Logger,
   OnModuleInit,
 } from "@nestjs/common";
@@ -16,6 +15,7 @@ import {
 } from "./entities/plan-tier-level.entity";
 import { PlanVariant } from "./entities/plan-variant.entity";
 import { PlanPrice } from "./entities/plan-price.entity";
+import { PlanSubscription } from "./entities/plan-subscription.entity";
 import { CreatePlanDto } from "./dto/create-plan.dto";
 import { UpdatePlanDto } from "./dto/update-plan.dto";
 import { AddPlanPriceDto } from "./dto/add-plan-price.dto";
@@ -33,6 +33,8 @@ export class PlansService implements OnModuleInit {
     private readonly variantRepository: Repository<PlanVariant>,
     @InjectRepository(PlanPrice)
     private readonly priceRepository: Repository<PlanPrice>,
+    @InjectRepository(PlanSubscription)
+    private readonly planSubscriptionRepository: Repository<PlanSubscription>,
     private readonly dataSource: DataSource,
   ) {}
 
@@ -378,6 +380,53 @@ export class PlansService implements OnModuleInit {
     });
   }
 
+  async getPlanBreakdown() {
+    const plans = await this.planRepository.find({
+      relations: ["variants", "variants.tierLevel", "variants.prices"],
+      order: { created_at: "ASC" },
+    });
+
+    const counts = await this.planSubscriptionRepository
+      .createQueryBuilder("sub")
+      .leftJoin("sub.planVariant", "variant")
+      .leftJoin("variant.plan", "plan")
+      .select("plan.id", "planId")
+      .addSelect("COUNT(sub.id)", "count")
+      .where("plan.id IS NOT NULL")
+      .groupBy("plan.id")
+      .getRawMany<{ planId: string; count: string }>();
+
+    const countMap = new Map<string, number>(
+      counts.map((c) => [c.planId, parseInt(c.count, 10) || 0]),
+    );
+
+    const activePrice = (variant?: PlanVariant) =>
+      variant?.prices?.find((p) => p.isActive) || variant?.prices?.[0];
+
+    return plans.map((plan) => {
+      const standard = plan.variants?.find(
+        (v) => v.tierLevel?.name === PlanTierLevelEnum.STANDARD,
+      );
+      const pro = plan.variants?.find(
+        (v) => v.tierLevel?.name === PlanTierLevelEnum.PRO,
+      );
+      const proPlus = plan.variants?.find(
+        (v) => v.tierLevel?.name === PlanTierLevelEnum.PRO_PLUS,
+      );
+
+      return {
+        id: plan.id,
+        name: plan.name,
+        businessCount: countMap.get(plan.id) ?? 0,
+        monthlyPrice: String(activePrice(standard)?.amount ?? 0),
+        quarterlyPrice: String(activePrice(pro)?.amount ?? 0),
+        annualPrice: String(activePrice(proPlus)?.amount ?? 0),
+        features: standard?.features || [],
+        status: plan.isActive ? "published" : "draft",
+      };
+    });
+  }
+
   async findOne(id: string): Promise<Plan> {
     const plan = await this.planRepository.findOne({
       where: { id },
@@ -495,40 +544,74 @@ export class PlansService implements OnModuleInit {
   }
 
   async update(id: string, dto: UpdatePlanDto): Promise<Plan> {
-    const plan = await this.findOne(id);
-
-    if (dto.slug && dto.slug !== plan.slug) {
-      const existing = await this.planRepository.findOne({
-        where: { slug: dto.slug },
+    await this.dataSource.transaction(async (manager) => {
+      const plan = await manager.findOne(Plan, {
+        where: { id },
+        relations: ["variants", "variants.tierLevel", "variants.prices"],
       });
-      if (existing && existing.id !== id) {
-        throw new ConflictException(
-          `Plan with slug "${dto.slug}" already exists`,
-        );
+
+      if (!plan) {
+        throw new NotFoundException(`Plan with ID ${id} not found`);
       }
-    }
 
-    if (dto.name) plan.name = dto.name;
-    if (dto.slug) plan.slug = dto.slug;
-    if (dto.description !== undefined) plan.description = dto.description;
-    if (dto.isActive !== undefined) plan.isActive = dto.isActive;
+      if (dto.slug && dto.slug !== plan.slug) {
+        const existing = await manager.findOne(Plan, {
+          where: { slug: dto.slug },
+        });
+        if (existing && existing.id !== id) {
+          throw new ConflictException(
+            `Plan with slug "${dto.slug}" already exists`,
+          );
+        }
+      }
 
-    await this.planRepository.save(plan);
+      if (dto.name) plan.name = dto.name;
+      if (dto.slug) plan.slug = dto.slug;
+      if (dto.description !== undefined) plan.description = dto.description;
+      if (dto.isActive !== undefined) plan.isActive = dto.isActive;
 
-    if (dto.variants && dto.variants.length > 0) {
-      for (const vDto of dto.variants) {
-        const variant = plan.variants.find(
-          (v) => v.tierLevel?.name === vDto.tier,
-        );
-        if (variant) {
-          if (vDto.features) variant.features = vDto.features;
-          if (vDto.configuration) {
-            variant.configuration = {
-              ...variant.configuration,
-              ...vDto.configuration,
-            };
+      await manager.save(plan);
+
+      if (dto.variants && dto.variants.length > 0) {
+        const tierLevels = await manager.find(PlanTierLevel);
+
+        for (const vDto of dto.variants) {
+          let variant = plan.variants?.find(
+            (v) => v.tierLevel?.name === vDto.tier,
+          );
+
+          if (!variant) {
+            const tierLevel = tierLevels.find((t) => t.name === vDto.tier);
+            if (!tierLevel) {
+              throw new BadRequestException(
+                `Tier level ${vDto.tier} not found in database`,
+              );
+            }
+
+            variant = manager.create(PlanVariant, {
+              planId: plan.id,
+              tierLevelId: tierLevel.id,
+              configuration: vDto.configuration || {
+                quotas: {},
+                featureFlags: {},
+              },
+              features: vDto.features || [],
+              isActive: true,
+            });
+            variant = await manager.save(variant);
+            plan.variants = plan.variants
+              ? [...plan.variants, variant]
+              : [variant];
+          } else {
+            if (vDto.features !== undefined) variant.features = vDto.features;
+            if (vDto.configuration) {
+              variant.configuration = {
+                ...variant.configuration,
+                ...vDto.configuration,
+              };
+            }
+            variant = await manager.save(variant);
           }
-          await this.variantRepository.save(variant);
 
           if (vDto.price !== undefined) {
             const currentActivePrice = variant.prices?.find((p) => p.isActive);
@@ -536,12 +619,29 @@ export class PlansService implements OnModuleInit {
               !currentActivePrice ||
               Number(currentActivePrice.amount) !== Number(vDto.price)
             ) {
-              await this.addVariantPrice(variant.id, { amount: vDto.price });
+              await manager.update(
+                PlanPrice,
+                { planVariantId: variant.id, isActive: true },
+                { isActive: false, effectiveTo: new Date() },
+              );
+
+              const newPrice = manager.create(PlanPrice, {
+                planVariantId: variant.id,
+                amount: Number(vDto.price),
+                currency: "GBP",
+                isActive: true,
+                effectiveFrom: new Date(),
+                effectiveTo: null,
+              });
+              const savedPrice = await manager.save(newPrice);
+              variant.prices = variant.prices
+                ? [...variant.prices, savedPrice]
+                : [savedPrice];
             }
           }
         }
       }
-    }
+    });
 
     return this.findOne(id);
   }

@@ -56,7 +56,14 @@ import { WishlistItem } from "../wishlist/entities/wishlist-item.entity";
 import { MailService } from "../../mail/mail.service";
 import { PartnerIssuanceMetricsService } from "../partner-rewards/services/partner-issuance-metrics.service";
 import { CreateCampaignFromWishlistDto } from "./dto/create-campaign-from-wishlist.dto";
-import { Tier } from "../tier/entities/tier.entity";
+import { Plan } from "../plans/entities/plan.entity";
+import { PlanVariant } from "../plans/entities/plan-variant.entity";
+import {
+  resolvePlanTargets,
+  getVariantsMaxRewardsPerCampaign,
+} from "../plans/utils/plan-target.util";
+import { AccessPassPlan } from "../access-passes/entities/access-pass-plan.entity";
+import { resolveAccessPassTargets } from "../access-passes/utils/access-pass-target.util";
 import { TierProgressionService } from "../tier-progression/tier-progression.service";
 import {
   CapabilityService,
@@ -93,8 +100,12 @@ export class CampaignService {
     private readonly wishlistAggregateRepository: Repository<WishlistAggregate>,
     @InjectRepository(WishlistItem)
     private readonly wishlistItemRepository: Repository<WishlistItem>,
-    @InjectRepository(Tier)
-    private readonly tierRepository: Repository<Tier>,
+    @InjectRepository(Plan)
+    private readonly planRepository: Repository<Plan>,
+    @InjectRepository(PlanVariant)
+    private readonly planVariantRepository: Repository<PlanVariant>,
+    @InjectRepository(AccessPassPlan)
+    private readonly accessPassPlanRepository: Repository<AccessPassPlan>,
     @InjectRepository(ParticipantCampaignBalance)
     private readonly participantCampaignBalanceRepository: Repository<ParticipantCampaignBalance>,
     @InjectRepository(PlanSubscription)
@@ -107,13 +118,85 @@ export class CampaignService {
     private readonly partnerIssuance: PartnerIssuanceMetricsService,
   ) {}
 
+  private async resolveCampaignTargets(
+    targetPlanIds?: string[],
+    targetPlanVariantIds?: string[],
+  ): Promise<{ plans: Plan[]; variants: PlanVariant[] }> {
+    return resolvePlanTargets(this.planRepository, this.planVariantRepository, {
+      planIds: targetPlanIds,
+      variantIds: targetPlanVariantIds,
+      plansNotFoundMessage: "One or more target plans not found",
+      variantsNotFoundMessage: "One or more target plan variants not found",
+    });
+  }
+
+  private validateRewardLimitForVariants(
+    variants: PlanVariant[],
+    rewardCount: number,
+  ) {
+    for (const variant of variants) {
+      if (variant.isActive === false) continue;
+      const maxRewards =
+        variant.configuration?.quotas?.maxRewardsPerCampaign;
+      if (
+        typeof maxRewards === "number" &&
+        maxRewards !== -1 &&
+        rewardCount > maxRewards
+      ) {
+        const planName = variant.plan?.name || "Plan";
+        const tierName = variant.tierLevel?.name
+          ? variant.tierLevel.name === "PRO_PLUS"
+            ? "Pro+"
+            : variant.tierLevel.name === "PRO"
+              ? "Pro"
+              : "Standard"
+          : "";
+        const label = tierName ? `${planName} ${tierName}` : planName;
+        throw new BadRequestException(
+          `Target plan '${label}' allows a maximum of ${maxRewards} rewards per campaign. You selected ${rewardCount}.`,
+        );
+      }
+    }
+  }
+
+  /** Kept for callers that need the most restrictive limit for a set of variants. */
+  getMaxRewardsPerCampaign(variants: PlanVariant[]): number | undefined {
+    return getVariantsMaxRewardsPerCampaign(variants);
+  }
+
+  private validateRewardLimitForAccessPasses(
+    accessPasses: AccessPassPlan[],
+    rewardCount: number,
+  ) {
+    for (const accessPass of accessPasses) {
+      if (accessPass.isActive === false) continue;
+      const maxRewards =
+        accessPass.configuration?.quotas?.maxRewardsPerCampaign;
+      if (
+        typeof maxRewards === "number" &&
+        maxRewards !== -1 &&
+        rewardCount > maxRewards
+      ) {
+        throw new BadRequestException(
+          `Target access pass '${accessPass.name}' allows a maximum of ${maxRewards} rewards per campaign. You selected ${rewardCount}.`,
+        );
+      }
+    }
+  }
+
   async create(
     createCampaignDto: CreateCampaignDto | CreateCampaignAdminDto,
     currentUser: Business | Admin,
   ): Promise<Campaign | BusinessCampaign> {
     if (currentUser.role === Role.Admin) {
-      const { business_id, reward_ids, target_tier_ids, ...campaignData } =
-        createCampaignDto as CreateCampaignAdminDto;
+      const {
+        business_id,
+        reward_ids,
+        target_plan_ids,
+        target_plan_variant_ids,
+        target_access_pass_ids,
+        ...campaignData
+      } = createCampaignDto as CreateCampaignAdminDto;
       const campaign = this.campaignRepository.create(campaignData);
       let rewards: Reward[] = [];
 
@@ -133,37 +216,26 @@ export class CampaignService {
         });
       }
 
-      if (target_tier_ids && target_tier_ids.length > 0) {
-        const tiers = await this.tierRepository.findBy({
-          id: In(target_tier_ids),
-        });
+      if (
+        (target_plan_variant_ids && target_plan_variant_ids.length > 0) ||
+        (target_plan_ids && target_plan_ids.length > 0)
+      ) {
+        const { plans, variants } = await this.resolveCampaignTargets(
+          target_plan_ids,
+          target_plan_variant_ids,
+        );
+        this.validateRewardLimitForVariants(variants, rewards.length);
+        campaign.targetPlanVariants = variants;
+        campaign.targetPlans = plans;
+      }
 
-        if (tiers.length !== target_tier_ids.length) {
-          throw new NotFoundException("One or more target tiers not found");
-        }
-
-        // Validate that all tiers are of the same type
-        const firstType = tiers[0].type;
-        const allSameType = tiers.every((t) => t.type === firstType);
-        if (!allSameType) {
-          throw new BadRequestException(
-            "All selected target tiers must be of the same type (Standard or Seasonal).",
-          );
-        }
-
-        // Validate reward limits for each tier
-        for (const tier of tiers) {
-          const maxRewards = tier.configuration?.quotas?.maxRewardsPerCampaign;
-          if (maxRewards !== undefined && maxRewards !== -1) {
-            if (rewards.length > maxRewards) {
-              throw new BadRequestException(
-                `Target tier '${tier.name}' allows a maximum of ${maxRewards} rewards per campaign. You selected ${rewards.length}.`,
-              );
-            }
-          }
-        }
-
-        campaign.targetTiers = tiers;
+      if (target_access_pass_ids && target_access_pass_ids.length > 0) {
+        const accessPasses = await resolveAccessPassTargets(
+          this.accessPassPlanRepository,
+          target_access_pass_ids,
+        );
+        this.validateRewardLimitForAccessPasses(accessPasses, rewards.length);
+        campaign.targetAccessPasses = accessPasses;
       }
 
       campaign.rewards = rewards;
@@ -416,7 +488,15 @@ export class CampaignService {
       };
     } else {
       const [data, total] = await this.campaignRepository.findAndCount({
-        relations: ["business", "rewards", "targetTiers", "targetTiers.season"],
+        relations: [
+          "business",
+          "rewards",
+          "targetPlans",
+          "targetPlanVariants",
+          "targetPlanVariants.plan",
+          "targetPlanVariants.tierLevel",
+          "targetAccessPasses",
+        ],
         skip,
         take: limit,
       });
@@ -511,7 +591,15 @@ export class CampaignService {
 
     const [data, total] = await this.campaignRepository.findAndCount({
       where: { business: IsNull() },
-      relations: ["business", "rewards", "targetTiers", "targetTiers.season"],
+      relations: [
+          "business",
+          "rewards",
+          "targetPlans",
+          "targetPlanVariants",
+          "targetPlanVariants.plan",
+          "targetPlanVariants.tierLevel",
+          "targetAccessPasses",
+        ],
       skip,
       take: limit,
     });
@@ -542,7 +630,15 @@ export class CampaignService {
       where: {
         business: IsNull(),
       },
-      relations: ["business", "rewards", "targetTiers", "targetTiers.season"],
+      relations: [
+          "business",
+          "rewards",
+          "targetPlans",
+          "targetPlanVariants",
+          "targetPlanVariants.plan",
+          "targetPlanVariants.tierLevel",
+          "targetAccessPasses",
+        ],
       order: { created_at: "DESC" },
       skip,
       take: limit,
@@ -600,7 +696,15 @@ export class CampaignService {
 
     const campaign = await this.campaignRepository.findOne({
       where: { id },
-      relations: ["business", "rewards", "targetTiers", "targetTiers.season"],
+      relations: [
+          "business",
+          "rewards",
+          "targetPlans",
+          "targetPlanVariants",
+          "targetPlanVariants.plan",
+          "targetPlanVariants.tierLevel",
+          "targetAccessPasses",
+        ],
     });
 
     if (!campaign) {
@@ -632,7 +736,9 @@ export class CampaignService {
     const {
       reward_ids,
       business_reward_ids,
-      target_tier_ids,
+      target_plan_ids,
+      target_plan_variant_ids,
+      target_access_pass_ids,
       ...campaignData
     } = updateCampaignDto as any;
 
@@ -652,44 +758,36 @@ export class CampaignService {
           campaign.rewards = rewards;
         }
 
-        if (target_tier_ids) {
-          if (target_tier_ids.length > 0) {
-            const tiers = await this.tierRepository.findBy({
-              id: In(target_tier_ids),
-            });
-
-            if (tiers.length !== target_tier_ids.length) {
-              throw new NotFoundException("One or more target tiers not found");
-            }
-
-            // Validate that all tiers are of the same type
-            const firstType = tiers[0].type;
-            const allSameType = tiers.every((t) => t.type === firstType);
-            if (!allSameType) {
-              throw new BadRequestException(
-                "All selected target tiers must be of the same type (Standard or Seasonal).",
-              );
-            }
-            // Validate reward limits for each tier
-            const currentRewards =
-              reward_ids && reward_ids.length > 0 ? campaign.rewards : []; // rewardRepository.findBy was used to update campaign.rewards above
-
-            for (const tier of tiers) {
-              const maxRewards =
-                tier.configuration?.quotas?.maxRewardsPerCampaign;
-              if (maxRewards !== undefined && maxRewards !== -1) {
-                if (campaign.rewards && campaign.rewards.length > maxRewards) {
-                  throw new BadRequestException(
-                    `Target tier '${tier.name}' allows a maximum of ${maxRewards} rewards per campaign. You selected ${campaign.rewards.length}.`,
-                  );
-                }
-              }
-            }
-
-            campaign.targetTiers = tiers;
-          } else {
-            campaign.targetTiers = [];
+        const hasTargetPlanUpdate =
+          target_plan_variant_ids !== undefined ||
+          target_plan_ids !== undefined;
+        if (hasTargetPlanUpdate) {
+          const { plans, variants } = await this.resolveCampaignTargets(
+            target_plan_ids,
+            target_plan_variant_ids,
+          );
+          if (variants.length > 0) {
+            this.validateRewardLimitForVariants(
+              variants,
+              campaign.rewards?.length || 0,
+            );
           }
+          campaign.targetPlanVariants = variants;
+          campaign.targetPlans = plans;
+        }
+
+        if (target_access_pass_ids !== undefined) {
+          const accessPasses = await resolveAccessPassTargets(
+            this.accessPassPlanRepository,
+            target_access_pass_ids,
+          );
+          if (accessPasses.length > 0) {
+            this.validateRewardLimitForAccessPasses(
+              accessPasses,
+              campaign.rewards?.length || 0,
+            );
+          }
+          campaign.targetAccessPasses = accessPasses;
         }
       }
     } else {

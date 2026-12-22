@@ -10,7 +10,6 @@ import { Repository } from "typeorm";
 import { ConfigService } from "@nestjs/config";
 import { randomUUID } from "crypto";
 import { Business } from "../business/entities/business.entity";
-import { Tier } from "../tier/entities/tier.entity";
 import {
   PlanSubscription,
   PlanSubscriptionSource,
@@ -66,8 +65,6 @@ export class McomPackagesService implements OnModuleInit {
   constructor(
     @InjectRepository(Business)
     private readonly businessRepository: Repository<Business>,
-    @InjectRepository(Tier)
-    private readonly tierRepository: Repository<Tier>,
     @InjectRepository(PlanSubscription)
     private readonly subscriptionRepository: Repository<PlanSubscription>,
     @InjectRepository(PlanPayment)
@@ -110,8 +107,7 @@ export class McomPackagesService implements OnModuleInit {
 
   async getPurchasablePlans() {
     const unifiedPlans = await this.plansService.findAll();
-    if (unifiedPlans.length > 0) {
-      return unifiedPlans.map((plan) => {
+    return unifiedPlans.map((plan) => {
         const standardVariant = plan.variants?.find(
           (v) => v.tierLevel?.name === PlanTierLevelEnum.STANDARD,
         );
@@ -161,27 +157,6 @@ export class McomPackagesService implements OnModuleInit {
           }),
         };
       });
-    }
-
-    const legacyTiers = await this.tierRepository.find({
-      order: { monthly_price: "ASC" },
-    });
-
-    return legacyTiers.map((t) => ({
-      id: t.id,
-      name: t.name,
-      description: t.description,
-      monthlyPrice: Number(t.monthly_price || 0),
-      quarterlyPrice: Number(
-        t.quarterly_price ||
-          (t.monthly_price ? Number(t.monthly_price) * 3 * 0.9 : 0),
-      ),
-      annualPrice: Number(t.annual_price || 0),
-      features: t.features || [],
-      configuration: null,
-      isActive: true,
-      variants: [],
-    }));
   }
 
   private normalizeBillingCycle(cycle?: string): string {

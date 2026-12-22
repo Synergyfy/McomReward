@@ -24,7 +24,9 @@ import {
   PlanSubscriptionStatus,
 } from "../plans/entities/plan-subscription.entity";
 
-import { Tier } from "../tier/entities/tier.entity";
+import { Plan } from "../plans/entities/plan.entity";
+import { PlanVariant } from "../plans/entities/plan-variant.entity";
+import { AccessPassPlan } from "../access-passes/entities/access-pass-plan.entity";
 import { TierProgressionService } from "../tier-progression/tier-progression.service";
 import { CapabilityService } from "../capability/capability.service";
 import { PartnerIssuanceMetricsService } from "../partner-rewards/services/partner-issuance-metrics.service";
@@ -135,8 +137,8 @@ describe("CampaignService", () => {
     ]),
   };
 
-  const mockTierRepository = {
-    findOneBy: jest.fn(),
+  const mockPlanRepository = {
+    find: jest.fn(),
   };
 
   const mockTierProgressionService = {
@@ -199,8 +201,16 @@ describe("CampaignService", () => {
         },
 
         {
-          provide: getRepositoryToken(Tier),
-          useValue: mockTierRepository,
+          provide: getRepositoryToken(Plan),
+          useValue: mockPlanRepository,
+        },
+        {
+          provide: getRepositoryToken(PlanVariant),
+          useValue: { find: jest.fn(), findOne: jest.fn() },
+        },
+        {
+          provide: getRepositoryToken(AccessPassPlan),
+          useValue: { find: jest.fn().mockResolvedValue([]) },
         },
         {
           provide: getRepositoryToken(ParticipantCampaignBalance),

@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Repository, In } from "typeorm";
+import { Repository } from "typeorm";
 import { HelpCenterArticle } from "../entities/help-center-article.entity";
 import {
   CreateHelpCenterArticleDto,
@@ -8,28 +8,57 @@ import {
   FilterHelpCenterArticleDto,
 } from "../dto/help-center-article.dto";
 import { PaginationResult } from "../../../common/interfaces/pagination-result.interface";
-import { Tier } from "../../tier/entities/tier.entity";
+import { Plan } from "../../plans/entities/plan.entity";
+import { PlanVariant } from "../../plans/entities/plan-variant.entity";
+import { resolvePlanTargets } from "../../plans/utils/plan-target.util";
+import { AccessPassPlan } from "../../access-passes/entities/access-pass-plan.entity";
+import { resolveAccessPassTargets } from "../../access-passes/utils/access-pass-target.util";
 
 @Injectable()
 export class HelpCenterArticleService {
   constructor(
     @InjectRepository(HelpCenterArticle)
     private readonly articleRepository: Repository<HelpCenterArticle>,
-    @InjectRepository(Tier)
-    private readonly tierRepository: Repository<Tier>,
+    @InjectRepository(Plan)
+    private readonly planRepository: Repository<Plan>,
+    @InjectRepository(PlanVariant)
+    private readonly planVariantRepository: Repository<PlanVariant>,
+    @InjectRepository(AccessPassPlan)
+    private readonly accessPassPlanRepository: Repository<AccessPassPlan>,
   ) {}
+
+  private readonly articleRelations = [
+    "targetPlans",
+    "targetPlanVariants",
+    "targetPlanVariants.plan",
+    "targetPlanVariants.tierLevel",
+    "targetAccessPasses",
+  ];
 
   async create(
     createDto: CreateHelpCenterArticleDto,
   ): Promise<HelpCenterArticle> {
-    const { target_tier_ids, ...rest } = createDto;
-    const targetTiers = target_tier_ids?.length
-      ? await this.tierRepository.findBy({ id: In(target_tier_ids) })
-      : [];
+    const {
+      target_plan_ids,
+      target_plan_variant_ids,
+      target_access_pass_ids,
+      ...rest
+    } = createDto;
+    const { plans, variants } = await resolvePlanTargets(
+      this.planRepository,
+      this.planVariantRepository,
+      { planIds: target_plan_ids, variantIds: target_plan_variant_ids },
+    );
+    const accessPasses = await resolveAccessPassTargets(
+      this.accessPassPlanRepository,
+      target_access_pass_ids,
+    );
 
     const article = this.articleRepository.create({
       ...rest,
-      targetTiers,
+      targetPlans: plans,
+      targetPlanVariants: variants,
+      targetAccessPasses: accessPasses,
     });
     return this.articleRepository.save(article);
   }
@@ -46,7 +75,11 @@ export class HelpCenterArticleService {
     } = filterDto;
     const queryBuilder = this.articleRepository
       .createQueryBuilder("article")
-      .leftJoinAndSelect("article.targetTiers", "tiers");
+      .leftJoinAndSelect("article.targetPlans", "plans")
+      .leftJoinAndSelect("article.targetPlanVariants", "variants")
+      .leftJoinAndSelect("variants.plan", "variantPlan")
+      .leftJoinAndSelect("variants.tierLevel", "variantTierLevel")
+      .leftJoinAndSelect("article.targetAccessPasses", "accessPasses");
 
     if (target_audience) {
       queryBuilder.andWhere("article.target_audience = :target_audience", {
@@ -87,7 +120,7 @@ export class HelpCenterArticleService {
   async findOne(id: string): Promise<HelpCenterArticle> {
     const article = await this.articleRepository.findOne({
       where: { id },
-      relations: ["targetTiers"],
+      relations: this.articleRelations,
     });
     if (!article)
       throw new NotFoundException(`Article with ID ${id} not found`);
@@ -99,12 +132,31 @@ export class HelpCenterArticleService {
     updateDto: UpdateHelpCenterArticleDto,
   ): Promise<HelpCenterArticle> {
     const article = await this.findOne(id);
-    const { target_tier_ids, ...rest } = updateDto;
+    const {
+      target_plan_ids,
+      target_plan_variant_ids,
+      target_access_pass_ids,
+      ...rest
+    } = updateDto;
 
-    if (target_tier_ids) {
-      article.targetTiers = await this.tierRepository.findBy({
-        id: In(target_tier_ids),
-      });
+    if (
+      target_plan_variant_ids !== undefined ||
+      target_plan_ids !== undefined
+    ) {
+      const { plans, variants } = await resolvePlanTargets(
+        this.planRepository,
+        this.planVariantRepository,
+        { planIds: target_plan_ids, variantIds: target_plan_variant_ids },
+      );
+      article.targetPlans = plans;
+      article.targetPlanVariants = variants;
+    }
+
+    if (target_access_pass_ids !== undefined) {
+      article.targetAccessPasses = await resolveAccessPassTargets(
+        this.accessPassPlanRepository,
+        target_access_pass_ids,
+      );
     }
 
     Object.assign(article, rest);

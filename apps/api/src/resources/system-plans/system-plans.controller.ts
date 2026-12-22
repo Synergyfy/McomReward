@@ -56,15 +56,6 @@ export class SystemPlansController {
     return this.systemPlansService.getPlanSchema();
   }
 
-  @Get("seasons")
-  @ApiOperation({
-    summary: "Get list of active seasons for plan configuration",
-  })
-  @ApiResponse({ status: 200, description: "Return seasons" })
-  getSeasons() {
-    return this.systemPlansService.getSeasons();
-  }
-
   @Get("plans/:id")
   @ApiOperation({ summary: "Get a plan by ID" })
   @ApiResponse({ status: 200, description: "Return the plan" })

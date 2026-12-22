@@ -7,7 +7,15 @@ export interface HelpCenterArticle {
   content: string;
   short_description: string;
   target_audience: TrainingTargetAudience;
-  targetTiers?: { id: string; name: string }[];
+  targetPlans?: { id: string; name: string }[];
+  targetPlanVariants?: Array<{
+    id: string;
+    plan?: { id: string; name: string };
+    tierLevel?: { id: string; name: string; sortOrder?: number };
+  }>;
+  targetPlanVariantIds?: string[];
+  targetAccessPasses?: Array<{ id: string; name: string; durationDays?: number }>;
+  targetAccessPassIds?: string[];
   createdAt: string;
 }
 
@@ -17,7 +25,9 @@ export interface CreateHelpCenterArticleDto {
   content: string;
   short_description: string;
   target_audience: TrainingTargetAudience;
-  target_tier_ids?: string[];
+  target_plan_ids?: string[];
+  target_plan_variant_ids?: string[];
+  target_access_pass_ids?: string[];
 }
 
 export type UpdateHelpCenterArticleDto = Partial<CreateHelpCenterArticleDto>;

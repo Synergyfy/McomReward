@@ -224,7 +224,13 @@ export interface PointPackage {
   points: number;
   price: number;
   currency: string;
-  tiers: Tier[];
+  plans: Array<{ id: string; name: string; slug?: string }>;
+  planVariants?: Array<{
+    id: string;
+    plan?: { id: string; name: string; slug?: string };
+    tierLevel?: { id: string; name: string; sortOrder?: number };
+  }>;
+  accessPasses?: Array<{ id: string; name: string; durationDays?: number }>;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -237,7 +243,9 @@ export interface PointPackageCreateInput {
   points: number;
   price: number;
   currency?: string;
-  tier_ids: string[]; // Keep snake_case for API input
+  plan_ids?: string[]; // Keep snake_case for API input
+  plan_variant_ids?: string[]; // Preferred variant-level targeting
+  access_pass_ids?: string[]; // Access pass targeting
   is_active?: boolean; // Keep snake_case for API input
 }
 
@@ -247,6 +255,8 @@ export interface PointPackageUpdateInput {
   points?: number;
   price?: number;
   currency?: string;
-  tier_ids?: string[]; // Keep snake_case for API input
+  plan_ids?: string[]; // Keep snake_case for API input
+  plan_variant_ids?: string[]; // Preferred variant-level targeting
+  access_pass_ids?: string[]; // Access pass targeting
   is_active?: boolean; // Keep snake_case for API input
 }

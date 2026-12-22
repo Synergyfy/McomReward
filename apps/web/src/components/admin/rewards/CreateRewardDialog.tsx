@@ -96,7 +96,7 @@ export default function CreateRewardDialog({ isOpen, onClose }: CreateRewardDial
       // reward_source: 'mcom',
       audience: 'all_businesses',
       sector_ids: [],
-      tier_ids: [],
+      plan_ids: [],
       is_points_enabled: true,
       is_stamps_enabled: false,
     };

@@ -19,13 +19,9 @@ const dataSource = new DataSource({
 
 async function check() {
   await dataSource.initialize();
-  const tiers = await dataSource.query(
-    `SELECT id, name, monthly_price, annual_price, is_default, status FROM "tier"`,
-  );
   const plans = await dataSource.query(
     `SELECT id, name, slug, "isActive" FROM "plans"`,
   );
-  console.log("Current Tiers in DB:", tiers);
   console.log("Current Plans in DB:", plans);
   await dataSource.destroy();
 }

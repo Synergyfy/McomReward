@@ -1,10 +1,6 @@
 import * as dotenv from "dotenv";
 import * as path from "path";
 import { DataSource } from "typeorm";
-import { Tier } from "./resources/tier/entities/tier.entity";
-import { TierType } from "./resources/tier/entities/tier-type.enum";
-import { TierStatus } from "./resources/tier/entities/tier-status.enum";
-import { TierHistory } from "./resources/tier/entities/tier-history.entity";
 import { Plan } from "./resources/plans/entities/plan.entity";
 import { PlanVariant } from "./resources/plans/entities/plan-variant.entity";
 import { PlanPrice } from "./resources/plans/entities/plan-price.entity";
@@ -29,8 +25,6 @@ const dataSource = new DataSource({
   database: process.env.POSTGRES_NAME || "postgres",
   host: process.env.POSTGRES_HOST || "localhost",
   entities: [
-    Tier,
-    TierHistory,
     Plan,
     PlanVariant,
     PlanPrice,
@@ -50,15 +44,12 @@ async function run() {
   const queryRunner = dataSource.createQueryRunner();
 
   try {
-    console.log("Clearing existing plans and tiers...");
+    console.log("Clearing existing plans...");
 
-    // Clear existing data — wrap each in exception handlers since tables may not exist yet
     for (const sql of [
-      `DELETE FROM "tier_history"`,
       `DELETE FROM "plan_prices"`,
       `DELETE FROM "plan_variants"`,
       `DELETE FROM "plans"`,
-      `DELETE FROM "tier"`,
     ]) {
       await queryRunner.query(`
         DO $$ BEGIN
@@ -107,34 +98,37 @@ async function run() {
       });
     }
 
-    console.log("Seeding 3 new production plans...");
+    console.log("Seeding 3 production plans...");
 
-    const tierRepo = dataSource.getRepository(Tier);
     const planRepo = dataSource.getRepository(Plan);
     const variantRepo = dataSource.getRepository(PlanVariant);
     const priceRepo = dataSource.getRepository(PlanPrice);
 
-    // 1. Starter Plan
-    const starterTier = await tierRepo.save({
-      name: "Starter Plan",
-      description:
-        "Essential digital loyalty and QR stamp card system for local merchants.",
-      is_default: true,
-      type: TierType.STANDARD,
-      status: TierStatus.PUBLISHED,
-      color_code: "#3B82F6",
-      monthly_price: 29.0,
-      quarterly_price: 79.0,
-      annual_price: 290.0,
-      features: [
-        "Up to 3 Active Campaigns",
-        "Digital Stamp Cards & QR Scans",
-        "Standard Points Engine",
-        "Basic Customer Analytics",
-        "Email Support",
-      ],
-      qrCodeCount: 5,
-      configuration: {
+    const featureFlagsBase = {
+      canCreateCampaignFromScratch: true,
+      canEditAdminTemplates: false,
+      hasAccessToAdvancedAnalytics: false,
+      canUpdateReward: true,
+      priorityInSearch: false,
+      allowCustomBranding: false,
+    };
+
+    const definitions = [
+      {
+        name: "Starter Plan",
+        slug: "starter-plan",
+        description:
+          "Essential digital loyalty and QR stamp card system for local merchants.",
+        features: [
+          "Up to 3 Active Campaigns",
+          "Digital Stamp Cards & QR Scans",
+          "Standard Points Engine",
+          "Basic Customer Analytics",
+          "Email Support",
+        ],
+        monthly: 29.0,
+        quarterly: 79.0,
+        annual: 290.0,
         quotas: {
           maxActiveCampaigns: 3,
           maxRewardsPerCampaign: 2,
@@ -142,63 +136,24 @@ async function run() {
           monthlyStampsAllowance: 500,
           maxTeamMembers: 2,
         },
-        featureFlags: {
-          canCreateCampaignFromScratch: true,
-          canEditAdminTemplates: false,
-          hasAccessToAdvancedAnalytics: false,
-          canUpdateReward: true,
-          priorityInSearch: false,
-          allowCustomBranding: false,
-        },
-      } as any,
-    });
-
-    const starterPlan = await planRepo.save({
-      name: "Starter Plan",
-      slug: "starter-plan",
-      description:
-        "Essential digital loyalty and QR stamp card system for local merchants.",
-      isActive: true,
-    });
-
-    const starterVariant = await variantRepo.save({
-      plan: starterPlan,
-      tierLevel: standardLvl,
-      configuration: starterTier.configuration,
-      features: starterTier.features,
-    });
-
-    await priceRepo.save({
-      planVariantId: starterVariant.id,
-      amount: 29.0,
-      currency: "GBP",
-      isActive: true,
-      effectiveFrom: new Date(),
-    });
-
-    console.log("✓ Seeded Starter Plan (ID:", starterTier.id, ")");
-
-    // 2. Growth Plan
-    const growthTier = await tierRepo.save({
-      name: "Growth Plan",
-      description:
-        "Advanced loyalty, custom rewards, CRM tools, and deeper analytics for growing businesses.",
-      is_default: false,
-      type: TierType.STANDARD,
-      status: TierStatus.PUBLISHED,
-      color_code: "#8B5CF6",
-      monthly_price: 59.0,
-      quarterly_price: 159.0,
-      annual_price: 590.0,
-      features: [
-        "Up to 10 Active Campaigns",
-        "Custom Loyalty Stamps, Gift Cards & Coupons",
-        "Advanced Analytics & CRM Dashboard",
-        "Matching Points & Cashback Engine",
-        "Priority Support",
-      ],
-      qrCodeCount: 15,
-      configuration: {
+        featureFlags: featureFlagsBase,
+        tierLevel: standardLvl,
+      },
+      {
+        name: "Growth Plan",
+        slug: "growth-plan",
+        description:
+          "Advanced loyalty, custom rewards, CRM tools, and deeper analytics for growing businesses.",
+        features: [
+          "Up to 10 Active Campaigns",
+          "Custom Loyalty Stamps, Gift Cards & Coupons",
+          "Advanced Analytics & CRM Dashboard",
+          "Matching Points & Cashback Engine",
+          "Priority Support",
+        ],
+        monthly: 59.0,
+        quarterly: 159.0,
+        annual: 590.0,
         quotas: {
           maxActiveCampaigns: 10,
           maxRewardsPerCampaign: 5,
@@ -207,62 +162,29 @@ async function run() {
           maxTeamMembers: 5,
         },
         featureFlags: {
-          canCreateCampaignFromScratch: true,
+          ...featureFlagsBase,
           canEditAdminTemplates: true,
           hasAccessToAdvancedAnalytics: true,
-          canUpdateReward: true,
           priorityInSearch: true,
           allowCustomBranding: true,
         },
-      } as any,
-    });
-
-    const growthPlan = await planRepo.save({
-      name: "Growth Plan",
-      slug: "growth-plan",
-      description:
-        "Advanced loyalty, custom rewards, CRM tools, and deeper analytics for growing businesses.",
-      isActive: true,
-    });
-
-    const growthVariant = await variantRepo.save({
-      plan: growthPlan,
-      tierLevel: proLvl,
-      configuration: growthTier.configuration,
-      features: growthTier.features,
-    });
-
-    await priceRepo.save({
-      planVariantId: growthVariant.id,
-      amount: 59.0,
-      currency: "GBP",
-      isActive: true,
-      effectiveFrom: new Date(),
-    });
-
-    console.log("✓ Seeded Growth Plan (ID:", growthTier.id, ")");
-
-    // 3. Enterprise Plan
-    const enterpriseTier = await tierRepo.save({
-      name: "Enterprise Plan",
-      description:
-        "Unlimited campaigns, full CRM, multi-location support, and dedicated account manager.",
-      is_default: false,
-      type: TierType.STANDARD,
-      status: TierStatus.PUBLISHED,
-      color_code: "#EC4899",
-      monthly_price: 129.0,
-      quarterly_price: 349.0,
-      annual_price: 1290.0,
-      features: [
-        "Unlimited Active Campaigns & Rewards",
-        "Full Multi-Tier Progression & Vault Access",
-        "Enterprise CRM & Marketing Circle Integration",
-        "Custom Storefront & Plaque Branding",
-        "24/7 Dedicated Account Manager",
-      ],
-      qrCodeCount: 50,
-      configuration: {
+        tierLevel: proLvl,
+      },
+      {
+        name: "Enterprise Plan",
+        slug: "enterprise-plan",
+        description:
+          "Unlimited campaigns, full CRM, multi-location support, and dedicated account manager.",
+        features: [
+          "Unlimited Active Campaigns & Rewards",
+          "Full Multi-Tier Progression & Vault Access",
+          "Enterprise CRM & Marketing Circle Integration",
+          "Custom Storefront & Plaque Branding",
+          "24/7 Dedicated Account Manager",
+        ],
+        monthly: 129.0,
+        quarterly: 349.0,
+        annual: 1290.0,
         quotas: {
           maxActiveCampaigns: -1,
           maxRewardsPerCampaign: -1,
@@ -271,40 +193,45 @@ async function run() {
           maxTeamMembers: 20,
         },
         featureFlags: {
-          canCreateCampaignFromScratch: true,
+          ...featureFlagsBase,
           canEditAdminTemplates: true,
           hasAccessToAdvancedAnalytics: true,
-          canUpdateReward: true,
           priorityInSearch: true,
           allowCustomBranding: true,
         },
-      } as any,
-    });
+        tierLevel: proPlusLvl,
+      },
+    ];
 
-    const enterprisePlan = await planRepo.save({
-      name: "Enterprise Plan",
-      slug: "enterprise-plan",
-      description:
-        "Unlimited campaigns, full CRM, multi-location support, and dedicated account manager.",
-      isActive: true,
-    });
+    for (const def of definitions) {
+      const plan = await planRepo.save({
+        name: def.name,
+        slug: def.slug,
+        description: def.description,
+        isActive: true,
+      });
 
-    const enterpriseVariant = await variantRepo.save({
-      plan: enterprisePlan,
-      tierLevel: proPlusLvl,
-      configuration: enterpriseTier.configuration,
-      features: enterpriseTier.features,
-    });
+      const variant = await variantRepo.save({
+        planId: plan.id,
+        tierLevelId: def.tierLevel.id,
+        configuration: {
+          quotas: def.quotas,
+          featureFlags: def.featureFlags,
+        },
+        features: def.features,
+        isActive: true,
+      });
 
-    await priceRepo.save({
-      planVariantId: enterpriseVariant.id,
-      amount: 129.0,
-      currency: "GBP",
-      isActive: true,
-      effectiveFrom: new Date(),
-    });
+      await priceRepo.save({
+        planVariantId: variant.id,
+        amount: def.monthly,
+        currency: "GBP",
+        isActive: true,
+        effectiveFrom: new Date(),
+      });
 
-    console.log("✓ Seeded Enterprise Plan (ID:", enterpriseTier.id, ")");
+      console.log("✓ Seeded", def.name, "(ID:", plan.id, ")");
+    }
 
     console.log("\n==========================================");
     console.log("All 3 plans successfully created in DB!");
@@ -312,6 +239,7 @@ async function run() {
   } catch (error) {
     console.error("Error during plan seeding:", error);
   } finally {
+    await queryRunner.release();
     await dataSource.destroy();
     console.log("Database connection closed.");
   }

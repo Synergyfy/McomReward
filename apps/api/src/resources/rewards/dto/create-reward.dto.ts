@@ -126,13 +126,32 @@ export class CreateRewardDto {
   sector_ids?: string[];
 
   @ApiProperty({
-    description: "The IDs of the tiers this reward is available to",
+    description: "The IDs of the plans this reward is available to",
     example: ["b2c3d4e5-f6g7-8901-2345-67890abcdefg"],
     required: false,
   })
   @IsArray()
   @IsOptional()
-  tier_ids?: string[];
+  plan_ids?: string[];
+
+  @ApiProperty({
+    description:
+      "The IDs of the plan variants this reward is available to (preferred)",
+    example: ["c3d4e5f6-g7h8-9012-3456-7890abcdefgh"],
+    required: false,
+  })
+  @IsArray()
+  @IsOptional()
+  plan_variant_ids?: string[];
+
+  @ApiProperty({
+    description: "The IDs of the access passes this reward is available to",
+    example: ["d4e5f6g7-h8i9-0123-4567-890abcdefghi"],
+    required: false,
+  })
+  @IsArray()
+  @IsOptional()
+  access_pass_ids?: string[];
 
   @ApiProperty({
     description: "Whether points are enabled for this reward",

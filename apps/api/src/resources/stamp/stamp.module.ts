@@ -10,7 +10,11 @@ import { Participant } from "../participant/entities/participant.entity";
 import { Business } from "../business/entities/business.entity";
 import { ParticipantCampaignBalanceModule } from "../participant-campaign-balance/participant-campaign-balance.module";
 import { Staff } from "../staff/entities/staff.entity";
-import { Tier } from "../tier/entities/tier.entity";
+import { Plan } from "../plans/entities/plan.entity";
+import { PlanVariant } from "../plans/entities/plan-variant.entity";
+import { AccessPassPlan } from "../access-passes/entities/access-pass-plan.entity";
+import { AccessPassSubscription } from "../access-passes/entities/access-pass-subscription.entity";
+import { PlansModule } from "../plans/plans.module";
 import { PaymentModule } from "../payment/payment.module";
 import { StampPackageService } from "./services/stamp-package.service";
 import { StampPackageController } from "./controllers/stamp-package.controller";
@@ -33,10 +37,14 @@ import { PointHistory } from "../participant-campaign-balance/entities/point-his
       Participant,
       Business,
       Staff,
-      Tier,
+      Plan,
+      PlanVariant,
+      AccessPassPlan,
+      AccessPassSubscription,
       PointHistory,
     ]),
     forwardRef(() => ParticipantCampaignBalanceModule),
+    PlansModule,
     PaymentModule,
   ],
   controllers: [

@@ -65,7 +65,7 @@ export const useTopRewards = () => {
 
 // Tier Breakdown
 const getTierBreakdown = async (): Promise<TierBreakdown[]> => {
-  const { data } = await api.get<TierBreakdown[]>('/tier/breakdown');
+  const { data } = await api.get<TierBreakdown[]>('/plans/admin/breakdown');
   return data;
 };
 

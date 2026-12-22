@@ -2,7 +2,7 @@ import { Entity, Column, ManyToOne, JoinColumn } from "typeorm";
 import { ApiProperty } from "@nestjs/swagger";
 import { AbstractBaseEntity } from "../../../database/entities/base.entity";
 import { Business } from "../../business/entities/business.entity";
-import { PaymentProvider } from "../../payment-history/entities/payment-history.entity";
+import { PaymentProvider } from "../../payment-history/entities/payment-provider.enum";
 import {
   AccessPassPlan,
   AccessPassConfiguration,

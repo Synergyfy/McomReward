@@ -5,7 +5,15 @@ export interface TrainingVideo {
   videoUrl: string; // Mapped from video_url
   coverImage?: string; // Mapped from cover_image
   targetAudience: 'business' | 'participant'; // Mapped from target_audience
-  targetTierIds?: string[]; // Mapped from target_tier_ids
+  targetPlanIds?: string[]; // Mapped from target_plan_ids
+  targetPlanVariantIds?: string[]; // Mapped from target_plan_variant_ids
+  targetPlanVariants?: Array<{
+    id: string;
+    plan?: { id: string; name: string };
+    tierLevel?: { id: string; name: string; sortOrder?: number };
+  }>;
+  targetAccessPassIds?: string[];
+  targetAccessPasses?: Array<{ id: string; name: string; durationDays?: number }>;
   createdAt: string; // Mapped from created_at
 }
 
@@ -15,7 +23,9 @@ export interface CreateTrainingVideoDto {
   video_url: string;
   cover_image?: string;
   target_audience: 'business' | 'participant';
-  target_tier_ids?: string[];
+  target_plan_ids?: string[];
+  target_plan_variant_ids?: string[];
+  target_access_pass_ids?: string[];
 }
 
 export interface GetTrainingVideosParams {

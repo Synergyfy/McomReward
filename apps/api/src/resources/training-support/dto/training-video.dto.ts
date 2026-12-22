@@ -34,11 +34,29 @@ export class CreateTrainingVideoDto {
   @IsOptional()
   cover_image?: string;
 
-  @ApiPropertyOptional({ type: [String], description: "IDs of Targeted Tiers" })
+  @ApiPropertyOptional({ type: [String], description: "IDs of Targeted Plans" })
   @IsArray()
   @IsUUID("4", { each: true })
   @IsOptional()
-  target_tier_ids?: string[];
+  target_plan_ids?: string[];
+
+  @ApiPropertyOptional({
+    type: [String],
+    description: "IDs of Targeted Plan Variants (preferred)",
+  })
+  @IsArray()
+  @IsUUID("4", { each: true })
+  @IsOptional()
+  target_plan_variant_ids?: string[];
+
+  @ApiPropertyOptional({
+    type: [String],
+    description: "IDs of Targeted Access Passes",
+  })
+  @IsArray()
+  @IsUUID("4", { each: true })
+  @IsOptional()
+  target_access_pass_ids?: string[];
 }
 
 export class UpdateTrainingVideoDto extends CreateTrainingVideoDto {}

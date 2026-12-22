@@ -5,7 +5,7 @@ import { SetupController } from "./setup.controller";
 import { BusinessReward } from "../rewards/entities/business-reward.entity";
 import { BusinessCampaign } from "../campaign/entities/business-campaign.entity";
 import { Staff } from "../staff/entities/staff.entity";
-import { Tier } from "../tier/entities/tier.entity";
+import { Plan } from "../plans/entities/plan.entity";
 import { Reward } from "../rewards/entities/reward.entity";
 import { Campaign } from "../campaign/entities/campaign.entity";
 import { PointPackage } from "../point-package/entities/point-package.entity";
@@ -16,7 +16,7 @@ import { PointPackage } from "../point-package/entities/point-package.entity";
       BusinessReward,
       BusinessCampaign,
       Staff,
-      Tier,
+      Plan,
       Reward,
       Campaign,
       PointPackage,

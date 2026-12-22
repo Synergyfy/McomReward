@@ -7,7 +7,9 @@ import { BusinessReward } from "../entities/business-reward.entity";
 import { Business } from "../../business/entities/business.entity";
 import { PlanSubscription } from "../../plans/entities/plan-subscription.entity";
 import { Sector } from "../../sector/entities/sector.entity";
-import { Tier } from "../../tier/entities/tier.entity";
+import { Plan } from "../../plans/entities/plan.entity";
+import { PlanVariant } from "../../plans/entities/plan-variant.entity";
+import { AccessPassPlan } from "../../access-passes/entities/access-pass-plan.entity";
 import { BusinessCampaign } from "../../campaign/entities/business-campaign.entity";
 import { Category } from "../../category/entities/category.entity";
 import { SubCategory } from "../../subcategory/entities/subcategory.entity";
@@ -29,7 +31,7 @@ describe("RewardsService", () => {
   let service: RewardsService;
   let rewardRepository: Repository<Reward>;
   let sectorRepository: Repository<Sector>;
-  let tierRepository: Repository<Tier>;
+  let planRepository: Repository<Plan>;
 
   const mockRewardRepository = {
     create: jest.fn(),
@@ -58,10 +60,19 @@ describe("RewardsService", () => {
     findBy: jest.fn(),
   };
 
-  const mockTierRepository = {
+  const mockPlanRepository = {
     findBy: jest.fn(),
     find: jest.fn(),
     findOne: jest.fn(),
+  };
+
+  const mockPlanVariantRepository = {
+    find: jest.fn().mockResolvedValue([]),
+    findOne: jest.fn(),
+  };
+
+  const mockAccessPassPlanRepository = {
+    find: jest.fn().mockResolvedValue([]),
   };
 
   const mockBusinessCampaignRepository = {
@@ -110,7 +121,15 @@ describe("RewardsService", () => {
           useValue: mockPlanSubscriptionRepository,
         },
         { provide: getRepositoryToken(Sector), useValue: mockSectorRepository },
-        { provide: getRepositoryToken(Tier), useValue: mockTierRepository },
+        { provide: getRepositoryToken(Plan), useValue: mockPlanRepository },
+        {
+          provide: getRepositoryToken(PlanVariant),
+          useValue: mockPlanVariantRepository,
+        },
+        {
+          provide: getRepositoryToken(AccessPassPlan),
+          useValue: mockAccessPassPlanRepository,
+        },
         {
           provide: getRepositoryToken(BusinessCampaign),
           useValue: mockBusinessCampaignRepository,
@@ -157,7 +176,7 @@ describe("RewardsService", () => {
     sectorRepository = module.get<Repository<Sector>>(
       getRepositoryToken(Sector),
     );
-    tierRepository = module.get<Repository<Tier>>(getRepositoryToken(Tier));
+    planRepository = module.get<Repository<Plan>>(getRepositoryToken(Plan));
   });
 
   it("should be defined", () => {
@@ -176,7 +195,7 @@ describe("RewardsService", () => {
       status: RewardStatus.ACTIVE,
     };
 
-    it("should create a reward without sectors or tiers", async () => {
+    it("should create a reward without sectors or plans", async () => {
       mockRewardRepository.create.mockReturnValue(createRewardDto);
       mockRewardRepository.save.mockResolvedValue(createRewardDto);
 
@@ -186,7 +205,7 @@ describe("RewardsService", () => {
         expect.objectContaining({
           ...createRewardDto,
           sectors: [],
-          tiers: [],
+          plans: [],
         }),
       );
     });
@@ -226,35 +245,36 @@ describe("RewardsService", () => {
       );
     });
 
-    it("should create a reward with valid tiers", async () => {
-      const tiers = [{ id: "t1", name: "Tier 1" }] as Tier[];
-      mockTierRepository.findBy.mockResolvedValue(tiers);
+    it("should create a reward with valid plans", async () => {
+      const plans = [{ id: "p1", name: "Plan 1", variants: [] }] as Plan[];
+      mockPlanRepository.find.mockResolvedValue(plans);
       mockRewardRepository.create.mockReturnValue({
         ...createRewardDto,
-        tiers,
+        plans,
       });
       mockRewardRepository.save.mockResolvedValue({
         ...createRewardDto,
-        tiers,
+        plans,
       });
 
-      const dto = { ...createRewardDto, tier_ids: ["t1"] };
+      const dto = { ...createRewardDto, plan_ids: ["p1"] };
       const result = await service.createReward(dto);
 
-      expect(mockTierRepository.findBy).toHaveBeenCalledWith({
-        id: expect.any(Object),
+      expect(mockPlanRepository.find).toHaveBeenCalledWith({
+        where: { id: expect.any(Object) },
+        relations: ["variants"],
       });
       expect(mockRewardRepository.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          tiers: tiers,
+          plans: plans,
         }),
       );
       expect(result).toBeDefined();
     });
 
-    it("should throw NotFoundException if tier not found", async () => {
-      mockTierRepository.findBy.mockResolvedValue([]);
-      const dto = { ...createRewardDto, tier_ids: ["t1"] };
+    it("should throw NotFoundException if plan not found", async () => {
+      mockPlanRepository.find.mockResolvedValue([]);
+      const dto = { ...createRewardDto, plan_ids: ["p1"] };
 
       await expect(service.createReward(dto)).rejects.toThrow(
         NotFoundException,

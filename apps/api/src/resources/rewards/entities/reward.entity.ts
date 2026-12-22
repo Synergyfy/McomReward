@@ -4,7 +4,9 @@ import { RewardType } from "../enums/reward-type.enum";
 import { RewardAudience } from "../enums/reward-audience.enum";
 import { RewardStatus } from "../enums/reward-status.enum";
 import { Sector } from "../../sector/entities/sector.entity";
-import { Tier } from "../../tier/entities/tier.entity";
+import { Plan } from "../../plans/entities/plan.entity";
+import { PlanVariant } from "../../plans/entities/plan-variant.entity";
+import { AccessPassPlan } from "../../access-passes/entities/access-pass-plan.entity";
 import { BusinessCampaign } from "../../campaign/entities/business-campaign.entity";
 import { PointHistory } from "../../participant-campaign-balance/entities/point-history.entity";
 import { BusinessReward } from "./business-reward.entity";
@@ -65,19 +67,47 @@ export class Reward extends AbstractBaseEntity {
   })
   sectors: Sector[];
 
-  @ManyToMany(() => Tier)
+  @ManyToMany(() => Plan)
   @JoinTable({
-    name: "reward_tiers_tier",
+    name: "reward_plans_plan",
     joinColumn: {
       name: "rewardId",
       referencedColumnName: "id",
     },
     inverseJoinColumn: {
-      name: "tierId",
+      name: "planId",
       referencedColumnName: "id",
     },
   })
-  tiers: Tier[];
+  plans: Plan[];
+
+  @ManyToMany(() => PlanVariant)
+  @JoinTable({
+    name: "reward_plan_variants",
+    joinColumn: {
+      name: "rewardId",
+      referencedColumnName: "id",
+    },
+    inverseJoinColumn: {
+      name: "planVariantId",
+      referencedColumnName: "id",
+    },
+  })
+  planVariants: PlanVariant[];
+
+  @ManyToMany(() => AccessPassPlan)
+  @JoinTable({
+    name: "reward_access_passes",
+    joinColumn: {
+      name: "rewardId",
+      referencedColumnName: "id",
+    },
+    inverseJoinColumn: {
+      name: "accessPassPlanId",
+      referencedColumnName: "id",
+    },
+  })
+  accessPasses: AccessPassPlan[];
 
   @OneToMany(() => PointHistory, (pointHistory) => pointHistory.reward)
   pointHistories: PointHistory[];

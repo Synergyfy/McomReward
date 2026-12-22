@@ -13,7 +13,9 @@ import { BusinessReward } from "../rewards/entities/business-reward.entity";
 import { Staff } from "../staff/entities/staff.entity";
 import { WishlistAggregate } from "../wishlist/entities/wishlist-aggregate.entity";
 import { WishlistItem } from "../wishlist/entities/wishlist-item.entity";
-import { Tier } from "../tier/entities/tier.entity";
+import { Plan } from "../plans/entities/plan.entity";
+import { PlanVariant } from "../plans/entities/plan-variant.entity";
+import { AccessPassPlan } from "../access-passes/entities/access-pass-plan.entity";
 import { ParticipantCampaignBalance } from "../participant-campaign-balance/entities/participant-campaign-balance.entity";
 import { MailModule } from "../../mail/mail.module";
 import { CapabilityModule } from "../capability/capability.module";
@@ -35,7 +37,9 @@ import { PartnerIssuanceMetricsModule } from "../partner-rewards/partner-issuanc
       Staff,
       WishlistAggregate,
       WishlistItem,
-      Tier,
+      Plan,
+      PlanVariant,
+      AccessPassPlan,
       ParticipantCampaignBalance,
       PlanSubscription,
     ]),

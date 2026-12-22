@@ -2,12 +2,9 @@ import { Entity, Column, ManyToOne, JoinColumn, Index } from "typeorm";
 import { Business } from "../../business/entities/business.entity";
 import { AbstractBaseEntity } from "../../../database/entities/base.entity";
 import { PlanSubscription } from "../../plans/entities/plan-subscription.entity";
+import { PaymentProvider } from "./payment-provider.enum";
 
-export enum PaymentProvider {
-  STRIPE = "stripe",
-  PAYPAL = "paypal",
-  MCOM_WALLET = "mcom_wallet",
-}
+export { PaymentProvider } from "./payment-provider.enum";
 
 export enum PaymentStatus {
   SUCCEEDED = "succeeded",

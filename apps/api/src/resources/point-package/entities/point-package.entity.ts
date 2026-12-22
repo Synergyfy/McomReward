@@ -1,6 +1,8 @@
 import { Entity, Column, ManyToMany, JoinTable } from "typeorm";
 import { AbstractBaseEntity } from "../../../database/entities/base.entity";
-import { Tier } from "../../tier/entities/tier.entity";
+import { Plan } from "../../plans/entities/plan.entity";
+import { PlanVariant } from "../../plans/entities/plan-variant.entity";
+import { AccessPassPlan } from "../../access-passes/entities/access-pass-plan.entity";
 
 @Entity("point_packages")
 export class PointPackage extends AbstractBaseEntity {
@@ -19,13 +21,32 @@ export class PointPackage extends AbstractBaseEntity {
   @Column({ default: "GBP" })
   currency: string;
 
-  @ManyToMany(() => Tier)
+  @ManyToMany(() => Plan)
   @JoinTable({
-    name: "point_package_tiers",
+    name: "point_package_plans",
     joinColumn: { name: "point_package_id", referencedColumnName: "id" },
-    inverseJoinColumn: { name: "tier_id", referencedColumnName: "id" },
+    inverseJoinColumn: { name: "plan_id", referencedColumnName: "id" },
   })
-  tiers: Tier[];
+  plans: Plan[];
+
+  @ManyToMany(() => PlanVariant)
+  @JoinTable({
+    name: "point_package_plan_variants",
+    joinColumn: { name: "point_package_id", referencedColumnName: "id" },
+    inverseJoinColumn: { name: "planVariantId", referencedColumnName: "id" },
+  })
+  planVariants: PlanVariant[];
+
+  @ManyToMany(() => AccessPassPlan)
+  @JoinTable({
+    name: "point_package_access_passes",
+    joinColumn: { name: "point_package_id", referencedColumnName: "id" },
+    inverseJoinColumn: {
+      name: "accessPassPlanId",
+      referencedColumnName: "id",
+    },
+  })
+  accessPasses: AccessPassPlan[];
 
   @Column({ default: true })
   is_active: boolean;

@@ -14,7 +14,6 @@ import EarnPointsPagePreview from '@/components/dashboard/campaigns/previews/Ear
 import RedeemPointsPagePreview from '@/components/dashboard/campaigns/previews/RedeemPointsPagePreview';
 import ContactUsPagePreview from '@/components/dashboard/campaigns/previews/ContactUsPagePreview';
 import FooterPreview from '@/components/dashboard/campaigns/previews/FooterPreview';
-import StepChooseCampaignType from '@/components/dashboard/campaigns/StepChooseCampaignType';
 import StepSetCampaignDetails from '@/components/dashboard/campaigns/StepSetCampaignDetails';
 import StepConfigureEarnPoints from '@/components/dashboard/campaigns/StepConfigureEarnPoints';
 import StepConfigureRedeemPoints from '@/components/dashboard/campaigns/StepConfigureRedeemPoints';
@@ -72,7 +71,7 @@ function TemplateReviewStep({ onBack, onSave }: { onBack: () => void; onSave: (d
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Step 7: Review & Save</CardTitle>
+        <CardTitle>Step 6: Review & Save</CardTitle>
       </CardHeader>
       <CardContent className="space-y-6">
         <div className="flex items-center gap-2 text-green-600">
@@ -122,7 +121,7 @@ function TemplateCampaignWizard({ campaign, templateRewards, onSave, onClose }: 
   const { updateFormData } = useCampaignForm();
   const [currentStep, setCurrentStep] = useState(1);
   const [dataLoaded, setDataLoaded] = useState(false);
-  const totalSteps = 7;
+  const totalSteps = 6; // All campaigns are QR code campaigns
 
   useEffect(() => {
     if (campaign && !dataLoaded) {
@@ -151,13 +150,12 @@ function TemplateCampaignWizard({ campaign, templateRewards, onSave, onClose }: 
 
   const renderStep = () => {
     switch (currentStep) {
-      case 1: return <StepChooseCampaignType onNext={handleNext} onBack={handleBack} />;
-      case 2: return <StepSetCampaignDetails onNext={handleNext} onBack={handleBack} />;
-      case 3: return <StepConfigureEarnPoints onNext={handleNext} onBack={handleBack} />;
-      case 4: return <StepConfigureRedeemPoints onNext={handleNext} onBack={handleBack} />;
-      case 5: return <StepConfigureContactUs onNext={handleNext} onBack={handleBack} />;
-      case 6: return <StepConfigureFooter onNext={handleNext} onBack={handleBack} />;
-      case 7: return <TemplateReviewStep onBack={handleBack} onSave={onSave} />;
+      case 1: return <StepSetCampaignDetails stepNumber={1} onNext={handleNext} />;
+      case 2: return <StepConfigureEarnPoints onNext={handleNext} onBack={handleBack} />;
+      case 3: return <StepConfigureRedeemPoints onNext={handleNext} onBack={handleBack} />;
+      case 4: return <StepConfigureContactUs onNext={handleNext} onBack={handleBack} />;
+      case 5: return <StepConfigureFooter onNext={handleNext} onBack={handleBack} />;
+      case 6: return <TemplateReviewStep onBack={handleBack} onSave={onSave} />;
       default: return null;
     }
   };

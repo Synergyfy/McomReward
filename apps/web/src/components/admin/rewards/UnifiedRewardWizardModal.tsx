@@ -51,6 +51,13 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Badge } from '@/components/ui/badge';
 import toast from 'react-hot-toast';
 import { useCreateReward, useUpdateReward } from '@/services/rewards/hook';
+import { useGetAdminPlans } from '@/services/admin/plans';
+import { useGetAdminAccessPassPlans } from '@/services/admin/access-passes';
+import { PlanVariantSelector } from '@/components/admin/plans/PlanVariantSelector';
+import {
+    derivePlanIdsFromVariantIds,
+    resolveVariantIdsFromLegacyPlanIds,
+} from '@/lib/plan-variants';
 import {
     useAdminCentralAccessPlans,
     useAdminCentralMemberships,
@@ -59,7 +66,6 @@ import {
     useAdminMallTemplates,
 } from '@/services/reward-fulfilment/hook';
 import { useGetSectors } from '@/services/sectors/hook';
-import { useGetTiers } from '@/services/tiers/hook';
 import { RewardResponse, CreateRewardRequest } from '@/services/rewards/types';
 
 export type RewardType = 'point' | 'stamp';
@@ -101,7 +107,9 @@ export default function UnifiedRewardWizardModal({
     const { mutate: createReward, isPending: isCreating } = useCreateReward();
     const { mutate: updateReward, isPending: isUpdating } = useUpdateReward();
     const { data: sectors = [] } = useGetSectors();
-    const { data: tiers = [] } = useGetTiers();
+    const { data: plans = [] } = useGetAdminPlans();
+    const { data: accessPasses = [], isLoading: isLoadingAccessPasses } =
+        useGetAdminAccessPassPlans();
 
     // Determine types
     const isEditMode = mode === 'edit';
@@ -132,7 +140,8 @@ export default function UnifiedRewardWizardModal({
     // Step 3: Audience & Visibility
     const [audience, setAudience] = useState<string>('all business');
     const [selectedSectors, setSelectedSectors] = useState<string[]>([]);
-    const [selectedTiers, setSelectedTiers] = useState<string[]>([]);
+    const [selectedPlanVariantIds, setSelectedPlanVariantIds] = useState<string[]>([]);
+    const [selectedAccessPassIds, setSelectedAccessPassIds] = useState<string[]>([]);
     const [status, setStatus] = useState<string>('active');
     const [expiryDate, setExpiryDate] = useState<string>('');
     const [quantity, setQuantity] = useState<string>('0'); // 0 = Unlimited
@@ -223,9 +232,19 @@ export default function UnifiedRewardWizardModal({
                 setStampIcon(reward.stamp_emoji || '⭐');
 
                 setAudience(reward.audience || 'all business');
-                // Note: sector_ids and tier_ids might not be in RewardResponse typically, 
-                // but if they were, we'd load them here. 
-                // Assuming we might not have them on edit unless fetched specifically.
+                const variantIdsFromReward =
+                    reward.planVariants?.map((variant) => variant.id) ||
+                    reward.plan_variant_ids ||
+                    resolveVariantIdsFromLegacyPlanIds(
+                        plans ?? [],
+                        reward.plans?.map((plan) => plan.id),
+                    );
+                setSelectedPlanVariantIds(variantIdsFromReward);
+                setSelectedAccessPassIds(
+                    reward.accessPasses?.map((accessPass) => accessPass.id) ||
+                    reward.access_pass_ids ||
+                    [],
+                );
 
                 setImage(reward.image);
                 setQuantity(String(reward.quantity));
@@ -315,7 +334,8 @@ export default function UnifiedRewardWizardModal({
         setStampIcon('⭐');
         setAudience('all business');
         setSelectedSectors([]);
-        setSelectedTiers([]);
+        setSelectedPlanVariantIds([]);
+        setSelectedAccessPassIds([]);
         setStatus('active');
         setExpiryDate('');
         setQuantity('0');
@@ -405,9 +425,9 @@ export default function UnifiedRewardWizardModal({
 
     const step3Valid = useMemo(() => {
         if (audience === 'specific sectors' && selectedSectors.length === 0) return false;
-        if (audience === 'specific tiers' && selectedTiers.length === 0) return false;
+        if (audience === 'specific tiers' && selectedPlanVariantIds.length === 0 && selectedAccessPassIds.length === 0) return false;
         return true;
-    }, [audience, selectedSectors, selectedTiers]);
+    }, [audience, selectedSectors, selectedPlanVariantIds, selectedAccessPassIds]);
 
     const step4Valid = useMemo(() => {
         return !!image;
@@ -578,7 +598,9 @@ export default function UnifiedRewardWizardModal({
                 quantity: Number(quantity),
                 audience,
                 sector_ids: audience === 'specific sectors' ? selectedSectors : [],
-                tier_ids: audience === 'specific tiers' ? selectedTiers : [],
+                plan_ids: audience === 'specific tiers' ? derivePlanIdsFromVariantIds(plans ?? [], selectedPlanVariantIds) : [],
+                plan_variant_ids: audience === 'specific tiers' ? selectedPlanVariantIds : [],
+                access_pass_ids: audience === 'specific tiers' ? selectedAccessPassIds : [],
                 status,
                 image: finalImageUrl,
                 expiry_datetime: expiryDate ? new Date(expiryDate).toISOString() : new Date(new Date().setFullYear(new Date().getFullYear() + 1)).toISOString(),
@@ -606,7 +628,9 @@ export default function UnifiedRewardWizardModal({
                         is_stamps_enabled: isStampsEnabled,
                         audience,
                         sector_ids: selectedSectors,
-                        tier_ids: selectedTiers,
+                        plan_ids: derivePlanIdsFromVariantIds(plans ?? [], selectedPlanVariantIds),
+                        plan_variant_ids: selectedPlanVariantIds,
+                        access_pass_ids: selectedAccessPassIds,
                         status,
                         image: finalImageUrl,
                         expiry: expiryDate,
@@ -1361,7 +1385,7 @@ export default function UnifiedRewardWizardModal({
                                         <SelectContent>
                                             <SelectItem value="all business">All Business</SelectItem>
                                             <SelectItem value="specific sectors">Specific Sectors</SelectItem>
-                                            <SelectItem value="specific tiers">Specific Tiers</SelectItem>
+                                            <SelectItem value="specific tiers">Specific Plans &amp; Access Passes</SelectItem>
                                         </SelectContent>
                                     </Select>
                                 </div>
@@ -1384,6 +1408,25 @@ export default function UnifiedRewardWizardModal({
                                                 </div>
                                             ))}
                                         </div>
+                                    </div>
+                                )}
+
+                                {audience === 'specific tiers' && (
+                                    <div className="p-4 bg-gray-50 dark:bg-gray-900 rounded-lg border">
+                                        <Label className="mb-1 block">Select Plans, Variants &amp; Access Passes</Label>
+                                        <p className="text-xs text-muted-foreground mb-2">
+                                            Select a plan to reveal its variants, or include standalone access passes.
+                                        </p>
+                                        <PlanVariantSelector
+                                            plans={plans ?? []}
+                                            selectedVariantIds={selectedPlanVariantIds}
+                                            onChange={setSelectedPlanVariantIds}
+                                            maxHeightClassName="max-h-56"
+                                            accessPasses={accessPasses}
+                                            selectedAccessPassIds={selectedAccessPassIds}
+                                            onAccessPassChange={setSelectedAccessPassIds}
+                                            accessPassesLoading={isLoadingAccessPasses}
+                                        />
                                     </div>
                                 )}
 

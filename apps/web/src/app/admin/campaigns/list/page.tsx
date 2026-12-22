@@ -9,6 +9,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useGetAdminCampaigns, useDeleteCampaign } from '@/services/campaigns/hook';
 import { CampaignResponse } from '@/services/campaigns/types';
+import { formatTargetAudienceLabels } from '@/lib/plan-variants';
 import LoadingSpinner from '@/components/ui/Loading';
 import { Megaphone, Trash2 } from 'lucide-react';
 import {
@@ -21,12 +22,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import { toast } from 'sonner';
 
 function isValidImageUrl(url: string | null | undefined) {
@@ -216,30 +211,13 @@ export default function AdminCampaignsPage() {
                   <h5 className="font-extrabold text-xl text-gray-900 mb-2 truncate">{campaign.name}</h5>
                   <p className="text-gray-600 text-sm mb-4 h-10 overflow-hidden text-ellipsis">{campaign.campaignMessage}</p>
 
-                  {campaign.targetTiers?.some(t => t.type === 'seasonal') && (
+                  {formatTargetAudienceLabels(campaign.targetPlanVariants, campaign.targetPlans, campaign.targetAccessPasses).length > 0 && (
                     <div className="flex flex-wrap justify-center gap-1 mb-4">
-                      {Array.from(new Set(campaign.targetTiers
-                        .filter(t => t.type === 'seasonal' && t.season)
-                        .map(t => JSON.stringify(t.season))))
-                        .map((sJson: any) => {
-                          const season = JSON.parse(sJson);
-                          return (
-                            <TooltipProvider key={season.id}>
-                              <Tooltip>
-                                <TooltipTrigger asChild>
-                                  <Badge variant="outline" className="cursor-help bg-blue-50 text-blue-700 border-blue-200">
-                                    {season.name}
-                                  </Badge>
-                                </TooltipTrigger>
-                                <TooltipContent>
-                                  <p className="text-xs">
-                                    {new Date(season.startDate).toLocaleDateString()} - {new Date(season.endDate).toLocaleDateString()}
-                                  </p>
-                                </TooltipContent>
-                              </Tooltip>
-                            </TooltipProvider>
-                          );
-                        })}
+                      {formatTargetAudienceLabels(campaign.targetPlanVariants, campaign.targetPlans, campaign.targetAccessPasses).map((label, index) => (
+                        <Badge key={`${label}-${index}`} variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
+                          {label}
+                        </Badge>
+                      ))}
                     </div>
                   )}
 

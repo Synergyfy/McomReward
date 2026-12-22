@@ -58,6 +58,14 @@ export class PlansController {
     return this.plansService.findAllAdmin();
   }
 
+  @Get("admin/breakdown")
+  @Roles(Role.Admin)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Get business count breakdown by plan (Admin)" })
+  getBreakdown() {
+    return this.plansService.getPlanBreakdown();
+  }
+
   @Get("schema")
   @Public()
   @ApiOperation({ summary: "Get capabilities & quotas schema" })

@@ -5,11 +5,19 @@ import {
   OnModuleInit,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Repository, In } from "typeorm";
+import { Repository, Brackets, MoreThan } from "typeorm";
 import { PointPackage } from "./entities/point-package.entity";
 import { CreatePointPackageDto } from "./dto/create-point-package.dto";
 import { UpdatePointPackageDto } from "./dto/update-point-package.dto";
-import { Tier } from "../tier/entities/tier.entity";
+import { Plan } from "../plans/entities/plan.entity";
+import { PlanVariant } from "../plans/entities/plan-variant.entity";
+import { resolvePlanTargets } from "../plans/utils/plan-target.util";
+import { AccessPassPlan } from "../access-passes/entities/access-pass-plan.entity";
+import {
+  AccessPassSubscription,
+  AccessPassSubscriptionStatus,
+} from "../access-passes/entities/access-pass-subscription.entity";
+import { resolveAccessPassTargets } from "../access-passes/utils/access-pass-target.util";
 import { PaginationResult } from "../../common/interfaces/pagination-result.interface";
 
 import {
@@ -32,8 +40,14 @@ export class PointPackageService implements OnModuleInit {
     private readonly pointPackageRepository: Repository<PointPackage>,
     @InjectRepository(BusinessPointPackage)
     private readonly businessPointPackageRepository: Repository<BusinessPointPackage>,
-    @InjectRepository(Tier)
-    private readonly tierRepository: Repository<Tier>,
+    @InjectRepository(Plan)
+    private readonly planRepository: Repository<Plan>,
+    @InjectRepository(PlanVariant)
+    private readonly planVariantRepository: Repository<PlanVariant>,
+    @InjectRepository(AccessPassPlan)
+    private readonly accessPassPlanRepository: Repository<AccessPassPlan>,
+    @InjectRepository(AccessPassSubscription)
+    private readonly accessPassSubscriptionRepository: Repository<AccessPassSubscription>,
     private readonly paymentService: PaymentService,
     private readonly fulfillmentService: PaymentFulfillmentService,
   ) {}
@@ -50,19 +64,75 @@ export class PointPackageService implements OnModuleInit {
   async create(
     createPointPackageDto: CreatePointPackageDto,
   ): Promise<PointPackage> {
-    const { tier_ids, ...rest } = createPointPackageDto;
+    const {
+      plan_ids,
+      plan_variant_ids,
+      access_pass_ids,
+      ...rest
+    } = createPointPackageDto;
 
-    const tiers = await this.tierRepository.findBy({ id: In(tier_ids) });
-    if (tiers.length !== tier_ids.length) {
-      throw new NotFoundException("One or more tiers not found");
-    }
+    const { plans, variants } = await resolvePlanTargets(
+      this.planRepository,
+      this.planVariantRepository,
+      { planIds: plan_ids, variantIds: plan_variant_ids },
+    );
+
+    const accessPasses = await resolveAccessPassTargets(
+      this.accessPassPlanRepository,
+      access_pass_ids,
+    );
 
     const pointPackage = this.pointPackageRepository.create({
       ...rest,
-      tiers,
+      plans,
+      planVariants: variants,
+      accessPasses,
     });
 
     return this.pointPackageRepository.save(pointPackage);
+  }
+
+  private readonly packageRelations = [
+    "plans",
+    "planVariants",
+    "planVariants.plan",
+    "planVariants.tierLevel",
+    "accessPasses",
+  ];
+
+  private async resolveVariantIdsForPlanOrVariant(
+    id: string,
+  ): Promise<{ variantIds: string[]; planId: string | null }> {
+    const variant = await this.planVariantRepository.findOne({
+      where: { id },
+    });
+    if (variant) {
+      return { variantIds: [variant.id], planId: variant.planId };
+    }
+
+    const variants = await this.planVariantRepository.find({
+      where: { planId: id },
+    });
+    return {
+      variantIds: variants.map((variant) => variant.id),
+      planId: id,
+    };
+  }
+
+  private async getActiveAccessPassPlanIds(
+    businessId: string,
+  ): Promise<string[]> {
+    const subscriptions = await this.accessPassSubscriptionRepository.find({
+      where: {
+        businessId,
+        status: AccessPassSubscriptionStatus.ACTIVE,
+        expiresAt: MoreThan(new Date()),
+      },
+      select: ["planId"],
+    });
+    return Array.from(
+      new Set(subscriptions.map((subscription) => subscription.planId)),
+    );
   }
 
   async findAll(
@@ -70,7 +140,7 @@ export class PointPackageService implements OnModuleInit {
     limit: number,
   ): Promise<PaginationResult<PointPackage>> {
     const [data, total] = await this.pointPackageRepository.findAndCount({
-      relations: ["tiers"],
+      relations: this.packageRelations,
       order: { created_at: "DESC" },
       skip: (page - 1) * limit,
       take: limit,
@@ -94,7 +164,7 @@ export class PointPackageService implements OnModuleInit {
   async findOne(id: string): Promise<PointPackage> {
     const pointPackage = await this.pointPackageRepository.findOne({
       where: { id },
-      relations: ["tiers"],
+      relations: this.packageRelations,
     });
 
     if (!pointPackage) {
@@ -109,14 +179,28 @@ export class PointPackageService implements OnModuleInit {
     updatePointPackageDto: UpdatePointPackageDto,
   ): Promise<PointPackage> {
     const pointPackage = await this.findOne(id);
-    const { tier_ids, ...rest } = updatePointPackageDto;
+    const {
+      plan_ids,
+      plan_variant_ids,
+      access_pass_ids,
+      ...rest
+    } = updatePointPackageDto;
 
-    if (tier_ids) {
-      const tiers = await this.tierRepository.findBy({ id: In(tier_ids) });
-      if (tiers.length !== tier_ids.length) {
-        throw new NotFoundException("One or more tiers not found");
-      }
-      pointPackage.tiers = tiers;
+    if (plan_variant_ids !== undefined || plan_ids !== undefined) {
+      const { plans, variants } = await resolvePlanTargets(
+        this.planRepository,
+        this.planVariantRepository,
+        { planIds: plan_ids, variantIds: plan_variant_ids },
+      );
+      pointPackage.plans = plans;
+      pointPackage.planVariants = variants;
+    }
+
+    if (access_pass_ids !== undefined) {
+      pointPackage.accessPasses = await resolveAccessPassTargets(
+        this.accessPassPlanRepository,
+        access_pass_ids,
+      );
     }
 
     Object.assign(pointPackage, rest);
@@ -130,16 +214,53 @@ export class PointPackageService implements OnModuleInit {
     }
   }
 
-  async getAvailablePackages(
-    tierId: string,
+  private async queryAvailablePackages(
+    variantIds: string[],
+    planId: string | null,
+    accessPassPlanIds: string[],
     page: number,
     limit: number,
   ): Promise<PaginationResult<PointPackage>> {
-    const [data, total] = await this.pointPackageRepository
+    const qb = this.pointPackageRepository
       .createQueryBuilder("package")
-      .innerJoin("package.tiers", "tier")
-      .where("tier.id = :tierId", { tierId })
-      .andWhere("package.is_active = :isActive", { isActive: true })
+      .leftJoinAndSelect("package.plans", "plan")
+      .leftJoinAndSelect("package.planVariants", "variant")
+      .leftJoinAndSelect("variant.plan", "variantPlan")
+      .leftJoinAndSelect("variant.tierLevel", "variantTierLevel")
+      .leftJoinAndSelect("package.accessPasses", "accessPass")
+      .where("package.is_active = :isActive", { isActive: true });
+
+    if (planId || accessPassPlanIds.length > 0) {
+      qb.andWhere(
+        new Brackets((sub) => {
+          sub
+            .where(
+              "NOT EXISTS (SELECT 1 FROM point_package_plan_variants ppv WHERE ppv.point_package_id = package.id)",
+            )
+            .andWhere(
+              "NOT EXISTS (SELECT 1 FROM point_package_plans ppp WHERE ppp.point_package_id = package.id)",
+            )
+            .andWhere(
+              "NOT EXISTS (SELECT 1 FROM point_package_access_passes ppap WHERE ppap.point_package_id = package.id)",
+            );
+
+          if (variantIds.length > 0) {
+            sub.orWhere("variant.id IN (:...variantIds)", { variantIds });
+          }
+          if (planId) {
+            sub.orWhere("variant.plan_id = :planId", { planId });
+            sub.orWhere("plan.id = :planId", { planId });
+          }
+          if (accessPassPlanIds.length > 0) {
+            sub.orWhere("accessPass.id IN (:...accessPassPlanIds)", {
+              accessPassPlanIds,
+            });
+          }
+        }),
+      );
+    }
+
+    const [data, total] = await qb
       .orderBy("package.created_at", "DESC")
       .skip((page - 1) * limit)
       .take(limit)
@@ -158,6 +279,54 @@ export class PointPackageService implements OnModuleInit {
       next,
       previous,
     };
+  }
+
+  async getAvailablePackages(
+    planId: string,
+    page: number,
+    limit: number,
+  ): Promise<PaginationResult<PointPackage>> {
+    const resolved = await this.resolveVariantIdsForPlanOrVariant(planId);
+    return this.queryAvailablePackages(
+      resolved.variantIds,
+      resolved.planId,
+      [],
+      page,
+      limit,
+    );
+  }
+
+  async getAvailablePackagesForBusiness(
+    businessId: string,
+    planTargetId: string | null,
+    page: number,
+    limit: number,
+  ): Promise<PaginationResult<PointPackage>> {
+    const accessPassPlanIds =
+      await this.getActiveAccessPassPlanIds(businessId);
+    const resolved = planTargetId
+      ? await this.resolveVariantIdsForPlanOrVariant(planTargetId)
+      : { variantIds: [], planId: null };
+
+    if (!resolved.planId && accessPassPlanIds.length === 0) {
+      return {
+        data: [],
+        total: 0,
+        page: Number(page),
+        limit: Number(limit),
+        totalPages: 0,
+        next: null,
+        previous: null,
+      };
+    }
+
+    return this.queryAvailablePackages(
+      resolved.variantIds,
+      resolved.planId,
+      accessPassPlanIds,
+      page,
+      limit,
+    );
   }
 
   async buyPackage(businessId: string, packageId: string, provider: string) {
@@ -295,14 +464,25 @@ export class PointPackageService implements OnModuleInit {
       );
     }
   }
-  async findByTier(tierId: string): Promise<PointPackage[]> {
-    return this.pointPackageRepository.find({
-      where: {
-        tiers: { id: tierId },
-        is_active: true,
-      },
-      order: { created_at: "DESC" },
-    });
+  async findByPlan(planId: string): Promise<PointPackage[]> {
+    const { variantIds } = await this.resolveVariantIdsForPlanOrVariant(planId);
+
+    const qb = this.pointPackageRepository
+      .createQueryBuilder("package")
+      .leftJoinAndSelect("package.plans", "plan")
+      .leftJoinAndSelect("package.planVariants", "variant")
+      .leftJoinAndSelect("variant.plan", "variantPlan")
+      .leftJoinAndSelect("variant.tierLevel", "variantTierLevel")
+      .leftJoinAndSelect("package.accessPasses", "accessPass")
+      .where("package.is_active = :isActive", { isActive: true });
+
+    if (variantIds.length > 0) {
+      qb.andWhere("variant.id IN (:...variantIds)", { variantIds });
+    } else {
+      qb.andWhere("plan.id = :planId", { planId });
+    }
+
+    return qb.orderBy("package.created_at", "DESC").getMany();
   }
 
   async getAggregateBalance(

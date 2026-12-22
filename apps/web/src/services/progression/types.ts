@@ -137,6 +137,7 @@ export type UpdateCustomerBadgePayload = Partial<CreateCustomerBadgePayload>;
 export interface OverrideBusinessTierPayload {
     businessId: string;
     tierId: string;
+    planVariantId?: string;
 }
 
 export interface OverrideCustomerBadgePayload {

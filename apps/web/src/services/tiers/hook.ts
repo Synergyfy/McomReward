@@ -2,22 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import api from '../api';
 import { TierResponse, Subscription, BillingHistory, BusinessSubscriptionResponse } from './types';
 
-const TIERS_QUERY_KEY = 'tiers';
 const SUBSCRIPTION_QUERY_KEY = 'subscription';
 const BILLING_HISTORY_QUERY_KEY = 'billingHistory';
-
-// Get Tiers
-const getTiers = async (): Promise<TierResponse[]> => {
-    const { data } = await api.get<TierResponse[]>('/tier');
-    return data;
-};
-
-export const useGetTiers = () => {
-    return useQuery({
-        queryKey: [TIERS_QUERY_KEY],
-        queryFn: getTiers,
-    });
-};
 
 // Get My Subscription
 const getMySubscription = async (businessId?: string): Promise<Subscription> => {

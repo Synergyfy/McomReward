@@ -37,14 +37,12 @@ import {
   PlanSubscriptionStatus,
   PlanType,
 } from "../resources/plans/entities/plan-subscription.entity";
-import { Tier } from "../resources/tier/entities/tier.entity";
 import { Coupon } from "../resources/coupon/entities/coupon.entity";
 import { RewardType } from "../resources/rewards/enums/reward-type.enum";
 import { BadgeLevel } from "../resources/rewards/enums/badge-level.enum";
 import { RewardSource } from "../resources/rewards/enums/reward-source.enum";
 import { RewardAudience } from "../resources/rewards/enums/reward-audience.enum";
 import { RewardStatus } from "../resources/rewards/enums/reward-status.enum";
-import { TierStatus } from "../resources/tier/entities/tier-status.enum";
 import {
   PaymentHistory,
   PaymentProvider,
@@ -101,8 +99,6 @@ export class SeederService {
     private readonly qrPlaqueRepository: Repository<QrPlaque>,
     @InjectRepository(PlanSubscription)
     private readonly planSubscriptionRepository: Repository<PlanSubscription>,
-    @InjectRepository(Tier)
-    private readonly tierRepository: Repository<Tier>,
     @InjectRepository(Coupon)
     private readonly couponRepository: Repository<Coupon>,
     @InjectRepository(PaymentHistory)
@@ -289,44 +285,7 @@ export class SeederService {
       },
     ]);
 
-    const tiers = await this.tierRepository.save([
-      {
-        name: "Bronze",
-        status: TierStatus.PUBLISHED,
-        monthly_price: 10,
-        quarterly_price: 25,
-        annual_price: 90,
-        features: [
-          "Basic analytics",
-          "1 active campaign",
-          "Up to 100 participants",
-        ],
-      },
-      {
-        name: "Silver",
-        status: TierStatus.PUBLISHED,
-        monthly_price: 20,
-        quarterly_price: 50,
-        annual_price: 180,
-        features: [
-          "Advanced analytics",
-          "5 active campaigns",
-          "Up to 1000 participants",
-        ],
-      },
-      {
-        name: "Gold",
-        status: TierStatus.PUBLISHED,
-        monthly_price: 30,
-        quarterly_price: 75,
-        annual_price: 270,
-        features: [
-          "Premium analytics",
-          "Unlimited campaigns",
-          "Unlimited participants",
-        ],
-      },
-    ]);
+    const seededPrices = [10, 20, 30];
 
     const partners = await this.partnerRepository.save(
       Array.from({ length: 5 }, (_, i) => ({
@@ -355,7 +314,7 @@ export class SeederService {
 
     // Assign Plan Subscriptions and create Payment History
     for (const [index, business] of businesses.entries()) {
-      const tier = tiers[index % tiers.length];
+      const monthlyPrice = seededPrices[index % seededPrices.length];
       const subscription = await this.planSubscriptionRepository.save({
         business: business,
         status: PlanSubscriptionStatus.ACTIVE,
@@ -367,7 +326,7 @@ export class SeederService {
         user: business,
         user_type: "business",
         subscription: subscription,
-        amount: tier.monthly_price,
+        amount: monthlyPrice,
         payment_provider: PaymentProvider.STRIPE,
         status: PaymentStatus.SUCCEEDED,
         transaction_id: nanoid(10),
@@ -958,14 +917,17 @@ export class SeederService {
       "qr_plaques",
       "plan_subscriptions",
       "plan_payments",
-      "tier",
       "payment_history",
       "coupon",
       "business_campaign_rewards", // join tables
-      "campaign_target_tiers",
+      "campaign_target_plans",
       "campaigns_rewards_reward",
       "reward_sectors_sector",
-      "reward_tiers_tier",
+      "reward_plans_plan",
+      "point_package_plans",
+      "stamp_package_plans",
+      "help_center_article_plans",
+      "training_video_plans",
       "participants_campaigns_campaigns",
       "participants_business_campaigns_business_campaigns",
     ];

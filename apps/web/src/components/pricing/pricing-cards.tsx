@@ -1,24 +1,15 @@
 'use client';
 
 import PricingCard from "./pricing-card"
-import SeasonalPricingCard from "./seasonal-pricing-card"
 import { Target, Award, Medal, Crown, Trophy, type LucideIcon, Loader2, ShoppingBag } from "lucide-react"
 import type { BillingCycle } from "@/lib/content"
 import { Reveal } from "@/components/ui/reveal"
-import { useGetTiers } from "@/services/payment/hook"
-import { useGetMallPlans, type MallPlan } from "@/services/mall-integration"
+import { useGetPurchasablePlans } from "@/services/mcom-packages"
+import { useGetMallPlans } from "@/services/mall-integration"
 
 interface PricingCardsProps {
   billingCycle: BillingCycle
   activeTab?: string
-}
-
-const iconByTier: Record<string, LucideIcon> = {
-  Trial: Target,
-  Bronze: Award,
-  Silver: Medal,
-  Gold: Trophy,
-  Platinum: Crown,
 }
 
 const getIconForPlan = (name: string): LucideIcon => {
@@ -32,11 +23,11 @@ const getIconForPlan = (name: string): LucideIcon => {
 }
 
 export default function PricingCards({ billingCycle, activeTab }: PricingCardsProps) {
-  const { data: tiers, isLoading: tiersLoading, error: tiersError } = useGetTiers();
+  const { data: plans, isLoading: plansLoading, error: plansError } = useGetPurchasablePlans();
   const { data: mallPlans, isLoading: mallLoading, error: mallError } = useGetMallPlans();
 
-  const isLoading = tiersLoading || mallLoading;
-  const error = tiersError || mallError;
+  const isLoading = plansLoading || mallLoading;
+  const error = plansError || mallError;
 
   if (isLoading) {
     return <div className="flex justify-center items-center h-64"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
@@ -46,30 +37,26 @@ export default function PricingCards({ billingCycle, activeTab }: PricingCardsPr
     return <div className="text-center text-red-500">Failed to load pricing plans. Please try again later.</div>;
   }
 
-  const normalize = (str?: string) => str?.toLowerCase().trim() || '';
-
-  const standardTiers = tiers?.filter(t => {
-    const type = normalize(t.type);
-    const status = normalize(t.status);
-    const isStandard = type === 'standard' || type === '';
-    const isPublished = status === 'published' || status === 'draft' || status === '';
-    return isStandard && isPublished && t.name !== "Trial";
-  }).map((t) => ({
-    name: t.name,
-    description: t.description || "Unlock your potential",
-    quarterlyPrice: parseFloat(t.quarterlyPrice),
-    annualPrice: parseFloat(t.annualPrice),
-    includesNfc: t.includesNfc ?? false,
-    icon: iconByTier[t.name] ?? Target,
-    features: t.features,
-    id: t.id,
+  const standardTiers = plans?.filter(p => {
+    const status = (p as { status?: string }).status?.toLowerCase();
+    const isActive = p.isActive !== false && (!status || status === 'published' || status === 'draft');
+    return isActive && p.name.toLowerCase().trim() !== "trial";
+  }).map((p) => ({
+    name: p.name,
+    description: p.description || "Unlock your potential",
+    quarterlyPrice: Number(p.quarterlyPrice ?? 0),
+    annualPrice: Number(p.annualPrice ?? 0),
+    includesNfc: false,
+    icon: getIconForPlan(p.name),
+    features: p.features ?? [],
+    id: p.id,
     source: 'loyalty' as const,
   })) || [];
 
   standardTiers.sort((a, b) => a.quarterlyPrice - b.quarterlyPrice);
 
   const mallStandardPlans = mallPlans?.filter(p => {
-    const type = normalize(p.type);
+    const type = (p.type || '').toLowerCase().trim();
     return p.isActive && (type === 'standard' || type === '');
   }).map(p => ({
     name: p.name,
@@ -87,38 +74,11 @@ export default function PricingCards({ billingCycle, activeTab }: PricingCardsPr
 
   const allStandardPlans = [...standardTiers, ...mallStandardPlans];
 
-  const seasonalTiers = tiers?.filter(t => {
-    const type = normalize(t.type);
-    const status = normalize(t.status);
-    const isVisible = status === 'published' || status === 'draft' || status === '';
-    return type === 'seasonal' && isVisible;
-  }).map(t => ({
-    ...t,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    startDate: t.startDate || (t as any).start_date,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    endDate: t.endDate || (t as any).end_date,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    fixedPrice: t.fixedPrice || (t as any).fixed_price,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    colorCode: t.colorCode || (t as any).color_code,
-  })) || [];
-
-  seasonalTiers.sort((a, b) => (a.fixedPrice || 0) - (b.fixedPrice || 0));
-
   return (
     <div>
       {activeTab === 'seasonal' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 justify-center">
-          {seasonalTiers.length === 0 ? (
-            <p className="col-span-full text-center text-muted-foreground py-10">No seasonal offers available at the moment.</p>
-          ) : (
-            seasonalTiers.map((tier, index) => (
-              <Reveal key={tier.id} animationClass="card-reveal" delayMs={index * 100}>
-                <SeasonalPricingCard tier={tier} />
-              </Reveal>
-            ))
-          )}
+          <p className="col-span-full text-center text-muted-foreground py-10">No seasonal offers available at the moment.</p>
         </div>
       ) : (
         <div>

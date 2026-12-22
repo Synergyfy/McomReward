@@ -20,7 +20,9 @@ import {
   CampaignRewardMode,
 } from "./campaign-enums";
 import { WishlistAggregate } from "../../wishlist/entities/wishlist-aggregate.entity";
-import { Tier } from "../../tier/entities/tier.entity";
+import { Plan } from "../../plans/entities/plan.entity";
+import { PlanVariant } from "../../plans/entities/plan-variant.entity";
+import { AccessPassPlan } from "../../access-passes/entities/access-pass-plan.entity";
 import { Deal } from "../../deal/entities/deal.entity";
 
 @Entity("campaigns")
@@ -132,7 +134,30 @@ export class Campaign extends AbstractBaseEntity {
   @Column({ type: "int", nullable: true })
   initial_audience_size: number;
 
-  @ManyToMany(() => Tier)
-  @JoinTable({ name: "campaign_target_tiers" })
-  targetTiers: Tier[];
+  @ManyToMany(() => Plan)
+  @JoinTable({
+    name: "campaign_target_plans",
+    joinColumn: { name: "campaignsId", referencedColumnName: "id" },
+    inverseJoinColumn: { name: "planId", referencedColumnName: "id" },
+  })
+  targetPlans: Plan[];
+
+  @ManyToMany(() => PlanVariant)
+  @JoinTable({
+    name: "campaign_target_plan_variants",
+    joinColumn: { name: "campaignsId", referencedColumnName: "id" },
+    inverseJoinColumn: { name: "planVariantId", referencedColumnName: "id" },
+  })
+  targetPlanVariants: PlanVariant[];
+
+  @ManyToMany(() => AccessPassPlan)
+  @JoinTable({
+    name: "campaign_target_access_passes",
+    joinColumn: { name: "campaignsId", referencedColumnName: "id" },
+    inverseJoinColumn: {
+      name: "accessPassPlanId",
+      referencedColumnName: "id",
+    },
+  })
+  targetAccessPasses: AccessPassPlan[];
 }

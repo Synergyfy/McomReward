@@ -37,8 +37,22 @@ const mapItems = (items: any[]): TrainingGuide[] =>
     id: item.id,
     title: item.title,
     description: item.description,
-    target_tier_id: item.target_tier_id ?? item.targetTier?.id,
-    targetTier: item.targetTier ? { id: item.targetTier.id, name: item.targetTier.name } : undefined,
+    target_plan_id: item.target_plan_id ?? item.targetPlan?.id,
+    targetPlan: item.targetPlan ? { id: item.targetPlan.id, name: item.targetPlan.name } : undefined,
+    targetPlanVariantIds:
+      item.target_plan_variant_ids ??
+      item.targetPlanVariantIds ??
+      (Array.isArray(item.targetPlanVariants)
+        ? item.targetPlanVariants.map((v: { id: string }) => v.id)
+        : []),
+    targetPlanVariants: item.targetPlanVariants ?? [],
+    targetAccessPassIds:
+      item.target_access_pass_ids ??
+      item.targetAccessPassIds ??
+      (Array.isArray(item.targetAccessPasses)
+        ? item.targetAccessPasses.map((p: { id: string }) => p.id)
+        : []),
+    targetAccessPasses: item.targetAccessPasses ?? [],
     videos: (item.videos ?? []).map((v: any) => ({ id: v.id, title: v.title })),
     articles: (item.articles ?? []).map((a: any) => ({ id: a.id, title: a.title })),
     createdAt: item.created_at ?? item.createdAt ?? '',

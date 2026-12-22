@@ -9,7 +9,9 @@ import { PointHistory } from "../participant-campaign-balance/entities/point-his
 import { Business } from "../business/entities/business.entity";
 import { PlanSubscription } from "../plans/entities/plan-subscription.entity";
 import { Sector } from "../sector/entities/sector.entity";
-import { Tier } from "../tier/entities/tier.entity";
+import { Plan } from "../plans/entities/plan.entity";
+import { PlanVariant } from "../plans/entities/plan-variant.entity";
+import { AccessPassPlan } from "../access-passes/entities/access-pass-plan.entity";
 import { CapabilityModule } from "../capability/capability.module";
 import { forwardRef } from "@nestjs/common";
 import { TierProgressionModule } from "../tier-progression/tier-progression.module";
@@ -28,7 +30,9 @@ import { AccessPassModule } from "../access-passes/access-pass.module";
       Business,
       PlanSubscription,
       Sector,
-      Tier,
+      Plan,
+      PlanVariant,
+      AccessPassPlan,
       BusinessCampaign,
       PointHistory,
       LibraryAsset,

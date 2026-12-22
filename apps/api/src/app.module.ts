@@ -31,7 +31,6 @@ import { DealModule } from "./resources/deal/deal.module";
 import { ParticipantCampaignBalanceModule } from "./resources/participant-campaign-balance/participant-campaign-balance.module";
 import { AnalyticsModule } from "./resources/analytics/analytics.module";
 import { SeederModule } from "./seeder/seeder.module";
-import { TierModule } from "./resources/tier/tier.module";
 import { CouponModule } from "./resources/coupon/coupon.module";
 import { PaymentHistoryModule } from "./resources/payment-history/payment-history.module";
 import { PaymentModule } from "./resources/payment/payment.module";
@@ -46,7 +45,6 @@ import { SetupModule } from "./resources/setup/setup.module";
 import { MatchingPointModule } from "./resources/matching-point/matching-point.module";
 import { ParticipantProgressionModule } from "./resources/participant-progression/participant-progression.module";
 import { ReferralModule } from "./resources/referral/referral.module";
-import { SeasonModule } from "./resources/season/season.module";
 
 import { NetworkModule } from "./resources/network/network.module";
 import { StampModule } from "./resources/stamp/stamp.module";
@@ -118,7 +116,6 @@ import { CapabilitiesGuard } from "./resources/capability/guards/capabilities.gu
     DealModule,
     ParticipantCampaignBalanceModule,
     AnalyticsModule,
-    TierModule,
     CouponModule,
     PaymentHistoryModule,
     PaymentModule,
@@ -132,7 +129,6 @@ import { CapabilitiesGuard } from "./resources/capability/guards/capabilities.gu
     SetupModule,
     MatchingPointModule,
     ReferralModule,
-    SeasonModule,
     ThrottlerModule.forRoot([
       {
         ttl: 60000,

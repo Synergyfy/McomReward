@@ -10,10 +10,15 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-import { Checkbox } from '@/components/ui/checkbox';
-import { useCreatePointPackage, useUpdatePointPackage, useGetTiers } from '@/services/financials';
+import { useCreatePointPackage, useUpdatePointPackage } from '@/services/financials';
+import { useGetAdminPlans } from '@/services/admin/plans';
+import { useGetAdminAccessPassPlans } from '@/services/admin/access-passes';
 import { PointPackage, PointPackageCreateInput } from '@/services/financials/types';
-import { ScrollArea } from '@/components/ui/scroll-area';
+import { PlanVariantSelector } from '@/components/admin/plans/PlanVariantSelector';
+import {
+  derivePlanIdsFromVariantIds,
+  resolveVariantIdsFromLegacyPlanIds,
+} from '@/lib/plan-variants';
 import { AxiosError } from 'axios';
 
 const pointPackageSchema = z.object({
@@ -22,7 +27,8 @@ const pointPackageSchema = z.object({
   points: z.number().int().positive('Points must be a positive integer'),
   price: z.number().min(0, 'Price cannot be negative'),
   currency: z.string().optional(),
-  tier_ids: z.array(z.string()).optional(),
+  plan_variant_ids: z.array(z.string()).optional(),
+  access_pass_ids: z.array(z.string()).optional(),
   is_active: z.boolean().optional(),
 });
 
@@ -45,13 +51,17 @@ export const AddEditPointPackageModal: React.FC<AddEditPointPackageModalProps> =
 }) => {
   const createMutation = useCreatePointPackage();
   const updateMutation = useUpdatePointPackage();
-  const { data: tiers, isLoading: isLoadingTiers } = useGetTiers();
+  const { data: plans, isLoading: isLoadingPlans } = useGetAdminPlans();
+  const { data: accessPasses = [], isLoading: isLoadingAccessPasses } =
+    useGetAdminAccessPassPlans();
 
   const {
     control,
     handleSubmit,
     register,
     reset,
+    watch,
+    setValue,
     formState: { errors },
   } = useForm<FormInput>({
     resolver: zodResolver(pointPackageSchema) as any,
@@ -61,21 +71,35 @@ export const AddEditPointPackageModal: React.FC<AddEditPointPackageModalProps> =
       points: 0,
       price: 0,
       currency: 'GBP',
-      tier_ids: [],
+      plan_variant_ids: [],
+      access_pass_ids: [],
       is_active: true,
     },
   });
 
+  const watchedPlanVariantIds = watch('plan_variant_ids') || [];
+  const watchedAccessPassIds = watch('access_pass_ids') || [];
+
   useEffect(() => {
     if (isOpen) {
       if (initialData) {
+        const variantIds =
+          initialData.planVariants && initialData.planVariants.length > 0
+            ? initialData.planVariants.map((variant) => variant.id)
+            : resolveVariantIdsFromLegacyPlanIds(
+                plans ?? [],
+                (initialData.plans ?? []).map((plan) => plan.id),
+              );
         reset({
           name: initialData.name,
           description: initialData.description,
           points: initialData.points,
           price: initialData.price,
           currency: initialData.currency,
-          tier_ids: initialData.tiers.map(t => t.id),
+          plan_variant_ids: variantIds,
+          access_pass_ids: (initialData.accessPasses ?? []).map(
+            (accessPass) => accessPass.id,
+          ),
           is_active: initialData.isActive,
         });
       }
@@ -86,7 +110,8 @@ export const AddEditPointPackageModal: React.FC<AddEditPointPackageModalProps> =
           points: 100,
           price: 10,
           currency: 'GBP',
-          tier_ids: [],
+          plan_variant_ids: [],
+          access_pass_ids: [],
           is_active: true,
         });
       }
@@ -96,9 +121,13 @@ export const AddEditPointPackageModal: React.FC<AddEditPointPackageModalProps> =
   const onSubmit = async (data: FormInput) => {
     try {
       let savedPackage: PointPackage;
+      const selectedVariantIds = data.plan_variant_ids || [];
+      const selectedAccessPassIds = data.access_pass_ids || [];
       const payload: PointPackageCreateInput = {
         ...data,
-        tier_ids: data.tier_ids || [],
+        plan_ids: derivePlanIdsFromVariantIds(plans ?? [], selectedVariantIds),
+        plan_variant_ids: selectedVariantIds,
+        access_pass_ids: selectedAccessPassIds,
       }
 
       if (initialData) {
@@ -156,33 +185,22 @@ export const AddEditPointPackageModal: React.FC<AddEditPointPackageModalProps> =
           </div>
 
           <div className="space-y-2">
-            <Label>Applicable Tiers</Label>
-            <p className="text-sm text-muted-foreground">Select which subscription tiers can purchase this package. If none are selected, it's available to all.</p>
-            {isLoadingTiers ? <p>Loading tiers...</p> : (
-              <Controller
-                name="tier_ids"
-                control={control}
-                render={({ field }) => (
-                  <ScrollArea className="h-32 w-full rounded-md border p-4">
-                    <div className="space-y-2">
-                      {tiers?.map((tier) => (
-                        <div key={tier.id} className="flex items-center space-x-2">
-                          <Checkbox
-                            id={tier.id}
-                            checked={field.value?.includes(tier.id)}
-                            onCheckedChange={(checked) => {
-                              const newValue = checked
-                                ? [...(field.value || []), tier.id]
-                                : (field.value || []).filter((id) => id !== tier.id);
-                              field.onChange(newValue);
-                            }}
-                          />
-                          <Label htmlFor={tier.id} className="font-normal">{tier.name}</Label>
-                        </div>
-                      ))}
-                    </div>
-                  </ScrollArea>
-                )}
+            <Label>Applicable Plans, Variants &amp; Access Passes</Label>
+            <p className="text-sm text-muted-foreground">Select a plan and variants, or standalone access passes that can purchase this package. If none are selected, it&apos;s available to all.</p>
+            {isLoadingPlans || isLoadingAccessPasses ? <p>Loading targets...</p> : (
+              <PlanVariantSelector
+                plans={plans ?? []}
+                selectedVariantIds={watchedPlanVariantIds}
+                onChange={(ids) =>
+                  setValue('plan_variant_ids', ids, { shouldDirty: true })
+                }
+                maxHeightClassName="max-h-40"
+                accessPasses={accessPasses}
+                selectedAccessPassIds={watchedAccessPassIds}
+                onAccessPassChange={(ids) =>
+                  setValue('access_pass_ids', ids, { shouldDirty: true })
+                }
+                accessPassesLoading={isLoadingAccessPasses}
               />
             )}
           </div>

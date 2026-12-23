@@ -24,11 +24,16 @@ import {
   NotificationRecipientType,
 } from "../../notification/enums/notification-type.enum";
 import { WalletService } from "../../wallet/wallet.service";
-import { MallIntegrationService } from "../../mall-integration/mall-integration.service";
+import { CentralIntegrationService } from "../../central-integration/central-integration.service";
 import { RewardIssuance } from "../../partner-rewards/entities/reward-issuance.entity";
 import { RewardIssuanceStatus } from "../../partner-rewards/enums/partner-reward.enums";
 import { RewardFulfilmentService } from "../../reward-fulfilment/reward-fulfilment.service";
-import { FulfilmentStatus } from "../../reward-fulfilment/reward-fulfilment.enums";
+import {
+  FulfilmentFundingSource,
+  FulfilmentKind,
+  FulfilmentProvider,
+  FulfilmentStatus,
+} from "../../reward-fulfilment/reward-fulfilment.enums";
 import { nanoid } from "nanoid";
 
 @Injectable()
@@ -52,8 +57,8 @@ export class RedemptionService {
     private readonly mailService: MailService,
     private readonly notificationService: NotificationService,
     private readonly walletService: WalletService,
-    private readonly mallIntegrationService: MallIntegrationService,
     private readonly rewardFulfilmentService: RewardFulfilmentService,
+    private readonly centralIntegration: CentralIntegrationService,
   ) {}
 
   // Helper to find performer (Staff or Business)
@@ -144,6 +149,23 @@ export class RedemptionService {
       });
       if (!participant) {
         throw new NotFoundException("Participant not found");
+      }
+
+      // Ensure the participant is linked to an MCOM Central user so Mall can
+      // discover their issuances by recipientMcomUserId.
+      if (!participant.mcomUserId && participant.email) {
+        try {
+          const resolved = await this.centralIntegration.resolveRecipient({
+            email: participant.email,
+          });
+          const centralId = resolved?.mcomUserId?.trim();
+          if (centralId) {
+            participant.mcomUserId = centralId;
+            await manager.save(participant);
+          }
+        } catch {
+          // Best-effort; email matching still keeps rewards reachable.
+        }
       }
 
       let businessReward = await manager.findOne(BusinessReward, {
@@ -384,18 +406,76 @@ export class RedemptionService {
         participantCampaignBalance.stamp_balance -= stampsCost;
       }
 
-      let voucherCode: string | undefined;
-      if (businessReward && businessReward.fulfilment_provider) {
-        // Ecosystem fulfilment: create the issuance ledger row inside the
-        // points transaction, then deliver through the provider after commit.
-        voucherCode = `MCOM-${nanoid(10).toUpperCase()}`;
-        const fundingSource =
-          businessReward.fulfilment_funding_source || "BUSINESS_WALLET";
+      const legacyMallKind = businessReward
+        ? businessReward.mall_reward_type === "GIFT_CARD"
+          ? FulfilmentKind.MALL_GIFT_CARD
+          : businessReward.mall_reward_type === "COUPON"
+            ? FulfilmentKind.MALL_COUPON
+            : businessReward.mall_reward_type === "VOUCHER"
+              ? FulfilmentKind.MALL_VOUCHER
+              : null
+        : null;
+      const legacyMallEnabled = Boolean(
+        businessReward &&
+          !businessReward.fulfilment_provider &&
+          businessReward.is_mall_integrated &&
+          Number(businessReward.mall_reward_value) > 0,
+      );
+      const fulfilmentProvider: FulfilmentProvider | null =
+        businessReward?.fulfilment_provider ||
+        (legacyMallEnabled ? FulfilmentProvider.MALL : null) ||
+        reward?.fulfilment_provider ||
+        null;
+      const fulfilmentKind: FulfilmentKind | null =
+        businessReward?.fulfilment_kind ||
+        (legacyMallEnabled ? legacyMallKind : null) ||
+        reward?.fulfilment_kind ||
+        null;
+      const hasExternalFulfilment = Boolean(
+        fulfilmentProvider &&
+          fulfilmentProvider !== FulfilmentProvider.NONE &&
+          fulfilmentKind,
+      );
+      const fulfilmentValue = businessReward
+        ? Number(businessReward.mall_reward_value) ||
+          Number(businessReward.fulfilment_config?.value?.amount) ||
+          Number(reward?.value) ||
+          0
+        : Number(reward?.fulfilment_config?.value?.amount) ||
+          Number(reward?.value) ||
+          0;
+      const fundingSource: FulfilmentFundingSource = businessReward
+        ? businessReward.fulfilment_funding_source ||
+          FulfilmentFundingSource.BUSINESS_WALLET
+        : reward?.fulfilment_funding_source ||
+          FulfilmentFundingSource.PLATFORM;
 
-        if (fundingSource !== "PLATFORM") {
+      let voucherCode: string | undefined;
+      if (
+        hasExternalFulfilment &&
+        fulfilmentProvider &&
+        fulfilmentKind &&
+        business
+      ) {
+        // Single external fulfilment path: create the issuance ledger row
+        // inside the points transaction, then deliver through the provider
+        // (MCOM Mall / Central) after commit. Every external reward therefore
+        // appears in the customer's Partner Rewards page.
+        const codeRequired =
+          fulfilmentKind !== FulfilmentKind.MALL_DISCOUNT &&
+          fulfilmentKind !== FulfilmentKind.CENTRAL_MEMBERSHIP;
+        if (codeRequired) {
+          voucherCode = `MCOM-${nanoid(10).toUpperCase()}`;
+        }
+
+        if (
+          businessReward &&
+          fundingSource !== FulfilmentFundingSource.PLATFORM &&
+          fulfilmentValue > 0
+        ) {
           await this.walletService.spend(
             business.id,
-            Number(businessReward.mall_reward_value) || 0,
+            fulfilmentValue,
             `Reward Redemption: ${businessReward.title || (reward ? reward.title : "Reward")} (Participant: ${participant.name})`,
             {
               category: "PURCHASE",
@@ -411,25 +491,27 @@ export class RedemptionService {
 
         const issuance = manager.create(RewardIssuance, {
           reward: reward || null,
-          business_reward_id: businessReward.id,
+          business_reward_id: businessReward?.id || null,
           issuer_client_id: "mcom-rewards",
           external_ref: idempotencyKey || null,
-          idempotency_key:
-            idempotencyKey || `redemption-${nanoid(24)}`,
+          idempotency_key: idempotencyKey || `redemption-${nanoid(24)}`,
           recipient_email: participant.email,
           recipient_mcom_user_id: participant.mcomUserId || null,
           recipient_user_id: participant.id,
           recipient_user_type: "Participant",
           recipient_name: participant.name,
           recipient_resolved: true,
-          code: voucherCode,
+          code: voucherCode || null,
           status: RewardIssuanceStatus.ISSUED,
-          reward_type: businessReward.reward_type,
-          value: Number(businessReward.mall_reward_value) || 0,
+          reward_type: businessReward?.reward_type || reward?.reward_type,
+          value: fulfilmentValue,
           quantity: 1,
-          expires_at: businessReward.expiry_datetime || null,
-          fulfilment_provider: businessReward.fulfilment_provider,
-          fulfilment_kind: businessReward.fulfilment_kind,
+          expires_at:
+            businessReward?.expiry_datetime ||
+            reward?.expiry_datetime ||
+            null,
+          fulfilment_provider: fulfilmentProvider,
+          fulfilment_kind: fulfilmentKind,
           fulfilment_status: FulfilmentStatus.PENDING,
           metadata: {
             campaignId,
@@ -437,58 +519,20 @@ export class RedemptionService {
             businessName: business.name,
             redemptionMethod: resolvedMethod,
             pointHistoryIdempotencyKey: idempotencyKey || null,
+            ...(businessReward
+              ? {
+                  businessReward: {
+                    id: businessReward.id,
+                    title: businessReward.title,
+                    description: businessReward.description,
+                    image: businessReward.image,
+                  },
+                }
+              : {}),
           },
         });
         const savedIssuance = await manager.save(RewardIssuance, issuance);
         redemptionIssuanceId = savedIssuance.id;
-      } else if (
-        businessReward &&
-        businessReward.is_mall_integrated &&
-        businessReward.mall_reward_value > 0
-      ) {
-        await this.walletService.spend(
-          business.id,
-          businessReward.mall_reward_value,
-          `Reward Redemption: ${businessReward.title || (reward ? reward.title : "Reward")} (Participant: ${participant.name})`,
-          {
-            category: "PURCHASE",
-            ...(idempotencyKey
-              ? {
-                  idempotencyKey:
-                    `rewards-redeem-${idempotencyKey}`.slice(0, 255),
-                }
-              : {}),
-          },
-        );
-
-        try {
-          const amount = Number(businessReward.mall_reward_value);
-          const payload = {
-            amount: amount,
-            recipientEmail: participant.email,
-            recipientName: participant.name,
-            message: `Congratulations! You redeemed ${businessReward.title || (reward ? reward.title : "Reward")} from ${business.name}.`,
-            businessName: business.name,
-          };
-
-          let mallResponse: any;
-          if (businessReward.mall_reward_type === "GIFT_CARD") {
-            mallResponse =
-              await this.mallIntegrationService.createGiftCard(payload);
-          } else if (businessReward.mall_reward_type === "COUPON") {
-            mallResponse =
-              await this.mallIntegrationService.createCoupon(payload);
-          } else {
-            mallResponse =
-              await this.mallIntegrationService.createVoucher(payload);
-          }
-          voucherCode = mallResponse.code;
-        } catch (error) {
-          console.error("Mall Integration Failed:", error);
-          throw new BadRequestException(
-            "Failed to generate external voucher. Please contact support or try again.",
-          );
-        }
       }
 
       let historyType = PointHistoryType.REDEEM;

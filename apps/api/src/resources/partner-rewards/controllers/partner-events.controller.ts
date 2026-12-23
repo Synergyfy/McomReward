@@ -30,7 +30,8 @@ export class PartnerEventsController {
     @Body() body: any,
     @Req() req: AuthenticatedServiceRequest,
   ) {
-    const event = body?.event ?? "partner.event";
+    // Mall's secondary channel uses `type`; primary/other peers use `event`.
+    const event = body?.event ?? body?.type ?? "partner.event";
     const data = body?.data ?? body ?? {};
     await this.fulfilment.handleProviderEvent(event, data);
     return {

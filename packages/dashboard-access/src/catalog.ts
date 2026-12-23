@@ -509,13 +509,6 @@ const customerSections: CatalogSection[] = [
         routePatterns: ["/participant/wallet"],
       },
       {
-        key: "customer.gift-cards",
-        label: "My Gift Cards",
-        iconKey: "credit-card",
-        href: "/participant/gift-cards",
-        routePatterns: ["/participant/gift-cards"],
-      },
-      {
         key: "customer.credits",
         label: "Credits & Rewards",
         iconKey: "zap",
@@ -528,13 +521,6 @@ const customerSections: CatalogSection[] = [
         iconKey: "trophy",
         href: "/participant/progression",
         routePatterns: ["/participant/progression"],
-      },
-      {
-        key: "customer.mall-rewards",
-        label: "My Mall Rewards",
-        iconKey: "ticket",
-        href: "/participant/mall-rewards",
-        routePatterns: ["/participant/mall-rewards"],
       },
       {
         key: "customer.partner-rewards",

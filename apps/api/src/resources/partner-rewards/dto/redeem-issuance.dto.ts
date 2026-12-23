@@ -38,4 +38,28 @@ export class RevokeIssuanceDto {
   @IsString()
   @MaxLength(500)
   reason?: string;
+
+  /**
+   * Peer callbacks (Mall → Rewards) send `code`/`note`/`instrumentType`
+   * alongside the revocation. Accept them so the global validation pipe does
+   * not reject the callback; `note` is used as the revocation reason when
+   * `reason` is absent.
+   */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  code?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+
+  @ApiPropertyOptional({ example: "GIFT_CARD" })
+  @IsOptional()
+  @IsString()
+  @MaxLength(32)
+  instrumentType?: string;
 }

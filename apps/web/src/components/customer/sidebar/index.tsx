@@ -53,7 +53,7 @@ export default function CustomerSidebar({
         onLinkClick={onClose}
         listClassName="space-y-2"
         linkClassName={(active, _href, allowed = true) =>
-          `flex items-center p-2 rounded-lg transition-colors duration-200 ${
+          `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors duration-200 ${
             active
               ? 'bg-orange-600 text-white'
               : 'text-gray-600 hover:bg-orange-100 hover:text-orange-600'

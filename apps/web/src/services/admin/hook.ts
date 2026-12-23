@@ -2,7 +2,6 @@ import api from '../api';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { AdminParticipant, AdminBusiness, PaginatedResponse, AdminBusinessDetails } from './types';
 import type { ParticipantHistoryItem, MyCampaign } from '../customer-campaigns/types';
-import { GetMallRewardHistoryResponse } from '../business-reward/types';
 import { WishlistItem } from '../wishlist/types';
 import { ConsumerStampCard, DiscoverableStampReward, StampStats } from '../consumer-stamp-rewards/types';
 import { mapDtoToConsumerCard, mapDtoToDiscoverableReward } from '../consumer-stamp-rewards';
@@ -59,23 +58,6 @@ export const useAdminParticipantHistory = (id: string, page = 1, limit = 10, his
 };
 
 // Admin Participant Sub-resources
-
-// Mall Rewards
-const getAdminParticipantMallRewards = async (id: string, page = 1, limit = 10): Promise<GetMallRewardHistoryResponse> => {
-    const { data } = await api.get<GetMallRewardHistoryResponse>(`/admin/participants/${id}/mall-rewards`, {
-        params: { page, limit }
-    });
-    return data;
-};
-
-export const useAdminParticipantMallRewards = (id: string, page = 1, limit = 10) => {
-    return useQuery<GetMallRewardHistoryResponse>({
-        queryKey: ['admin-participant-mall-rewards', id, page, limit],
-        queryFn: () => getAdminParticipantMallRewards(id, page, limit),
-        enabled: !!id,
-        placeholderData: keepPreviousData,
-    });
-};
 
 // Campaigns
 const getAdminParticipantCampaigns = async (id: string, page = 1, limit = 10): Promise<PaginatedResponse<MyCampaign>> => {

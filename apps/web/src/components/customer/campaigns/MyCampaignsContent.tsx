@@ -1,20 +1,47 @@
 'use client';
 
-import Image from 'next/image';
 import React, { useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import CampaignTransactionHistoryDialog from '@/components/customer/CampaignTransactionHistoryDialog';
 import { WishlistButton } from '@/components/customer/wishlist/WishlistButton';
-import { WishlistModal } from '@/components/customer/wishlist/WishlistModal';
+import {
+  WishlistModal,
+  WishlistFormValues,
+} from '@/components/customer/wishlist/WishlistModal';
 import { MyCampaign, PaginatedResponse } from '@/services/customer-campaigns/types';
+import { useCreateWishlistItem } from '@/services/wishlist/hook';
+import { CreateWishlistDto } from '@/services/wishlist/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
+import { toast } from 'sonner';
 
 interface MyCampaignsContentProps {
   data?: PaginatedResponse<MyCampaign>;
   isLoading: boolean;
+}
+
+function CampaignBanner({ src, alt }: { src?: string; alt: string }) {
+  const [failed, setFailed] = useState(false);
+
+  if (!src || failed) {
+    return (
+      <div className="flex items-center justify-center h-full text-gray-400 text-sm">
+        No Image
+      </div>
+    );
+  }
+
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={src}
+      alt={alt}
+      onError={() => setFailed(true)}
+      className="h-full w-full object-cover"
+    />
+  );
 }
 
 export default function MyCampaignsContent({ data, isLoading }: MyCampaignsContentProps) {
@@ -23,6 +50,7 @@ export default function MyCampaignsContent({ data, isLoading }: MyCampaignsConte
   const [selectedCampaignId, setSelectedCampaignId] = useState('');
   const [selectedCampaignTitle, setSelectedCampaignTitle] = useState('');
   const [selectedWishlistItemName, setSelectedWishlistItemName] = useState<string | undefined>();
+  const { mutateAsync: createWishlist } = useCreateWishlistItem();
 
   const handleCardClick = (campaignId: string, campaignTitle: string) => {
     setSelectedCampaignId(campaignId);
@@ -36,8 +64,47 @@ export default function MyCampaignsContent({ data, isLoading }: MyCampaignsConte
     setIsWishlistModalOpen(true);
   };
 
-  const handleWishlistSave = () => {
-    console.log('Wishlist item saved');
+  const handleWishlistSave = async (item: WishlistFormValues) => {
+    const categoryId = item.category;
+    const isUuid =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        categoryId,
+      );
+
+    if (!isUuid) {
+      toast.error('Please select a valid category.');
+      return;
+    }
+
+    const payload: CreateWishlistDto = {
+      itemName: item.name,
+      itemImageUrl: item.imageUrl,
+      categoryId,
+      occasion: item.occasion
+        ? (item.occasion.toUpperCase() as
+            | 'BIRTHDAY'
+            | 'ANNIVERSARY'
+            | 'NONE'
+            | 'CUSTOM')
+        : 'NONE',
+      season: 'NONE',
+      targetDate: item.targetDate,
+      priority: item.priority.toUpperCase() as 'LOW' | 'MEDIUM' | 'HIGH',
+      marketingConsent: item.consent,
+      isForThirdParty: item.isForThirdParty || false,
+      recipientName: item.recipientName,
+      recipientEmail: item.recipientEmail,
+      recipientPhone: item.recipientPhone,
+      relationship: item.relationship,
+    };
+
+    try {
+      await createWishlist(payload);
+      toast.success('Item added to your wishlist.');
+    } catch (error) {
+      console.error('Error saving wishlist item:', error);
+      toast.error('Failed to save item. Please try again.');
+    }
   };
 
   if (isLoading) {
@@ -96,17 +163,24 @@ export default function MyCampaignsContent({ data, isLoading }: MyCampaignsConte
             return (
               <Card
                 key={campaign.id}
+                role="button"
+                tabIndex={0}
                 className="overflow-hidden shadow-lg hover:shadow-xl transition-shadow duration-300 rounded-2xl cursor-pointer bg-white border border-gray-200"
                 onClick={() => handleCardClick(campaign.id, campaign.name)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    handleCardClick(campaign.id, campaign.name);
+                  }
+                }}
               >
                 <div className="relative h-40 w-full bg-gray-50">
-                  {campaign.bannerUrl ? (
-                    <Image src={campaign.bannerUrl} alt={campaign.name} layout='fill' objectFit='cover' />
-                  ) : (
-                    <div className="flex items-center justify-center h-full text-gray-405">No Image</div>
-                  )}
+                  <CampaignBanner src={campaign.bannerUrl} alt={campaign.name} />
                   <div className="absolute top-2 right-2 bg-black/30 rounded-full backdrop-blur-sm">
-                    <WishlistButton onClick={(e) => handleWishlistClick(e, campaign.name)} />
+                    <WishlistButton
+                      onClick={(e) => handleWishlistClick(e, campaign.name)}
+                      label={`Save ${campaign.name} to wishlist`}
+                    />
                   </div>
                 </div>
                 <CardContent className="p-6 text-gray-800">

@@ -99,7 +99,7 @@ export interface ParticipantBadge {
 
 export interface ParticipantProgressionResponse {
     currentPoints: number;
-    currentBadge: ParticipantBadge;
+    currentBadge: ParticipantBadge | null;
     nextBadge: ParticipantBadge | null;
     pointsNeeded: number;
     remainingPoints: number;

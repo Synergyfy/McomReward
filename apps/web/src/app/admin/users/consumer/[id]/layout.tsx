@@ -46,7 +46,7 @@ export default function AdminConsumerLayout({ children }: { children: React.Reac
     name: user.name,
     email: user.email,
     role: 'consumer',
-    uniqueCode: 'N/A',
+    uniqueCode: user.uniqueCode ?? '',
     globalTotalPoints: user.globalTotalPoints,
     matchingPoints: user.matchingPoints,
     pointUtilization: 0,

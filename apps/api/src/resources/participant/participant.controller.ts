@@ -22,16 +22,12 @@ import { Public } from "../../common/decorators/public.decorator";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { User } from "../../common/interfaces/user.interface";
 import { Participant } from "./entities/participant.entity";
-import { RewardsService } from "../rewards/services/rewards.service";
 import { RequireDashboardPage } from "../dashboard-access/decorators/require-dashboard-page.decorator";
 
 @ApiTags("Participant")
 @Controller("participant")
 export class ParticipantController {
-  constructor(
-    private readonly participantService: ParticipantService,
-    private readonly rewardsService: RewardsService,
-  ) {}
+  constructor(private readonly participantService: ParticipantService) {}
 
   @Public()
   @Post("signup")
@@ -120,28 +116,4 @@ export class ParticipantController {
     );
   }
 
-  @Get("mall-reward-history")
-  @HttpCode(HttpStatus.OK)
-  @RequireDashboardPage("customer.mall-rewards")
-  @ApiOperation({ summary: "Get participant mall reward distribution history" })
-  @ApiResponse({
-    status: 200,
-    description:
-      "Returns a paginated list of mall rewards the participant has redeemed.",
-  })
-  @ApiResponse({ status: 401, description: "Unauthorized." })
-  @ApiBearerAuth()
-  @ApiQuery({ name: "page", required: false, type: Number })
-  @ApiQuery({ name: "limit", required: false, type: Number })
-  getMallRewardHistory(
-    @CurrentUser() participant: Participant,
-    @Query("page") page = 1,
-    @Query("limit") limit = 10,
-  ) {
-    return this.rewardsService.getParticipantMallRewardHistory(
-      participant.id,
-      +page,
-      +limit,
-    );
-  }
 }

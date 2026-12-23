@@ -949,7 +949,16 @@ export class RewardFulfilmentService {
     const issuanceId = data?.id || data?.issuanceId;
     if (!issuanceId) return;
 
-    const status = String(data?.status || "").toUpperCase();
+    const eventName = String(event || "").toLowerCase();
+    const status =
+      String(data?.status || "").toUpperCase() ||
+      (eventName.includes("redeem")
+        ? "REDEEMED"
+        : eventName.includes("revok")
+          ? "REVOKED"
+          : eventName.includes("expire")
+            ? "EXPIRED"
+            : "");
     if (status === "REDEEMED") {
       await this.markRedeemed(issuanceId, data?.code);
     } else if (status === "REVOKED" || status === "EXPIRED") {

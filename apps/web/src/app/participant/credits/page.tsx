@@ -41,9 +41,10 @@ import {
 } from "@/components/ui/tooltip";
 
 export default function CreditsPage() {
+    const [showAllHistory, setShowAllHistory] = useState(false);
     const { data: balanceData } = useGetCreditsBalance();
     const { data: rulesData } = useGetCreditsRules();
-    const { data: historyData } = useGetCreditsHistory(1, 10);
+    const { data: historyData } = useGetCreditsHistory(1, showAllHistory ? 100 : 10);
     const { mutate: unlockCredits, isPending: isUnlocking } = useUnlockCredits();
 
     const [isUnlockModalOpen, setIsUnlockModalOpen] = useState(false);
@@ -62,7 +63,7 @@ export default function CreditsPage() {
 
     const progressToNext = nextLevel
         ? Math.min(100, (credits / nextLevel.creditsNeeded) * 100)
-        : 100;
+        : 0;
 
     const handleUnlockClick = (level: number) => {
         setSelectedLevelId(level);
@@ -126,13 +127,6 @@ export default function CreditsPage() {
                                     <p className="text-lg font-semibold text-white">£{balance.toFixed(2)}</p>
                                 </div>
                             </div>
-                            <div className="px-6 py-3 bg-primary rounded-2xl flex items-center gap-3 shadow-xl shadow-primary/20">
-                                <Coins className="w-5 h-5 text-white" />
-                                <div>
-                                    <p className="text-[10px] font-semibold text-white/60 uppercase">Earning Booster</p>
-                                    <p className="text-lg font-semibold text-white">Active</p>
-                                </div>
-                            </div>
                         </div>
                     </div>
 
@@ -146,7 +140,7 @@ export default function CreditsPage() {
                             <h2 className="text-8xl font-semibold text-white tabular-nums relative">{credits}</h2>
                             <div className="mt-4 flex items-center justify-center gap-2 relative">
                                 <Sparkles className="w-4 h-4 text-primary" />
-                                <span className="text-xs font-semibold text-gray-500 uppercase tracking-tight">Verified by Synergyfy</span>
+                                <span className="text-xs font-semibold text-gray-500 uppercase tracking-tight">Available Credits</span>
                             </div>
                         </motion.div>
                     </div>
@@ -166,6 +160,12 @@ export default function CreditsPage() {
                         </div>
                     </CardHeader>
                     <CardContent className="p-8 space-y-8">
+                        {levels.length === 0 ? (
+                            <div className="rounded-3xl border border-dashed border-white/10 bg-[#101415] p-8 text-center">
+                                <p className="text-sm font-semibold text-gray-300">No credit levels configured yet</p>
+                                <p className="mt-1 text-xs text-gray-500">Credit tiers will appear here once an administrator configures them.</p>
+                            </div>
+                        ) : (
                         <div className="space-y-3">
                             <div className="flex justify-between items-end">
                                 <p className="text-sm font-semibold text-gray-300">Progress to Level {currentLevel + 1}</p>
@@ -175,6 +175,7 @@ export default function CreditsPage() {
                             </div>
                             <Progress value={progressToNext} className="h-4 bg-[#101415] rounded-full" />
                         </div>
+                        )}
 
                         <TooltipProvider>
                             <div className="grid gap-4">
@@ -244,7 +245,7 @@ export default function CreditsPage() {
                             <div className="bg-white/10 backdrop-blur-md rounded-3xl p-6 border border-white/10 space-y-4">
                                 <div className="flex justify-between items-center text-sm font-semibold">
                                     <span>Next Available Tier</span>
-                                    <span className="text-white font-semibold bg-white/20 px-2 py-0.5 rounded-full text-xs">{nextLevel ? `Level ${nextLevel.level}` : 'Max level'}</span>
+                                    <span className="text-white font-semibold bg-white/20 px-2 py-0.5 rounded-full text-xs">{nextLevel ? `Level ${nextLevel.level}` : 'Unavailable'}</span>
                                 </div>
                                 <div className="flex justify-between items-center text-xs opacity-80">
                                     <span>Contributor Stake</span>
@@ -280,7 +281,7 @@ export default function CreditsPage() {
                                 disabled={!nextLevel || credits < nextLevel.creditsNeeded}
                                 className="w-full h-16 rounded-2xl bg-white text-primary font-semibold text-sm uppercase tracking-widest shadow-xl transition-all hover:bg-white/95 disabled:bg-white/10 disabled:text-white/50"
                             >
-                                {!nextLevel ? 'Maximum level reached' : credits < nextLevel.creditsNeeded
+                                {!nextLevel ? 'No credit levels available' : credits < nextLevel.creditsNeeded
                                     ? `Need ${nextLevel.creditsNeeded - credits} More Credits` 
                                     : "Unlock My Rewards"} <ArrowRight className="ml-3 w-5 h-5" />
                             </Button>
@@ -301,7 +302,11 @@ export default function CreditsPage() {
                     </CardHeader>
                     <CardContent className="p-0">
                         <div className="divide-y divide-white/5">
-                            {rulesData?.map((rule) => (
+                            {(rulesData ?? []).length === 0 ? (
+                                <div className="p-8 text-center text-xs font-semibold text-gray-500">
+                                    No earning rules configured yet.
+                                </div>
+                            ) : rulesData?.map((rule) => (
                                 <div key={rule.id} className="p-6 flex items-center justify-between hover:bg-[#101415]/40 transition-colors">
                                     <div className="flex items-center gap-5">
                                         <div className="p-3 bg-[#101415] border border-white/5 rounded-2xl">
@@ -334,7 +339,11 @@ export default function CreditsPage() {
                     </CardHeader>
                     <CardContent className="p-0">
                         <div className="divide-y divide-white/5">
-                            {historyData?.data.filter(h => h.unit === 'CREDITS').map((item) => (
+                            {historyData?.data.filter(h => h.unit === 'CREDITS').length === 0 ? (
+                                <div className="p-8 text-center text-xs font-semibold text-gray-500">
+                                    No credit activity yet.
+                                </div>
+                            ) : historyData?.data.filter(h => h.unit === 'CREDITS').map((item) => (
                                 <div key={item.id} className="p-6 flex items-center justify-between hover:bg-[#101415]/40 transition-colors">
                                     <div className="flex items-center gap-5">
                                         <div className="p-3 bg-[#101415] text-primary border border-white/5 rounded-2xl">
@@ -354,11 +363,17 @@ export default function CreditsPage() {
                                 </div>
                             ))}
                         </div>
-                        <div className="p-6 text-center border-t border-white/5">
-                            <Button variant="ghost" className="text-xs font-semibold text-gray-400 hover:text-primary uppercase tracking-widest">
-                                View Full History <ChevronRight className="w-4 h-4 ml-2" />
-                            </Button>
-                        </div>
+                        {(historyData?.data.filter(h => h.unit === 'CREDITS').length ?? 0) > 0 && (
+                            <div className="p-6 text-center border-t border-white/5">
+                                <Button
+                                    variant="ghost"
+                                    onClick={() => setShowAllHistory((prev) => !prev)}
+                                    className="text-xs font-semibold text-gray-400 hover:text-primary uppercase tracking-widest"
+                                >
+                                    {showAllHistory ? 'Show Less' : 'View Full History'} <ChevronRight className="w-4 h-4 ml-2" />
+                                </Button>
+                            </div>
+                        )}
                     </CardContent>
                 </Card>
             </div>

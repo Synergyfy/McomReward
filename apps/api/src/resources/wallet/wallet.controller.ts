@@ -33,17 +33,23 @@ export class WalletController {
   }
 
   @Get("my-balance")
-  @Roles(Role.Business)
+  @Roles(Role.Business, Role.Participant)
   async getMyBalance(@Request() req) {
+    if (req.user?.role === Role.Participant) {
+      return this.walletService.getParticipantWallet(req.user.id);
+    }
     return this.walletService.getWallet(this.businessId(req));
   }
 
   @Get("my-transactions")
-  @Roles(Role.Business)
+  @Roles(Role.Business, Role.Participant)
   @ApiOperation({
     summary: "Transactions this platform originated for the user's MCOM wallet",
   })
   async getMyTransactions(@Request() req) {
+    if (req.user?.role === Role.Participant) {
+      return this.walletService.getParticipantCentralTransactions(req.user.id);
+    }
     return this.walletService.getCentralTransactions(this.businessId(req));
   }
 

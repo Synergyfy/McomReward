@@ -1,7 +1,5 @@
 import { Injectable, InternalServerErrorException, Logger } from "@nestjs/common";
-import { HttpService } from "@nestjs/axios";
 import { ConfigService } from "@nestjs/config";
-import { lastValueFrom } from "rxjs";
 import { JwtService } from "@nestjs/jwt";
 import { ServiceMeshService } from "../service-mesh/services/service-mesh.service";
 import {
@@ -115,38 +113,38 @@ export interface MallPagedResult<T = any> {
  * with a short-lived RS256 service token — there is no shared API key or IP
  * allowlist between the apps (handbook v3 §5, §13).
  *
- * SSO handoff and the mall plan/tier listing are NOT part of the rewards/mall
- * partner contract and remain on their legacy transport.
+ * Mall plan listing now also uses the mesh (`GET /api/v1/plans`, mall:read).
+ * The browser SSO handoff still signs the short-lived Mall login token because
+ * Mall's `/auth/sso` verifies it with Mall's own `SSO_SECRET`. Configure that
+ * value here as `MALL_SSO_SECRET` (the same value Central signs Mall handshake
+ * tokens with; `SSO_HANDSHAKE_SECRETS["mcom-mall"]`). `SSO_SECRET` remains a
+ * fallback for deployments that share one SSO secret. The Central user id is
+ * resolved over the mesh when the local account is not linked yet.
  */
 @Injectable()
 export class MallIntegrationService {
   private readonly logger = new Logger(MallIntegrationService.name);
-  private mallApiUrl: string;
-  private apiKey: string;
   private ssoSecret: string;
 
   constructor(
-    private httpService: HttpService,
     private configService: ConfigService,
     private jwtService: JwtService,
     private serviceMesh: ServiceMeshService,
   ) {
-    this.mallApiUrl =
-      this.configService.get<string>("MALL_API_URL") || "http://localhost:3001"; // Default fallback
-    this.apiKey = this.configService.get<string>("MALL_API_KEY") || "";
-    this.ssoSecret = this.configService.get<string>("SSO_SECRET") || "";
+    // Mall verifies `/auth/sso` with its own SSO secret, which differs from
+    // Rewards' incoming SSO secret when per-client handshake secrets are used.
+    this.ssoSecret =
+      this.configService.get<string>("MALL_SSO_SECRET") ||
+      this.configService.get<string>("SSO_SECRET") ||
+      "";
 
-    if (
-      process.env.NODE_ENV === "production" &&
-      (!this.apiKey || !this.ssoSecret)
-    ) {
+    if (process.env.NODE_ENV === "production" && !this.ssoSecret) {
       throw new Error(
-        "MALL_API_KEY and SSO_SECRET must be configured in production",
+        "MALL_SSO_SECRET (or SSO_SECRET) must be configured in production",
       );
     }
 
-    // Dev-only fallbacks — never ship a known constant secret to production.
-    this.apiKey = this.apiKey || "dev-mall-key";
+    // Dev-only fallback — never ship a known constant secret to production.
     this.ssoSecret = this.ssoSecret || "dev-sso-secret";
   }
 
@@ -408,22 +406,35 @@ export class MallIntegrationService {
     }
   }
 
-  // ─── Legacy (out of the partner contract) ───────────────────────────────────
+  // ─── SSO handoff ────────────────────────────────────────────────────────────
 
   async generateSsoToken(user: {
     email: string;
     name: string;
-    role: "business" | "participant";
+    role: "business" | "participant" | string;
     phoneNumber?: string;
+    centralUserId?: string;
   }) {
+    const nameParts = (user.name || "").trim().split(/\s+/).filter(Boolean);
     const payload = {
       email: user.email,
-      name: user.name,
+      sub: user.centralUserId || undefined,
+      userId: user.centralUserId || undefined,
       role: user.role,
+      name: user.name,
+      firstName: nameParts[0] || undefined,
+      lastName: nameParts.slice(1).join(" ") || undefined,
+      phone: user.phoneNumber,
       phoneNumber: user.phoneNumber,
       iss: "mcom-loyalty",
       aud: "mcom-mall",
     };
+
+    if (!payload.sub) {
+      throw new InternalServerErrorException(
+        "Cannot create Mall SSO token: missing MCOM Central user id",
+      );
+    }
 
     const token = this.jwtService.sign(payload, {
       secret: this.ssoSecret,
@@ -436,23 +447,72 @@ export class MallIntegrationService {
     };
   }
 
+  // ─── Plans (legacy listing over the mesh) ──────────────────────────────────
+
   async getMallPlans(): Promise<any[]> {
     try {
-      const response = await lastValueFrom(
-        this.httpService.get(`${this.mallApiUrl}/tiers`, {
-          headers: {
-            "x-system-api-key": this.apiKey,
-          },
-          timeout: 10000,
-        }),
+      const data = await this.serviceMesh.callPeerByClientId<any>(
+        this.mallClientId,
+        "/api/v1/plans",
+        { method: "GET", timeout: 10_000 },
+        SERVICE_SCOPE_MALL_READ,
       );
-      return response.data;
+      const plans = Array.isArray(data) ? data : (data?.data ?? []);
+      return this.flattenMallPlans(plans);
     } catch (error) {
-      console.error(
-        "Error fetching Mall plans:",
-        error.response?.data || error.message,
+      this.logger.warn(
+        `Failed to fetch MCOM Mall plans: ${(error as Error)?.message || "unknown error"}`,
       );
       return [];
     }
+  }
+
+  /**
+   * MCOM Mall exposes plan families with Standard/Pro/Pro+ variants. The
+   * Rewards pricing UI consumes a flat list of sellable plans, so map each
+   * active variant to one plan row using its active one-off price.
+   */
+  private flattenMallPlans(plans: any[]): any[] {
+    const result: any[] = [];
+    for (const plan of plans ?? []) {
+      if (!Array.isArray(plan?.variants)) {
+        // Legacy flat tier shape — pass through unchanged.
+        result.push(plan);
+        continue;
+      }
+      for (const variant of plan.variants) {
+        if (!variant || variant.isActive === false) continue;
+        const prices = Array.isArray(variant.prices) ? variant.prices : [];
+        const activePrice =
+          prices.find((price: any) => price?.isActive !== false) ?? prices[0];
+        const amount = Number(activePrice?.amount ?? 0);
+        const rawTier = String(
+          variant.tierLevel?.name ?? variant.tierLevel?.tier ?? "STANDARD",
+        );
+        const tierLabel =
+          rawTier === "PRO_PLUS"
+            ? "Pro+"
+            : rawTier.charAt(0).toUpperCase() +
+              rawTier.slice(1).toLowerCase();
+        result.push({
+          id: variant.id,
+          name: `${plan.name} · ${tierLabel}`,
+          description: plan.description ?? undefined,
+          monthlyPrice: amount,
+          quarterlyPrice: amount,
+          annualPrice: amount,
+          features: variant.features ?? [],
+          configuration: variant.configuration ?? {},
+          isActive: plan.isActive !== false && variant.isActive !== false,
+          isDefault: false,
+          type: "standard",
+          trialDuration: variant.tierLevel?.durationDays ?? undefined,
+          seasonId: undefined,
+          created_at: plan.created_at ?? plan.createdAt,
+          updated_at: plan.updated_at ?? plan.updatedAt,
+        });
+      }
+    }
+    return result;
   }
 }

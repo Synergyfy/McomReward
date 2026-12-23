@@ -83,20 +83,6 @@ export const useGetMallRewardStats = () => {
   });
 };
 
-const fetchParticipantMallRewardHistory = async (page: number, limit: number) => {
-  const { data } = await api.get<GetMallRewardHistoryResponse>(
-    `/rewards/participant/mall-reward-history`, { params: { page, limit } }
-  );
-  return data;
-};
-
-export const useGetParticipantMallRewardHistory = (page: number, limit: number) => {
-  return useQuery({
-    queryKey: ['participantMallRewardHistory', page, limit],
-    queryFn: () => fetchParticipantMallRewardHistory(page, limit),
-  });
-};
-
 const fetchBusinessRewards = async (page: number, limit: number, businessId?: string) => {
   const { data } = await api.get<GetBusinessRewardsResponse>(
     `/rewards/business/my-added-rewards`, { params: { page, limit, businessId } }

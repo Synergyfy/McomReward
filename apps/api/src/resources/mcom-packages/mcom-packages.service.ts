@@ -30,6 +30,7 @@ import { ConfirmPlatformPurchaseDto } from "./dto/confirm-purchase.dto";
 import { PlansService } from "../plans/plans.service";
 import { PlanExpiryService } from "../plans/services/plan-expiry.service";
 import { PlanTierLevelEnum } from "../plans/entities/plan-tier-level.entity";
+import { sortPlanVariantsByTier } from "../plans/utils/plan-variant-order.util";
 import { JwtService } from "@nestjs/jwt";
 import { PlanSubscriptionService } from "../plans/services/plan-subscription.service";
 import { Role } from "../../common/role.enum";
@@ -108,13 +109,14 @@ export class McomPackagesService implements OnModuleInit {
   async getPurchasablePlans() {
     const unifiedPlans = await this.plansService.findAll();
     return unifiedPlans.map((plan) => {
-        const standardVariant = plan.variants?.find(
+        const orderedVariants = sortPlanVariantsByTier(plan.variants || []);
+        const standardVariant = orderedVariants.find(
           (v) => v.tierLevel?.name === PlanTierLevelEnum.STANDARD,
         );
-        const proVariant = plan.variants?.find(
+        const proVariant = orderedVariants.find(
           (v) => v.tierLevel?.name === PlanTierLevelEnum.PRO,
         );
-        const proPlusVariant = plan.variants?.find(
+        const proPlusVariant = orderedVariants.find(
           (v) => v.tierLevel?.name === PlanTierLevelEnum.PRO_PLUS,
         );
 
@@ -139,7 +141,7 @@ export class McomPackagesService implements OnModuleInit {
           annualPrice: Number(proPlusPrice?.amount || 0),
           features: standardVariant?.features || [],
           configuration: standardVariant?.configuration || null,
-          variants: (plan.variants || []).map((v) => {
+          variants: orderedVariants.map((v) => {
             const activePrice =
               v.prices?.find((p) => p.isActive) || v.prices?.[0];
             return {

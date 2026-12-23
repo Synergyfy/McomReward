@@ -8,6 +8,7 @@ import {
 } from "../plans/entities/plan-tier-level.entity";
 import { Plan } from "../plans/entities/plan.entity";
 import { PlansService } from "../plans/plans.service";
+import { sortPlanVariantsByTier } from "../plans/utils/plan-variant-order.util";
 import { CreateSystemPlanDto } from "./dto/create-system-plan.dto";
 import { UpdateSystemPlanDto } from "./dto/update-system-plan.dto";
 
@@ -16,7 +17,7 @@ export class SystemPlansService {
   constructor(private readonly plansService: PlansService) {}
 
   private toExternalUnifiedPlanResponse(plan: Plan) {
-    const variants = (plan.variants || []).map((v) => {
+    const variants = sortPlanVariantsByTier(plan.variants || []).map((v) => {
       const activePrice = v.prices?.find((p) => p.isActive) || v.prices?.[0];
       const level = v.tierLevel?.name;
       const label =

@@ -19,6 +19,7 @@ import { PlanSubscription } from "./entities/plan-subscription.entity";
 import { CreatePlanDto } from "./dto/create-plan.dto";
 import { UpdatePlanDto } from "./dto/update-plan.dto";
 import { AddPlanPriceDto } from "./dto/add-plan-price.dto";
+import { sortPlanVariantsByTier } from "./utils/plan-variant-order.util";
 
 @Injectable()
 export class PlansService implements OnModuleInit {
@@ -365,19 +366,26 @@ export class PlansService implements OnModuleInit {
     }
   }
 
+  private withOrderedVariants(plan: Plan): Plan {
+    plan.variants = sortPlanVariantsByTier(plan.variants);
+    return plan;
+  }
+
   async findAll(): Promise<Plan[]> {
-    return this.planRepository.find({
+    const plans = await this.planRepository.find({
       where: { isActive: true },
       relations: ["variants", "variants.tierLevel", "variants.prices"],
       order: { created_at: "ASC" },
     });
+    return plans.map((plan) => this.withOrderedVariants(plan));
   }
 
   async findAllAdmin(): Promise<Plan[]> {
-    return this.planRepository.find({
+    const plans = await this.planRepository.find({
       relations: ["variants", "variants.tierLevel", "variants.prices"],
       order: { created_at: "ASC" },
     });
+    return plans.map((plan) => this.withOrderedVariants(plan));
   }
 
   async getPlanBreakdown() {
@@ -435,7 +443,7 @@ export class PlansService implements OnModuleInit {
     if (!plan) {
       throw new NotFoundException(`Plan with ID ${id} not found`);
     }
-    return plan;
+    return this.withOrderedVariants(plan);
   }
 
   async findBySlug(slug: string): Promise<Plan> {
@@ -446,7 +454,7 @@ export class PlansService implements OnModuleInit {
     if (!plan) {
       throw new NotFoundException(`Plan with slug ${slug} not found`);
     }
-    return plan;
+    return this.withOrderedVariants(plan);
   }
 
   async resolveActivePrice(

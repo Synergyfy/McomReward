@@ -18,6 +18,7 @@ import {
 } from '@/services/progression/hook';
 import { CustomerBadge, CreateCustomerBadgePayload } from '@/services/progression/types';
 import { useGetAdminPlans } from '@/services/admin/plans';
+import { sortPlanVariantsByTier } from '@/lib/plan-variants';
 
 export default function TierBadgeControlPage() {
   // Queries
@@ -148,8 +149,9 @@ export default function TierBadgeControlPage() {
                 if (n.includes('platinum')) return 'text-cyan-600';
                 return 'text-gray-600';
               };
-              const features = plan.variants?.[0]?.features ?? [];
-              const standardVariant = plan.variants?.find((v) => v.tierLevel?.name === 'STANDARD') || plan.variants?.[0];
+              const orderedVariants = sortPlanVariantsByTier(plan.variants);
+              const standardVariant = orderedVariants.find((v) => v.tierLevel?.name === 'STANDARD') || orderedVariants[0];
+              const features = standardVariant?.features ?? [];
               const standardPrice = standardVariant?.prices?.find((p) => p.isActive) || standardVariant?.prices?.[0];
 
               return (

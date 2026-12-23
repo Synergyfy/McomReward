@@ -2,6 +2,7 @@ import { NotFoundException } from "@nestjs/common";
 import { In, Repository } from "typeorm";
 import { Plan } from "../entities/plan.entity";
 import { PlanVariant } from "../entities/plan-variant.entity";
+import { sortPlanVariantsByTier } from "./plan-variant-order.util";
 
 export interface ResolvedPlanTargets {
   plans: Plan[];
@@ -57,7 +58,10 @@ export async function resolvePlanTargets(
       }
     }
 
-    return { plans: Array.from(planMap.values()), variants };
+    return {
+      plans: Array.from(planMap.values()),
+      variants: sortPlanVariantsByTier(variants),
+    };
   }
 
   if (planIds !== undefined) {
@@ -85,7 +89,7 @@ export async function resolvePlanTargets(
       }
     }
 
-    return { plans, variants };
+    return { plans, variants: sortPlanVariantsByTier(variants) };
   }
 
   return { plans: [], variants: [] };

@@ -6,6 +6,44 @@ const TIER_LABELS: Record<string, string> = {
   PRO_PLUS: 'Pro+',
 };
 
+const TIER_ORDER: Record<string, number> = {
+  STANDARD: 1,
+  PRO: 2,
+  PRO_PLUS: 3,
+};
+
+interface TieredVariant {
+  tierLevel?: {
+    name?: string | null;
+    sortOrder?: number | null;
+  } | null;
+}
+
+export function getVariantTierOrder(variant?: TieredVariant | null): number {
+  const name = variant?.tierLevel?.name?.toUpperCase();
+  if (name && TIER_ORDER[name] !== undefined) return TIER_ORDER[name];
+
+  const sortOrder = variant?.tierLevel?.sortOrder;
+  if (typeof sortOrder === 'number' && Number.isFinite(sortOrder)) {
+    return sortOrder;
+  }
+
+  return 99;
+}
+
+/**
+ * Plans always present variants in Standard → Pro → Pro+ order, regardless
+ * of the order returned by the API or stored in the database.
+ */
+export function sortPlanVariantsByTier<T extends TieredVariant>(
+  variants?: T[] | null,
+): T[] {
+  if (!variants || variants.length === 0) return [];
+  return [...variants].sort(
+    (a, b) => getVariantTierOrder(a) - getVariantTierOrder(b),
+  );
+}
+
 export function formatTierLevelName(name?: string | null): string {
   if (!name) return '';
   if (TIER_LABELS[name]) return TIER_LABELS[name];
@@ -29,13 +67,15 @@ export function getVariantDisplayLabel(
 
 export function formatPlanVariantTargets(
   variants?: Array<{
-    tierLevel?: { name?: string | null } | null;
+    tierLevel?: { name?: string | null; sortOrder?: number | null } | null;
     plan?: { name?: string | null } | null;
   }> | null,
   fallbackPlans?: Array<{ name?: string | null }> | null,
 ): string[] {
   if (variants && variants.length > 0) {
-    return variants.map((variant) => getVariantDisplayLabel(variant));
+    return sortPlanVariantsByTier(variants).map((variant) =>
+      getVariantDisplayLabel(variant),
+    );
   }
   if (fallbackPlans && fallbackPlans.length > 0) {
     return fallbackPlans
@@ -71,13 +111,9 @@ export function formatTargetAudienceLabels(
 }
 
 export function getActivePlanVariants(plan: AdminPlan): AdminPlanVariant[] {
-  return (plan.variants || [])
-    .filter((variant) => variant.isActive !== false)
-    .sort((a, b) => {
-      const orderA = a.tierLevel?.sortOrder ?? 99;
-      const orderB = b.tierLevel?.sortOrder ?? 99;
-      return orderA - orderB;
-    });
+  return sortPlanVariantsByTier(
+    (plan.variants || []).filter((variant) => variant.isActive !== false),
+  );
 }
 
 export function derivePlanIdsFromVariantIds(

@@ -28,6 +28,7 @@ import {
   AdminPlan,
   AdminPlanVariant,
 } from '@/services/admin/plans';
+import { sortPlanVariantsByTier } from '@/lib/plan-variants';
 import { toast } from 'sonner';
 
 export default function AdminPlansListPage() {
@@ -245,7 +246,7 @@ export default function AdminPlansListPage() {
 
               {/* 3 Side-by-Side Variants Grid */}
               <div className="p-6 grid grid-cols-1 md:grid-cols-3 gap-6 bg-white">
-                {plan.variants?.map((variant: AdminPlanVariant) => {
+                {sortPlanVariantsByTier(plan.variants || []).map((variant: AdminPlanVariant) => {
                   const activePrice = variant.prices?.find((p) => p.isActive) || variant.prices?.[0];
                   const tierName = variant.tierLevel?.name || 'STANDARD';
                   const label =

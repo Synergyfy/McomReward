@@ -1,4 +1,4 @@
-import { Injectable, Logger, NotFoundException, Inject, forwardRef } from "@nestjs/common";
+import { Injectable, Logger, Inject, forwardRef } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Repository, ILike } from "typeorm";
 import {
@@ -8,7 +8,6 @@ import {
   SubscriptionPlanType,
 } from "../entities/plan-subscription.entity";
 import { PlanVariant } from "../entities/plan-variant.entity";
-import { PlanPrice } from "../entities/plan-price.entity";
 import { Plan } from "../entities/plan.entity";
 import { PlanPayment } from "../entities/plan-payment.entity";
 import { Business } from "../../business/entities/business.entity";
@@ -28,6 +27,7 @@ import {
   resolveEffectiveSubscription,
   resolveEffectiveSubscriptions,
 } from "../utils/subscription-priority.util";
+import { sortPlanVariantsByTier } from "../utils/plan-variant-order.util";
 
 @Injectable()
 export class PlanSubscriptionService {
@@ -252,7 +252,7 @@ export class PlanSubscriptionService {
         relations: ["variants", "variants.tierLevel", "variants.prices"],
       });
       if (plan && plan.variants?.length > 0) {
-        variant = plan.variants[0];
+        variant = sortPlanVariantsByTier(plan.variants)[0];
       }
     }
 
@@ -262,7 +262,7 @@ export class PlanSubscriptionService {
         relations: ["variants", "variants.tierLevel", "variants.prices"],
       });
       if (allPlans.length > 0 && allPlans[0].variants?.length > 0) {
-        variant = allPlans[0].variants[0];
+        variant = sortPlanVariantsByTier(allPlans[0].variants)[0];
       }
     }
 
@@ -395,7 +395,7 @@ export class PlanSubscriptionService {
       if (match) return match;
     }
 
-    return variants[0];
+    return sortPlanVariantsByTier(variants)[0];
   }
 
   /**
@@ -481,7 +481,7 @@ export class PlanSubscriptionService {
         relations: ["variants", "variants.tierLevel", "variants.prices"],
       });
       if (allPlans.length > 0 && allPlans[0].variants?.length > 0) {
-        variant = allPlans[0].variants[0];
+        variant = sortPlanVariantsByTier(allPlans[0].variants)[0];
       }
     }
 
@@ -572,7 +572,7 @@ export class PlanSubscriptionService {
       relations: ["variants", "variants.tierLevel", "variants.prices"],
     });
 
-    const variant = plan?.variants?.[0];
+    const variant = sortPlanVariantsByTier(plan?.variants)[0] || null;
 
     const expiresAt = new Date(centralPackage.expiresAt);
     const isExpired = expiresAt <= new Date();

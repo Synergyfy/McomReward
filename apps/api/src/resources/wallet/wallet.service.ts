@@ -14,12 +14,28 @@ import {
   TransactionType,
 } from "./entities/wallet-transaction.entity";
 import { Business } from "../business/entities/business.entity";
+import { Participant } from "../participant/entities/participant.entity";
+import { CentralIntegrationService } from "../central-integration/central-integration.service";
 import {
   CentralHold,
   CentralReceipt,
   CentralTransaction,
   McomWalletPartnerService,
 } from "./mcom-wallet-partner.service";
+
+export interface ParticipantWalletSummary {
+  id: string;
+  tierBalance: number;
+  topupBalance: number;
+  centralConfigured: boolean;
+  centralLinked?: boolean;
+  centralError?: string;
+  topUpUrl?: string;
+  centralBalance?: number;
+  centralAvailableBalance?: number;
+  centralStatus?: string;
+  centralCurrency?: string;
+}
 
 @Injectable()
 export class WalletService {
@@ -32,9 +48,69 @@ export class WalletService {
     private transactionRepository: Repository<WalletTransaction>,
     @InjectRepository(Business)
     private businessRepository: Repository<Business>,
+    @InjectRepository(Participant)
+    private participantRepository: Repository<Participant>,
     private dataSource: DataSource,
     @Optional() private readonly centralWallet?: McomWalletPartnerService,
+    @Optional()
+    private readonly centralIntegration?: CentralIntegrationService,
   ) {}
+
+  /**
+   * Resolve the MCOM Central user id for a local participant/business.
+   * SSO-linked accounts already carry `mcomUserId`; legacy/local accounts are
+   * resolved by email through the Central partner API (service mesh) and the
+   * link is persisted for subsequent wallet calls.
+   */
+  private async resolveParticipantMcomUserId(
+    participant: Participant,
+  ): Promise<string | undefined> {
+    const existing = participant.mcomUserId?.trim();
+    if (existing) return existing;
+    if (!this.centralIntegration || !participant.email) return undefined;
+
+    try {
+      const resolved = await this.centralIntegration.resolveRecipient({
+        email: participant.email,
+      });
+      const mcomUserId = resolved?.mcomUserId?.trim();
+      if (mcomUserId) {
+        participant.mcomUserId = mcomUserId;
+        await this.participantRepository.save(participant);
+        return mcomUserId;
+      }
+    } catch (e: any) {
+      this.logger.warn(
+        `Central user resolution failed for participant ${participant.id}: ${e?.message}`,
+      );
+    }
+    return undefined;
+  }
+
+  private async resolveBusinessMcomUserId(
+    business: Business,
+  ): Promise<string | undefined> {
+    const existing = business.mcomUserId?.trim();
+    if (existing) return existing;
+    if (!this.centralIntegration || !business.email) return undefined;
+
+    try {
+      const resolved = await this.centralIntegration.resolveRecipient({
+        email: business.email,
+      });
+      const mcomUserId = resolved?.mcomUserId?.trim();
+      if (mcomUserId) {
+        business.mcomUserId = mcomUserId;
+        await this.businessRepository.save(business);
+        return mcomUserId;
+      }
+    } catch (e: any) {
+      this.logger.warn(
+        `Central user resolution failed for business ${business.id}: ${e?.message}`,
+      );
+    }
+    return undefined;
+  }
 
   async createWallet(business: Business): Promise<BusinessWallet> {
     const wallet = this.walletRepository.create({
@@ -77,16 +153,17 @@ export class WalletService {
         const business =
           (result.business as Business | undefined) ??
           (await this.businessRepository.findOne({ where: { id: businessId } }));
+        const mcomUserId = business
+          ? await this.resolveBusinessMcomUserId(business)
+          : undefined;
 
-        if (!business?.mcomUserId) {
+        if (!mcomUserId) {
           (result as any).centralLinked = false;
           (result as any).centralError =
             "This business is not linked to an MCOM account. Sign in with MCOM SSO to link it.";
         } else {
           (result as any).centralLinked = true;
-          const central = await this.centralWallet!.getBalance(
-            business.mcomUserId,
-          );
+          const central = await this.centralWallet!.getBalance(mcomUserId);
           (result as any).centralBalance = central.balance;
           (result as any).centralAvailableBalance = central.availableBalance;
           (result as any).centralStatus = central.status;
@@ -118,14 +195,88 @@ export class WalletService {
     const business = await this.businessRepository.findOne({
       where: { id: businessId },
     });
-    if (!business?.mcomUserId) {
+    const mcomUserId = business
+      ? await this.resolveBusinessMcomUserId(business)
+      : undefined;
+    if (!mcomUserId) {
       throw new BadRequestException({
         code: "ACCOUNT_NOT_LINKED",
         message:
           "This business is not linked to an MCOM account. Sign in with MCOM SSO to link it.",
       });
     }
-    return business.mcomUserId;
+    return mcomUserId;
+  }
+
+  async getParticipantWallet(
+    participantId: string,
+  ): Promise<ParticipantWalletSummary> {
+    const participant = await this.participantRepository.findOne({
+      where: { id: participantId },
+    });
+    if (!participant) {
+      throw new NotFoundException("Participant not found");
+    }
+
+    const centralConfigured = this.centralWallet?.isConfigured() ?? false;
+    const result: ParticipantWalletSummary = {
+      id: participant.id,
+      tierBalance: 0,
+      topupBalance: 0,
+      centralConfigured,
+    };
+
+    if (!centralConfigured) return result;
+
+    result.topUpUrl = this.centralWallet!.topUpUrl();
+    const mcomUserId = await this.resolveParticipantMcomUserId(participant);
+    if (!mcomUserId) {
+      result.centralLinked = false;
+      result.centralError =
+        "This account is not linked to an MCOM account yet. Sign in with MCOM Central to link it.";
+      return result;
+    }
+
+    result.centralLinked = true;
+    try {
+      const central = await this.centralWallet!.getBalance(mcomUserId);
+      result.centralBalance = central.balance;
+      result.centralAvailableBalance = central.availableBalance;
+      result.centralStatus = central.status;
+      result.centralCurrency = central.currency ?? "GBP";
+    } catch (e: any) {
+      result.centralError =
+        e?.message || "Unable to load the MCOM Central wallet balance.";
+      this.logger.warn(
+        `Central balance enrichment failed for participant ${participantId}: ${e?.message}`,
+      );
+    }
+
+    return result;
+  }
+
+  async getParticipantCentralTransactions(
+    participantId: string,
+  ): Promise<CentralTransaction[]> {
+    const participant = await this.participantRepository.findOne({
+      where: { id: participantId },
+    });
+    if (!participant) {
+      throw new NotFoundException("Participant not found");
+    }
+
+    if (!this.centralWallet?.isConfigured()) return [];
+    const mcomUserId = await this.resolveParticipantMcomUserId(participant);
+    if (!mcomUserId) return [];
+
+    try {
+      return await this.centralWallet.getTransactions(mcomUserId);
+    } catch (e: any) {
+      this.logger.warn(
+        `Central transactions unavailable for participant ${participantId}: ${e?.message}`,
+      );
+      return [];
+    }
   }
 
   /**

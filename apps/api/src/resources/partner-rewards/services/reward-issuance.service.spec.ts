@@ -1418,6 +1418,7 @@ describe("RewardIssuanceService — reservation lifecycle & peer access", () => 
   let issuanceRepo: any;
   let service: RewardIssuanceService;
   let notifier: any;
+  let fulfilment: any;
 
   const makeIssuance = (overrides: Record<string, any> = {}) => ({
     id: "issuance-1",
@@ -1436,6 +1437,7 @@ describe("RewardIssuanceService — reservation lifecycle & peer access", () => 
       createQueryBuilder: jest.fn(),
     };
     notifier = { notify: jest.fn().mockResolvedValue(true) };
+    fulfilment = { fulfil: jest.fn(async (issuance: any) => issuance) };
     const dataSource: any = {
       transaction: jest.fn(async (cb: any) =>
         cb({ getRepository: () => issuanceRepo }),
@@ -1450,7 +1452,7 @@ describe("RewardIssuanceService — reservation lifecycle & peer access", () => 
       {} as any,
       {} as any,
       notifier,
-      { fulfil: jest.fn(async (issuance: any) => issuance) } as any,
+      fulfilment,
       dataSource,
     );
   });
@@ -1643,5 +1645,36 @@ describe("RewardIssuanceService — reservation lifecycle & peer access", () => 
 
     const saved = issuanceRepo.save.mock.calls[0][0];
     expect(saved.status).toBe(RewardIssuanceStatus.EXPIRED);
+  });
+
+  it("accepts a Mall peer revoke callback using note and instrumentType", async () => {
+    issuanceRepo.findOne.mockResolvedValue({
+      id: "issuance-1",
+      issuer_client_id: "mcom-rewards",
+      status: RewardIssuanceStatus.ISSUED,
+      reward_type: RewardType.VOUCHER,
+      fulfilment_ref: "mall-voucher-1",
+      fulfilment_code: "MCOM-ABC",
+      reward: { id: "reward-1" },
+    });
+    fulfilment.revoke = jest.fn().mockResolvedValue({});
+
+    const result = await service.revoke(
+      "mcom-mall",
+      "issuance-1",
+      {
+        code: "MCOM-ABC",
+        note: "revoked in mall",
+        instrumentType: "VOUCHER",
+      } as any,
+      { isDelegated: false, callerAppId: "mcom-mall" } as any,
+    );
+
+    expect(result.status).toBe(RewardIssuanceStatus.REVOKED);
+    expect(result.metadata.revokeReason).toBe("revoked in mall");
+    expect(fulfilment.revoke).toHaveBeenCalledWith(
+      "issuance-1",
+      "revoked in mall",
+    );
   });
 });

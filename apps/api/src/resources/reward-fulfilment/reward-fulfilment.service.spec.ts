@@ -211,4 +211,19 @@ describe("RewardFulfilmentService", () => {
     expect(result.fulfilment_status).toBe(FulfilmentStatus.PENDING_IDENTITY);
     expect(central.grantMembership).not.toHaveBeenCalled();
   });
+
+  it("handles Mall-style reward.revoked events without data.status", async () => {
+    const issuance = baseIssuance();
+    issuanceRepository.findOne.mockResolvedValue(issuance);
+
+    await service.handleProviderEvent("reward.revoked", {
+      issuanceId: "issuance-1",
+      code: "MCOM-CODE1",
+      instrumentType: "GIFT_CARD",
+    });
+
+    expect(issuance.status).toBe(RewardIssuanceStatus.REVOKED);
+    expect(issuance.fulfilment_status).toBe(FulfilmentStatus.REVOKED);
+    expect(issuanceRepository.save).toHaveBeenCalled();
+  });
 });

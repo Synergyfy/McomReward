@@ -9,7 +9,9 @@ import { BusinessWallet } from "./entities/business-wallet.entity";
 import { WalletTransaction } from "./entities/wallet-transaction.entity";
 import { PlanSubscription } from "../plans/entities/plan-subscription.entity";
 import { Business } from "../business/entities/business.entity";
+import { Participant } from "../participant/entities/participant.entity";
 import { AccessPassSubscription } from "../access-passes/entities/access-pass-subscription.entity";
+import { CentralIntegrationModule } from "../central-integration/central-integration.module";
 
 @Module({
   imports: [
@@ -18,8 +20,10 @@ import { AccessPassSubscription } from "../access-passes/entities/access-pass-su
       WalletTransaction,
       PlanSubscription,
       Business,
+      Participant,
       AccessPassSubscription,
     ]),
+    CentralIntegrationModule,
     ScheduleModule.forRoot(),
   ],
   controllers: [WalletController],

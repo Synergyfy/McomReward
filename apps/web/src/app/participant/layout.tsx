@@ -2,8 +2,7 @@
 
 import CustomerSidebar from '@/components/customer/sidebar';
 import ModernHeader from '@/components/customer/ModernHeader';
-import React, { useState, useEffect } from 'react';
-import { WelcomeWishlistModal } from '@/components/customer/WelcomeWishlistModal';
+import React, { useState } from 'react';
 import { useImpersonation } from '@/context/ImpersonationContext';
 import { Button } from '@/components/ui/button';
 import { Eye, X } from 'lucide-react';
@@ -38,22 +37,9 @@ function CustomerLayoutInner({
   children: React.ReactNode;
 }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [isWelcomeWishlistModalOpen, setIsWelcomeWishlistModalOpen] = useState(false);
   const { isImpersonating, participantId, stopImpersonation } = useImpersonation();
 
   const toggleSidebar = () => setIsSidebarOpen(!isSidebarOpen);
-
-  useEffect(() => {
-    const hasSeenModal = localStorage.getItem('hasSeenWelcomeWishlistModal');
-    if (!hasSeenModal) {
-      setIsWelcomeWishlistModalOpen(true);
-    }
-  }, []);
-
-  const handleWelcomeWishlistModalClose = () => {
-    setIsWelcomeWishlistModalOpen(false);
-    localStorage.setItem('hasSeenWelcomeWishlistModal', 'true');
-  };
 
   return (
     <>
@@ -100,11 +86,6 @@ function CustomerLayoutInner({
           </main>
         </div>
       </div>
-      {/* Welcome Wishlist Modal */}
-      <WelcomeWishlistModal
-        isOpen={isWelcomeWishlistModalOpen}
-        onClose={handleWelcomeWishlistModalClose}
-      />
     </>
   );
 }

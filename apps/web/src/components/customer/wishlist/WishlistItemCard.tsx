@@ -4,7 +4,7 @@ import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { CalendarIcon, Gift, Share2, Trash2, Edit2, Megaphone, BellRing } from 'lucide-react';
-import Image from "next/image";
+import { useState } from 'react';
 import { cn } from "@/lib/utils";
 
 export interface WishlistItem {
@@ -32,6 +32,7 @@ interface WishlistItemCardProps {
 }
 
 export const WishlistItemCard = ({ item, onEdit, onDelete, onShare }: WishlistItemCardProps) => {
+  const [imageFailed, setImageFailed] = useState(false);
   const priorityColors = {
     Low: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400 border-emerald-200",
     Medium: "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400 border-amber-200",
@@ -52,12 +53,13 @@ export const WishlistItemCard = ({ item, onEdit, onDelete, onShare }: WishlistIt
       
       {/* Image / Header Section */}
       <div className="relative aspect-[16/9] overflow-hidden bg-gray-100 dark:bg-zinc-900 w-full">
-        {item.imageUrl ? (
-          <Image
+        {item.imageUrl && !imageFailed ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
             src={item.imageUrl}
             alt={item.name}
-            fill
-            className="object-cover transition-transform duration-700 group-hover:scale-105"
+            onError={() => setImageFailed(true)}
+            className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
           />
         ) : (
           <div className="absolute inset-0 bg-gradient-to-br from-violet-500 via-fuchsia-500 to-orange-500 flex items-center justify-center">

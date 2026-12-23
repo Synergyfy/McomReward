@@ -1003,7 +1003,9 @@ export class RewardIssuanceService {
     dto: RevokeIssuanceDto,
     caller?: ServiceCallerContext,
   ): Promise<any> {
-    const issuance = await this.getOwned(callerClientId, id, caller);
+    // A permitted peer (e.g. mall) may revoke an issuance it did not issue
+    // as a provider lifecycle callback. Delegated tokens stay issuer-scoped.
+    const issuance = await this.getReadable(callerClientId, id, caller);
 
     // Idempotent: revoking an already-revoked issuance is a no-op.
     if (issuance.status === RewardIssuanceStatus.REVOKED) {
@@ -1033,9 +1035,10 @@ export class RewardIssuanceService {
 
     // Best-effort provider revocation. Failures are queued by the fulfilment
     // service so the local ledger can still move to REVOKED immediately.
+    const revokeReason = dto.reason ?? dto.note;
     if (issuance.fulfilment_ref || issuance.fulfilment_code) {
       try {
-        await this.fulfilment.revoke(issuance.id, dto.reason);
+        await this.fulfilment.revoke(issuance.id, revokeReason);
       } catch (err) {
         this.logger.warn(
           `Provider revocation deferred for issuance ${issuance.id}: ${(err as Error).message}`,
@@ -1048,7 +1051,7 @@ export class RewardIssuanceService {
     issuance.fulfilment_status = FulfilmentStatus.REVOKED;
     issuance.metadata = {
       ...(issuance.metadata || {}),
-      revokeReason: dto.reason || null,
+      revokeReason: revokeReason || null,
       revokedBy: caller?.callerAppId ?? callerClientId,
     };
     await this.issuanceRepository.save(issuance);

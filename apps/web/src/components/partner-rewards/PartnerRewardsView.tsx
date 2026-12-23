@@ -150,7 +150,7 @@ export default function PartnerRewardsView({
               Partner Rewards
             </h1>
             <p className="text-sm text-gray-500">
-              Rewards earned on partner platforms (e.g. FundOrDonate) and delivered to your MCOM account.
+              All rewards earned from MCOM Mall, MCOM campaigns, and external partner platforms (e.g. FundOrDonate), delivered to your MCOM account.
             </p>
           </div>
         </div>
@@ -184,9 +184,9 @@ export default function PartnerRewardsView({
         <Card className="border-dashed">
           <CardContent className="flex flex-col items-center justify-center gap-3 py-16 text-center">
             <Gift className="w-10 h-10 text-orange-400" />
-            <p className="text-gray-600 font-medium">No partner rewards yet</p>
+            <p className="text-gray-600 font-medium">No external rewards yet</p>
             <p className="text-sm text-gray-400">
-              Rewards you earn on partner apps will appear here.
+              Rewards you earn from MCOM Mall, campaigns, and partner apps will appear here.
             </p>
           </CardContent>
         </Card>
@@ -216,7 +216,14 @@ export default function PartnerRewardsView({
                   {reward.rewardTitle ?? 'Reward'}
                 </CardTitle>
                 <CardDescription>
-                  From {reward.issuerClientId}
+                  From{' '}
+                  {reward.fulfilmentProvider === 'MALL'
+                    ? 'MCOM Mall'
+                    : reward.fulfilmentProvider === 'CENTRAL'
+                      ? 'MCOM Central'
+                      : reward.issuerClientId === 'mcom-rewards'
+                        ? 'MCOM Rewards'
+                        : reward.issuerClientId}
                   {reward.externalRef ? ` • ${reward.externalRef}` : ''}
                 </CardDescription>
                 {reward.rewardDescription && (

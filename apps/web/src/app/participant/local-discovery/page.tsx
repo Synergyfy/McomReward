@@ -3,9 +3,10 @@
 import { CustomerBottomNav } from '@/components/dashboard-access/CustomerBottomNav';
 import React, { useState, useMemo } from 'react';
 import dynamic from 'next/dynamic';
-import { Sparkles, Utensils, Flower, ShoppingBag, ChevronRight, ChevronLeft, Loader2 } from 'lucide-react';
+import { Sparkles, Tag, ChevronRight, ChevronLeft, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useGetPublicDeals } from '@/services/deals/hook';
+import { useGetCategories } from '@/services/wishlist/hook';
 
 const LocalDiscoveryMap = dynamic(
   () => import('@/components/participant/LocalDiscoveryMap'),
@@ -21,23 +22,25 @@ const LocalDiscoveryMap = dynamic(
 
 export default function LocalDiscovery() {
   const [viewMode, setViewMode] = useState<"list" | "map">("list");
-  const [selectedCategory, setSelectedCategory] = useState("Featured");
+  const [selectedCategory, setSelectedCategory] = useState("All");
 
   const { data: dealsData, isLoading } = useGetPublicDeals({ page: 1, limit: 20 });
+  const { data: categoriesData } = useGetCategories();
 
   const deals = (dealsData?.data ?? []).filter(deal => deal.isActive !== false);
 
   const categories = [
-    { name: "Featured", icon: Sparkles },
-    { name: "Dining", icon: Utensils },
-    { name: "Wellness", icon: Flower },
-    { name: "Retail", icon: ShoppingBag }
+    { name: "All", icon: Sparkles },
+    ...(categoriesData ?? []).map((category) => ({
+      name: category.name,
+      icon: Tag,
+    })),
   ];
 
   const filteredDeals = useMemo(() => {
-    if (selectedCategory === "Featured") return deals;
-    return deals.filter(deal =>
-      deal.category?.name?.toLowerCase().includes(selectedCategory.toLowerCase())
+    if (selectedCategory === "All") return deals;
+    return deals.filter(
+      (deal) => deal.category?.name === selectedCategory,
     );
   }, [deals, selectedCategory]);
 

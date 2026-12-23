@@ -19,7 +19,6 @@ import DateTimePicker from "@/components/dashboard/campaigns/datePicker";
 import { WishlistItem } from '@/components/customer/wishlist/WishlistItemCard';
 import { motion, AnimatePresence } from 'framer-motion';
 import { CloudinaryUpload } from '@/components/ui/cloudinary-upload';
-import Image from 'next/image';
 import { useGetCategories } from '@/services/wishlist/hook';
 import { Category } from '@/services/wishlist/types';
 // import axios from 'axios';
@@ -496,7 +495,13 @@ export const WishlistModal = ({ isOpen, onClose, onSave, itemToEdit, itemName }:
           <div className="mt-4">
             <p className="text-sm font-medium">Image Preview:</p>
             <div className="relative h-24 w-24 rounded-lg overflow-hidden mt-2 border">
-              <Image src={imagePreviewUrl} alt="Preview" layout="fill" objectFit="cover" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={imagePreviewUrl}
+                alt="Preview"
+                onClick={() => window.open(imagePreviewUrl, '_blank', 'noopener,noreferrer')}
+                className="h-full w-full object-cover cursor-pointer"
+              />
             </div>
           </div>
         )}

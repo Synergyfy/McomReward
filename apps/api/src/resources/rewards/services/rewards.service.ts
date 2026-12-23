@@ -1097,54 +1097,6 @@ export class RewardsService {
     return stats;
   }
 
-  async getParticipantMallRewardHistory(
-    participantId: string,
-    page: number = 1,
-    limit: number = 10,
-  ): Promise<PaginationResult<PointHistory>> {
-    const query = this.pointHistoryRepository
-      .createQueryBuilder("ph")
-      .leftJoinAndSelect("ph.business", "business")
-      .leftJoinAndSelect("ph.businessReward", "businessReward")
-      .leftJoin("businessReward.reward", "reward")
-      .addSelect([
-        "reward.id",
-        "reward.title",
-        "reward.image",
-        "reward.description",
-        "reward.reward_type",
-        "reward.value",
-      ])
-      .where("ph.participant_id = :participantId", { participantId })
-      .andWhere("(ph.type = :redeem OR ph.type = :stampRedeem)", {
-        redeem: PointHistoryType.REDEEM,
-        stampRedeem: PointHistoryType.STAMP_REDEEM,
-      })
-      .andWhere("businessReward.is_mall_integrated = :isIntegrated", {
-        isIntegrated: true,
-      })
-      .orderBy("ph.created_at", "DESC");
-
-    const [data, total] = await query
-      .skip((page - 1) * limit)
-      .take(limit)
-      .getManyAndCount();
-
-    const totalPages = Math.ceil(total / limit);
-    const next = page < totalPages ? Number(page) + 1 : null;
-    const previous = page > 1 ? Number(page) - 1 : null;
-
-    return {
-      data,
-      total,
-      page: Number(page),
-      limit: Number(limit),
-      totalPages,
-      next,
-      previous,
-    };
-  }
-
   async getRewardsStats() {
     // Real aggregate stats across ALL rewards (not just the current page).
     const [statusRows, redemptionRow, partnerSummary] = await Promise.all([

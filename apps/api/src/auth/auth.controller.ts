@@ -5,6 +5,8 @@ import {
   UseGuards,
   Request,
   Get,
+  HttpCode,
+  HttpStatus,
   UnauthorizedException,
 } from "@nestjs/common";
 import { AuthService } from "./auth.service";
@@ -311,6 +313,15 @@ export class AuthController {
   })
   async completeNetworkSetup(@Body() dto: any) {
     return this.authService.completeNetworkSetup(dto);
+  }
+
+  @Public()
+  @Post("logout")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Log out of the current session" })
+  @ApiResponse({ status: 200, description: "Logout acknowledged." })
+  logout() {
+    return { success: true };
   }
 
   @Public()

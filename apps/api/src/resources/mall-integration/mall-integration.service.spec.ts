@@ -18,7 +18,6 @@ describe("MallIntegrationService (partner mesh client)", () => {
   beforeEach(() => {
     mesh = { callPeerByClientId: jest.fn().mockResolvedValue({ ok: true }) };
     service = new MallIntegrationService(
-      {} as any,
       makeConfig(),
       {} as any,
       mesh,
@@ -72,12 +71,51 @@ describe("MallIntegrationService (partner mesh client)", () => {
       }),
     ).rejects.toBeDefined();
   });
+
+  it("loads Mall plans over the service mesh with mall:read", async () => {
+    mesh.callPeerByClientId.mockResolvedValue([
+      {
+        id: "plan-1",
+        name: "Gold",
+        description: "Gold plan",
+        isActive: true,
+        variants: [
+          {
+            id: "variant-1",
+            isActive: true,
+            tierLevel: { name: "STANDARD" },
+            features: ["Priority support"],
+            configuration: { quotas: {} },
+            prices: [{ amount: 29.99, isActive: true }],
+          },
+        ],
+      },
+    ]);
+
+    const plans = await service.getMallPlans();
+    expect(plans).toEqual([
+      expect.objectContaining({
+        id: "variant-1",
+        name: "Gold · Standard",
+        quarterlyPrice: 29.99,
+        annualPrice: 29.99,
+        features: ["Priority support"],
+        isActive: true,
+        type: "standard",
+      }),
+    ]);
+    expect(mesh.callPeerByClientId).toHaveBeenCalledWith(
+      "mcom-mall",
+      "/api/v1/plans",
+      expect.objectContaining({ method: "GET" }),
+      "mall:read",
+    );
+  });
 });
 
 describe("MallIntegrationService deep-link base URL", () => {
   const build = (values: Record<string, string | undefined>) =>
     new MallIntegrationService(
-      {} as any,
       {
         get: <T = string>(key: string) => values[key] as T | undefined,
       } as any,
@@ -110,7 +148,6 @@ describe("MallIntegrationService deep-link base URL", () => {
   it("builds the SSO redirect against the configured Mall frontend", async () => {
     const jwt = { sign: jest.fn().mockReturnValue("sso-token") };
     const service = new MallIntegrationService(
-      {} as any,
       {
         get: <T = string>(key: string) =>
           ({
@@ -126,10 +163,48 @@ describe("MallIntegrationService deep-link base URL", () => {
       email: "owner@example.com",
       name: "Owner",
       role: "business",
+      centralUserId: "central-user-1",
     });
 
     expect(result.redirectUrl).toBe(
       "http://localhost:3003/sso-login?token=sso-token",
+    );
+    expect(jwt.sign).toHaveBeenCalledWith(
+      expect.objectContaining({
+        email: "owner@example.com",
+        sub: "central-user-1",
+        iss: "mcom-loyalty",
+        aud: "mcom-mall",
+      }),
+      expect.objectContaining({ secret: "legacy-sso" }),
+    );
+  });
+
+  it("signs the Mall SSO token with MALL_SSO_SECRET when configured", async () => {
+    const jwt = { sign: jest.fn().mockReturnValue("sso-token") };
+    const service = new MallIntegrationService(
+      {
+        get: <T = string>(key: string) =>
+          ({
+            MALL_WEB_URL: "http://localhost:3003",
+            MALL_SSO_SECRET: "mall-handshake-secret",
+            SSO_SECRET: "rewards-own-secret",
+          })[key] as T | undefined,
+      } as any,
+      jwt as any,
+      {} as any,
+    );
+
+    await service.generateSsoToken({
+      email: "owner@example.com",
+      name: "Owner",
+      role: "business",
+      centralUserId: "central-user-1",
+    });
+
+    expect(jwt.sign).toHaveBeenCalledWith(
+      expect.any(Object),
+      expect.objectContaining({ secret: "mall-handshake-secret" }),
     );
   });
 

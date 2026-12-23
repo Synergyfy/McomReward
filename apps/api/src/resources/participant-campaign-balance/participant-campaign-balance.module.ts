@@ -22,8 +22,8 @@ import { PlansModule } from "../plans/plans.module";
 import { PointPackageModule } from "../point-package/point-package.module";
 import { StampModule } from "../stamp/stamp.module";
 import { WalletModule } from "../wallet/wallet.module";
-import { MallIntegrationModule } from "../mall-integration/mall-integration.module";
 import { RewardFulfilmentModule } from "../reward-fulfilment/reward-fulfilment.module";
+import { CentralIntegrationModule } from "../central-integration/central-integration.module";
 import { RewardIssuance } from "../partner-rewards/entities/reward-issuance.entity";
 
 @Module({
@@ -48,8 +48,8 @@ import { RewardIssuance } from "../partner-rewards/entities/reward-issuance.enti
     NotificationModule,
     forwardRef(() => StampModule),
     WalletModule,
-    MallIntegrationModule,
     RewardFulfilmentModule,
+    CentralIntegrationModule,
   ],
   providers: [
     RedemptionService,

@@ -172,10 +172,8 @@ describe("dashboard access shared catalog", () => {
     expect(customerNav.sections.flatMap((section) => collectLabels(section.pages))).toEqual([
       "Home",
       "My Wallet",
-      "My Gift Cards",
       "Credits & Rewards",
       "My Progression",
-      "My Mall Rewards",
       "Partner Rewards",
       "Stamp Rewards",
       "Redemption",
@@ -190,10 +188,8 @@ describe("dashboard access shared catalog", () => {
     expect(customerKeys).toEqual([
       "customer.home",
       "customer.wallet",
-      "customer.gift-cards",
       "customer.credits",
       "customer.progression",
-      "customer.mall-rewards",
       "customer.partner-rewards",
       "customer.stamp-rewards",
       "customer.redemption",

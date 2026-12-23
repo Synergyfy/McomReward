@@ -2,6 +2,7 @@ export interface AdminParticipant {
   id: string;
   name: string;
   email: string;
+  uniqueCode?: string;
   badgeLevel: string;
   location: string;
   activity: string;

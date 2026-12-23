@@ -339,24 +339,4 @@ export class RewardsController {
     return this.rewardsService.getMallRewardStats(user.id);
   }
 
-  @ApiOperation({ summary: "Participant: Get my mall reward history" })
-  @ApiResponse({
-    status: 200,
-    description: "Return paginated mall reward history for the participant.",
-  })
-  @Roles(Role.Participant)
-  @ApiBearerAuth()
-  @RequireDashboardPage("customer.mall-rewards")
-  @Get("participant/mall-reward-history")
-  async getParticipantMallRewardHistory(
-    @CurrentUser() user: any,
-    @Query("page") page: number = 1,
-    @Query("limit") limit: number = 10,
-  ) {
-    return this.rewardsService.getParticipantMallRewardHistory(
-      user.id,
-      page,
-      limit,
-    );
-  }
 }

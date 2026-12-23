@@ -23,10 +23,13 @@ const getChartData = async (params: ChartQueryDto): Promise<ChartResponseDto> =>
   return data;
 };
 
-export const useGetChartData = (params: ChartQueryDto) => {
+export const useGetChartData = (
+  params: ChartQueryDto,
+  options?: { enabled?: boolean },
+) => {
   return useQuery({
     queryKey: [BUSINESS_DASHBOARD_QUERY_KEY, 'chart', params.period, params.businessId],
     queryFn: () => getChartData(params),
-    enabled: !!params.period,
+    enabled: Boolean(params.period) && options?.enabled !== false,
   });
 };

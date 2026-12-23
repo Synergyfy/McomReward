@@ -153,7 +153,7 @@ export default function ReferFriendsFamily() {
           <h3 className="text-base font-bold text-gray-900">Share the Wealth</h3>
           {/* Share Rewards Card */}
           <div 
-            onClick={() => router.push('/reward')}
+            onClick={() => router.push('/campaigns')}
             className="group relative overflow-hidden rounded-xl bg-white p-4 flex items-center gap-4 border border-gray-200 active:scale-95 transition-transform cursor-pointer hover:bg-gray-50 shadow-sm"
           >
             <div className="w-12 h-12 rounded-lg bg-orange-100/30 flex items-center justify-center text-orange-600">
@@ -167,7 +167,7 @@ export default function ReferFriendsFamily() {
           </div>
           {/* Share Gift Cards Card */}
           <div 
-            onClick={() => router.push('/gift-cards')}
+            onClick={() => router.push('/campaigns')}
             className="group relative overflow-hidden rounded-xl bg-white p-4 flex items-center gap-4 border border-gray-200 active:scale-95 transition-transform cursor-pointer hover:bg-gray-50 shadow-sm"
           >
             <div className="w-12 h-12 rounded-lg bg-orange-105 flex items-center justify-center text-orange-600 bg-orange-50">

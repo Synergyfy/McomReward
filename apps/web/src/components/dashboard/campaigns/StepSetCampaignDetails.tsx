@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import { useCampaignForm } from '@/context/CampaignFormContext';
 import { useGetBusinessRewards } from '@/services/business-reward/hooks';
-import { useGetMySubscription } from '@/services/tiers/hook';
+import { useBusinessCapabilities } from '@/hooks/use-business-capabilities';
 import { toast } from 'sonner';
 import SelectRewardModal from './SelectRewardModal';
 
@@ -47,7 +47,21 @@ export default function StepSetCampaignDetails({ onNext, onBack, stepNumber = 2 
   // Fetch rewards to have access to full reward details if needed for initial load
   // (though formData.selectedRewards should ideally be populated)
   const { data: rewardsData, isLoading: isLoadingRewards } = useGetBusinessRewards(1, 100);
-  const { data: subscriptionData } = useGetMySubscription();
+  const {
+    capabilities,
+    planLabel,
+    maxRewardsPerCampaign,
+  } = useBusinessCapabilities();
+  const expiryCandidates = [
+    capabilities?.plan?.expiresAt,
+    capabilities?.accessPass?.expiresAt,
+  ]
+    .filter((value): value is string => Boolean(value))
+    .map((value) => new Date(value).getTime())
+    .filter((value) => !Number.isNaN(value));
+  const entitlementExpiresAt = expiryCandidates.length
+    ? new Date(Math.min(...expiryCandidates))
+    : undefined;
 
   const isActive = formData.startDate && formData.endDate &&
     new Date(formData.startDate) < new Date() &&
@@ -265,6 +279,13 @@ export default function StepSetCampaignDetails({ onNext, onBack, stepNumber = 2 
               </h3>
               <p className="text-xs text-gray-500">
                 Choose the rewards (points or stamps) customers can unlock in this campaign.
+                {typeof maxRewardsPerCampaign === 'number' && (
+                  <span className="ml-1 font-medium text-orange-700">
+                    {maxRewardsPerCampaign === -1
+                      ? 'Your plan allows unlimited rewards per campaign.'
+                      : `Your plan (${planLabel}) allows up to ${maxRewardsPerCampaign} rewards per campaign.`}
+                  </span>
+                )}
               </p>
             </div>
           </div>
@@ -389,11 +410,9 @@ export default function StepSetCampaignDetails({ onNext, onBack, stepNumber = 2 
                   date={formData.endDate}
                   placeholderText="Select end date & time"
                   setDate={(date) => {
-                    if (date && subscriptionData?.expiresAt) {
-                      if (date > new Date(subscriptionData.expiresAt)) {
-                        toast.error('End date is above subscription plan');
-                        return;
-                      }
+                    if (date && entitlementExpiresAt && date > entitlementExpiresAt) {
+                      toast.error(`Campaign end date cannot be after your ${planLabel} access expires`);
+                      return;
                     }
                     updateFormData({ endDate: date || undefined });
                   }}

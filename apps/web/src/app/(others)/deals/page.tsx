@@ -114,7 +114,7 @@ export default function ExclusiveOffersDeals() {
               <p className="text-xs text-gray-300 leading-relaxed">
                 Upgrade your workspace this weekend with exclusive merchant deals.
               </p>
-              <Link href="/brands" className="w-full bg-primary hover:bg-orange-600 text-white py-3 rounded-full font-bold text-xs text-center block shadow-md transition duration-200">
+              <Link href="/campaigns" className="w-full bg-primary hover:bg-orange-600 text-white py-3 rounded-full font-bold text-xs text-center block shadow-md transition duration-200">
                 Explore Merchant
               </Link>
             </div>

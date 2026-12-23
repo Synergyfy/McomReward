@@ -36,6 +36,8 @@ export const useStaffLogin = () => {
       setAuthTokens(data.accessToken, data.refreshToken);
       setBearerToken(data.accessToken);
       queryClient.invalidateQueries({ queryKey: [STAFF_QUERY_KEY] });
+      queryClient.invalidateQueries({ queryKey: ['businessCapabilities'] });
+      queryClient.invalidateQueries({ queryKey: ['businessTierUsage'] });
     },
   });
 };

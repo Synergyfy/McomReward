@@ -53,7 +53,7 @@ export default function PartnerMerchantDetails({ params }: PageProps) {
 
       {/* Breadcrumbs */}
       <nav className="text-xs font-bold text-gray-400 uppercase tracking-wider flex items-center gap-2">
-        <Link href="/brands" className="hover:text-orange-500 transition-colors">Brands</Link>
+        <Link href="/campaigns" className="hover:text-orange-500 transition-colors">Campaigns</Link>
         <span className="material-symbols-outlined text-xs">chevron_right</span>
         <span className="text-gray-650">{business?.name ?? campaign.name}</span>
       </nav>

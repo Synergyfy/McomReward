@@ -12,20 +12,57 @@ import StepConfigureRedeemPoints from '@/components/dashboard/campaigns/StepConf
 import StepConfigureContactUs from '@/components/dashboard/campaigns/StepConfigureContactUs';
 import StepConfigureFooter from '@/components/dashboard/campaigns/StepConfigureFooter';
 import StepReviewAndCreate from '@/components/dashboard/campaigns/StepReviewAndCreate';
-
-import { useGetMySubscription } from '@/services/tiers/hook';
-import { useGetBusinessProfile } from '@/services/business/hook';
-import { useGetGeneralAnalytics } from '@/services/business-dashboard/hook';
-import { getPackageQuotas, useGetMyPackage } from '@/services/mcom-packages';
 import Loader from '@/components/ui/loader';
+import { useBusinessCapabilities } from '@/hooks/use-business-capabilities';
+import { formatLimit } from '@/lib/business-capabilities';
+
+function CampaignLockedState({
+  title,
+  description,
+}: {
+  title: string;
+  description: string;
+}) {
+  return (
+    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl shadow-lg border border-gray-100 p-8 max-w-lg w-full text-center">
+        <div className="mx-auto bg-orange-100 w-16 h-16 rounded-full flex items-center justify-center mb-6">
+          <Lock className="h-8 w-8 text-orange-600" />
+        </div>
+        <h2 className="text-2xl font-bold text-gray-900 mb-3">{title}</h2>
+        <p className="text-gray-600 mb-6 leading-relaxed">{description}</p>
+
+        <div className="space-y-3">
+          <Link
+            href="/dashboard/subscription"
+            className="block w-full bg-orange-600 text-white font-semibold py-3 px-6 rounded-xl hover:bg-orange-700 transition"
+          >
+            View Plans & Upgrade
+          </Link>
+          <Link
+            href="/dashboard/campaigns/list"
+            className="block w-full bg-gray-100 text-gray-700 font-semibold py-3 px-6 rounded-xl hover:bg-gray-200 transition"
+          >
+            Manage Existing Campaigns
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function CreateCampaignPage() {
   const [currentStep, setCurrentStep] = useState(1);
 
-  const { data: subscription, isLoading: isSubLoading } = useGetMySubscription();
-  const { data: myPackage, isLoading: isPackageLoading } = useGetMyPackage();
-  const { data: profile, isLoading: isProfileLoading } = useGetBusinessProfile();
-  const { data: analytics, isLoading: isAnalyticsLoading } = useGetGeneralAnalytics();
+  const {
+    isLoading,
+    isError,
+    canCreateCampaignFromScratch,
+    isCampaignLimitReached,
+    planLabel,
+    campaignsUsage,
+    isSuperBusiness,
+  } = useBusinessCapabilities();
 
   const totalSteps = 6; // All campaigns are QR code campaigns for now
 
@@ -56,48 +93,44 @@ export default function CreateCampaignPage() {
     }
   };
 
-  if (isSubLoading || isPackageLoading || isAnalyticsLoading || isProfileLoading) {
-    return <div className="min-h-screen flex items-center justify-center"><Loader /></div>;
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <Loader />
+      </div>
+    );
   }
 
-  const isTrial = subscription?.isTrial;
-  const packageQuotas = getPackageQuotas(myPackage);
-  const maxCampaigns =
-    typeof packageQuotas.maxActiveCampaigns === 'number'
-      ? packageQuotas.maxActiveCampaigns
-      : subscription?.tier?.configuration?.quotas?.maxActiveCampaigns;
-  const currentActive = analytics?.totalActiveCampaigns || 0;
-
-  // Check if trial limit is reached - Bypass for Super Business
-  if (!profile?.isSuperBusiness && isTrial && typeof maxCampaigns === 'number' && currentActive >= maxCampaigns) {
+  if (isError) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-        <div className="bg-white rounded-xl shadow-lg p-8 max-w-md w-full text-center">
-          <div className="mx-auto bg-orange-100 w-16 h-16 rounded-full flex items-center justify-center mb-6">
-            <Lock className="h-8 w-8 text-orange-600" />
-          </div>
-          <h2 className="text-2xl font-bold text-gray-900 mb-3">Trial Limit Reached</h2>
-          <p className="text-gray-600 mb-6">
-            You have reached the maximum number of active campaigns ({maxCampaigns}) allowed during your trial.
-            Upgrade to the full plan to create unlimited campaigns.
-          </p>
+      <CampaignLockedState
+        title="Could not verify your plan"
+        description="We couldn't load your plan limits right now. Please refresh the page or try again shortly."
+      />
+    );
+  }
 
-          <div className="space-y-3">
-            <Link
-              href="/dashboard/subscription"
-              className="block w-full bg-orange-600 text-white font-semibold py-3 px-6 rounded-lg hover:bg-orange-700 transition"
-            >
-              Upgrade Plan
-            </Link>
-            <Link
-              href="/dashboard/campaigns/list"
-              className="block w-full bg-gray-100 text-gray-700 font-semibold py-3 px-6 rounded-lg hover:bg-gray-200 transition"
-            >
-              Manage Existing Campaigns
-            </Link>
-          </div>
-        </div>
-      </div>
+  if (!canCreateCampaignFromScratch) {
+    return (
+      <CampaignLockedState
+        title="Creating campaigns from scratch is locked"
+        description={`${
+          isSuperBusiness ? 'Your account' : planLabel
+        } doesn't include building campaigns from scratch. You can still claim an admin template from your campaigns page, or upgrade your plan to unlock custom campaigns.`}
+      />
+    );
+  }
+
+  if (isCampaignLimitReached) {
+    return (
+      <CampaignLockedState
+        title="Campaign limit reached"
+        description={`You've used ${
+          campaignsUsage?.used ?? 0
+        } of ${formatLimit(
+          campaignsUsage?.limit,
+        )} active campaign slots on ${planLabel}. Upgrade your plan or wait for an existing campaign to end before creating another.`}
+      />
     );
   }
 
@@ -106,19 +139,20 @@ export default function CreateCampaignPage() {
       <div className="min-h-screen bg-gray-50 p-4 md:p-6">
         <div className="max-w-4xl mx-auto">
           <h1 className="text-2xl md:text-3xl font-bold text-gray-900 mb-2">Create New Campaign</h1>
-          <p className="text-gray-600 mb-8">Follow the steps to set up your loyalty campaign.</p>
+          <p className="text-gray-600 mb-4">Follow the steps to set up your loyalty campaign.</p>
 
-          {isTrial && (
-            <div className="mb-6 bg-indigo-50 border border-indigo-200 rounded-lg p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-              <div className="text-sm text-indigo-800">
-                <span className="font-bold">Trial Mode:</span> You are creating a trial campaign.
-                Active campaigns: {currentActive} / {maxCampaigns}
-              </div>
-              <Link href="/dashboard/subscription" className="text-sm font-semibold text-indigo-600 hover:text-indigo-800 underline">
-                Upgrade for unlimited
-              </Link>
-            </div>
-          )}
+          <div className="mb-6 rounded-xl border border-orange-200 bg-orange-50/60 p-3 text-xs text-orange-900 flex flex-wrap items-center justify-between gap-2">
+            <span>
+              <strong>{planLabel}</strong> · Active campaigns:{' '}
+              {campaignsUsage?.used ?? 0} / {formatLimit(campaignsUsage?.limit)}
+            </span>
+            <Link
+              href="/dashboard/subscription"
+              className="font-semibold text-orange-700 underline"
+            >
+              View plan limits
+            </Link>
+          </div>
 
           <Progress value={(currentStep / totalSteps) * 100} className="mb-8" />
 

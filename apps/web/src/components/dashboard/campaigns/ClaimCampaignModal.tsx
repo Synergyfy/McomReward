@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import Image from 'next/image';
 import { PublicCampaignResponse } from '@/services/campaigns/types';
+import { useBusinessCapabilities } from '@/hooks/use-business-capabilities';
+import { Lock } from 'lucide-react';
 
 interface ClaimCampaignModalProps {
   isOpen: boolean;
@@ -22,6 +24,11 @@ export default function ClaimCampaignModal({
   onCreateFromScratch,
 }: ClaimCampaignModalProps) {
   const router = useRouter();
+  const {
+    isLoading: isLoadingCapabilities,
+    canCreateCampaignFromScratch,
+    planLabel,
+  } = useBusinessCapabilities();
 
   const handleCampaignSelect = (campaignId: string) => {
     // Close the modal and redirect to preview
@@ -86,9 +93,24 @@ export default function ClaimCampaignModal({
         <div className="text-center border-t pt-6">
           <h3 className="text-lg font-semibold text-gray-800">Or Start Fresh</h3>
           <p className="text-sm text-gray-500 my-2">
-            Have a specific idea? Upgrade to our White-Label plan for full creative control.
+            {canCreateCampaignFromScratch
+              ? 'Build a custom campaign from scratch with your own copy, media and rewards.'
+              : `Creating campaigns from scratch isn't included in ${planLabel}. You can still claim a template above, or upgrade to unlock custom campaigns.`}
           </p>
-          <Button onClick={onCreateFromScratch}>
+          <Button
+            onClick={onCreateFromScratch}
+            disabled={
+              isLoadingCapabilities || !canCreateCampaignFromScratch
+            }
+            title={
+              !canCreateCampaignFromScratch
+                ? `Not included in ${planLabel}. Upgrade your plan to create campaigns from scratch.`
+                : undefined
+            }
+          >
+            {!canCreateCampaignFromScratch && (
+              <Lock className="mr-2 h-4 w-4" />
+            )}
             Create a Campaign from Scratch
           </Button>
         </div>

@@ -80,7 +80,7 @@ const FrontPageNavbar = () => {
     }
   };
 
-  const isSpecialPage = pathname === '/pricing' || pathname.startsWith('/deals') || pathname === '/reward' || pathname === '/features' || pathname === '/checkout' || pathname === '/faq' || pathname.startsWith('/matching-rewards') || pathname === '/privacy' || pathname === '/about' || pathname === '/contact' || pathname.startsWith('/campaigns') || pathname === '/terms';
+  const isSpecialPage = pathname === '/pricing' || pathname.startsWith('/deals') || pathname === '/features' || pathname === '/checkout' || pathname === '/faq' || pathname.startsWith('/matching-rewards') || pathname === '/privacy' || pathname === '/about' || pathname === '/contact' || pathname.startsWith('/campaigns') || pathname === '/terms';
 
   const getLinkClass = (href: string) => {
     const isActive = pathname === href;
@@ -118,7 +118,6 @@ const FrontPageNavbar = () => {
           <Link href="/" className={getLinkClass("/")}>Home</Link>
           <Link href="/pricing" className={getLinkClass("/pricing")}>Pricing</Link>
           <Link href="/deals" className={getLinkClass("/deals")}>Deals</Link>
-          <Link href="/reward" className={getLinkClass("/reward")}>Rewards</Link>
           <Link href="/campaigns" className={getLinkClass("/campaigns")}>Campaigns</Link>
 
           <div
@@ -261,7 +260,6 @@ const FrontPageNavbar = () => {
           <Link href="/" className={getLinkClass("/")}>Home</Link>
           <Link href="/pricing" className={getLinkClass("/pricing")}>Pricing</Link>
           <Link href="/deals" className={getLinkClass("/deals")}>Deals</Link>
-          <Link href="/reward" className={getLinkClass("/reward")}>Rewards</Link>
           <Link href="/campaigns" className={getLinkClass("/campaigns")}>Campaigns</Link>
           <div className="border-t my-2"></div>
           <p className="text-xs font-bold text-gray-400 uppercase tracking-widest px-1">Matching Points</p>

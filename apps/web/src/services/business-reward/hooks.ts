@@ -163,6 +163,7 @@ export const useCreateBusinessReward = () => {
       queryClient.invalidateQueries({ queryKey: ['businessRewards'] });
       queryClient.invalidateQueries({ queryKey: ['unaddedRewards'] });
       queryClient.invalidateQueries({ queryKey: ['businessTierUsage'] });
+      queryClient.invalidateQueries({ queryKey: ['businessCapabilities'] });
       queryClient.invalidateQueries({ queryKey: ['generalAnalytics'] });
       queryClient.invalidateQueries({ queryKey: ['businessSetupStatus'] });
     },
@@ -194,6 +195,7 @@ export const useAddBusinessReward = () => {
       queryClient.invalidateQueries({ queryKey: ['businessRewards'] });
       queryClient.invalidateQueries({ queryKey: ['unaddedRewards'] });
       queryClient.invalidateQueries({ queryKey: ['businessTierUsage'] });
+      queryClient.invalidateQueries({ queryKey: ['businessCapabilities'] });
       queryClient.invalidateQueries({ queryKey: ['generalAnalytics'] });
       queryClient.invalidateQueries({ queryKey: ['businessSetupStatus'] });
     },
@@ -211,6 +213,7 @@ export const useRemoveBusinessReward = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['businessRewards'] });
       queryClient.invalidateQueries({ queryKey: ['businessTierUsage'] });
+      queryClient.invalidateQueries({ queryKey: ['businessCapabilities'] });
       queryClient.invalidateQueries({ queryKey: ['generalAnalytics'] });
       queryClient.invalidateQueries({ queryKey: ['businessSetupStatus'] });
     },
@@ -243,6 +246,7 @@ export const useUpdateBusinessReward = () => {
       queryClient.invalidateQueries({ queryKey: ['businessRewards'] });
       queryClient.invalidateQueries({ queryKey: ['allRewards'] });
       queryClient.invalidateQueries({ queryKey: ['businessTierUsage'] });
+      queryClient.invalidateQueries({ queryKey: ['businessCapabilities'] });
       queryClient.invalidateQueries({ queryKey: ['generalAnalytics'] });
       queryClient.invalidateQueries({ queryKey: ['businessSetupStatus'] });
     },

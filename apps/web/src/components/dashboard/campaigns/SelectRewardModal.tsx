@@ -14,9 +14,7 @@ import { DatePickerWithRange } from '@/components/ui/date-range-picker';
 import { DateRange } from 'react-day-picker';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
-import { useGetMySubscription } from '@/services/tiers/hook';
-import { useGetBusinessProfile } from '@/services/business/hook';
-import { useGetMyPackage } from '@/services/mcom-packages';
+import { useBusinessCapabilities } from '@/hooks/use-business-capabilities';
 import TierLimitModal from './TierLimitModal';
 
 interface SelectRewardModalProps {
@@ -49,9 +47,16 @@ export default function SelectRewardModal({
   const [tierLimitMessage, setTierLimitMessage] = useState('');
 
   const { data: rewardsData, isLoading, error } = useGetBusinessRewards(1, 100);
-  const { data: subscriptionData } = useGetMySubscription();
-  const { data: myPackage } = useGetMyPackage();
-  const { data: profile } = useGetBusinessProfile();
+  const {
+    isLoading: isLoadingCapabilities,
+    maxRewardsPerCampaign: maxRewards,
+    planLabel,
+  } = useBusinessCapabilities();
+
+  const hasFiniteRewardLimit =
+    typeof maxRewards === 'number' && maxRewards !== -1;
+  const rewardLimitReached =
+    hasFiniteRewardLimit && selectedRewards.length >= (maxRewards as number);
 
   // Initialize selected rewards when modal opens or initialSelectedIds changes
   useEffect(() => {
@@ -64,32 +69,12 @@ export default function SelectRewardModal({
   const handleToggleReward = (rewardId: string) => {
     const isSelecting = !selectedRewards.includes(rewardId);
 
-    if (isSelecting) {
-      // Super Business has no limits
-      if (!profile?.isSuperBusiness) {
-        const legacyTier = subscriptionData?.tier as unknown as
-          | { configuration?: { quotas?: { maxRewardsPerCampaign?: number } } }
-          | undefined;
-        const packageQuotas = myPackage?.subscription?.planVariant?.configuration?.quotas as
-          | Record<string, unknown>
-          | undefined;
-        const maxRewards =
-          legacyTier?.configuration?.quotas?.maxRewardsPerCampaign ??
-          (typeof packageQuotas?.maxRewardsPerCampaign === 'number'
-            ? packageQuotas.maxRewardsPerCampaign
-            : undefined);
-
-        // If the active plan has a finite reward limit, enforce it locally.
-        if (
-          typeof maxRewards === 'number' &&
-          maxRewards !== -1 &&
-          selectedRewards.length >= maxRewards
-        ) {
-          setTierLimitMessage('Upgrade to a higher tier to get more limits');
-          setIsTierLimitModalOpen(true);
-          return;
-        }
-      }
+    if (isSelecting && hasFiniteRewardLimit && rewardLimitReached) {
+      setTierLimitMessage(
+        `Your plan (${planLabel}) allows up to ${maxRewards} rewards per campaign. Remove a reward or upgrade to add more.`,
+      );
+      setIsTierLimitModalOpen(true);
+      return;
     }
 
     setSelectedRewards(prev =>
@@ -185,6 +170,7 @@ export default function SelectRewardModal({
             <Checkbox
               id={reward.id}
               checked={selectedRewards.includes(reward.id)}
+              disabled={!selectedRewards.includes(reward.id) && rewardLimitReached}
               onCheckedChange={() => handleToggleReward(reward.id)}
             />
             <div className="flex-grow flex justify-between items-center cursor-pointer" onClick={() => handleToggleReward(reward.id)}>
@@ -230,6 +216,16 @@ export default function SelectRewardModal({
               : 'Specify when this campaign should start and end.'}
           </DialogDescription>
         </DialogHeader>
+
+        {step === 'rewards' && (
+          <div className="rounded-lg border border-orange-100 bg-orange-50/70 px-3 py-2 text-xs text-orange-900">
+            {isLoadingCapabilities
+              ? 'Checking your plan reward limit...'
+              : maxRewards === -1 || maxRewards === undefined
+                ? 'Your plan includes unlimited rewards per campaign.'
+                : `Your plan (${planLabel}) allows up to ${maxRewards} rewards per campaign. Selected ${selectedRewards.length}/${maxRewards}.`}
+          </div>
+        )}
 
         {step === 'rewards' ? (
           <>

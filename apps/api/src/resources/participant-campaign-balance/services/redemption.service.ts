@@ -101,6 +101,7 @@ export class RedemptionService {
     idempotencyKey?: string,
   ): Promise<ParticipantCampaignBalance> {
     let redemptionIssuanceId: string | undefined;
+    const notificationsToSend: Array<() => Promise<void>> = [];
 
     const execute = async (manager: any) => {
       // Idempotency Check
@@ -163,7 +164,12 @@ export class RedemptionService {
 
       const businessCampaign = await manager.findOne(BusinessCampaign, {
         where: { id: campaignId },
-        relations: ["business", "rewards", "campaign", "businessRewards"],
+        relations: [
+          "business",
+          "campaign",
+          "campaign.rewards",
+          "businessRewards",
+        ],
       });
 
       if (!businessCampaign) {
@@ -187,20 +193,19 @@ export class RedemptionService {
         throw new BadRequestException("Campaign is not active");
       }
 
+      const campaignRewards = businessCampaign.campaign?.rewards ?? [];
       let isRewardInCampaign = false;
       if (businessReward) {
         isRewardInCampaign = businessCampaign.businessRewards?.some(
           (br) => br.id === businessReward.id,
         );
         if (!isRewardInCampaign && reward) {
-          isRewardInCampaign = businessCampaign.rewards.some(
+          isRewardInCampaign = campaignRewards.some(
             (r) => r.id === reward.id,
           );
         }
       } else if (reward) {
-        isRewardInCampaign = businessCampaign.rewards.some(
-          (r) => r.id === reward.id,
-        );
+        isRewardInCampaign = campaignRewards.some((r) => r.id === reward.id);
       }
 
       if (!isRewardInCampaign) {
@@ -517,69 +522,79 @@ export class RedemptionService {
       await manager.save(BusinessCampaign, businessCampaign);
       await manager.save(pointHistory);
 
-      try {
-        await this.notificationService.create(
-          "Reward Redeemed",
-          `Participant ${participant.name} redeemed reward ${businessReward?.title || reward?.title || "Reward"}.`,
-          NotificationType.REWARD_REDEEMED,
-          NotificationRecipientType.BUSINESS,
-          business.id,
-          campaignId,
-        );
-      } catch (e) {
-        console.error(e);
-      }
+      const rewardTitle =
+        businessReward?.title || reward?.title || "Reward";
 
-      try {
-        await this.notificationService.create(
-          "Reward Redeemed",
-          `You redeemed reward ${businessReward?.title || reward?.title || "Reward"} at ${business.name}.`,
-          NotificationType.REWARD_REDEEMED,
-          NotificationRecipientType.USER,
-          participant.id,
-          campaignId,
-        );
-      } catch (e) {
-        console.error(e);
-      }
-
-      try {
-        await this.mailService.sendRewardRedeemedEmail(
-          participant.email,
-          businessReward?.title || reward?.title || "Reward",
-          resolvedMethod === "points" ? pointsCost : stampsCost,
-          business.name,
-          businessCampaign.name,
-          resolvedMethod === "points"
-            ? participantCampaignBalance.campaign_balance
-            : participantCampaignBalance.stamp_balance,
-          voucherCode,
-        );
-      } catch (error) {
-        console.error(
-          "Failed to send reward redeemed email to participant:",
-          error,
-        );
-      }
-
-      if (businessCampaign.business) {
+      notificationsToSend.push(async () => {
         try {
-          await this.mailService.sendBusinessActivityEmail(
-            businessCampaign.business.email,
-            "REDEEM",
+          await this.notificationService.create(
+            "Reward Redeemed",
+            `Participant ${participant.name} redeemed reward ${rewardTitle}.`,
+            NotificationType.REWARD_REDEEMED,
+            NotificationRecipientType.BUSINESS,
+            business.id,
+            campaignId,
+          );
+        } catch (e) {
+          console.error(e);
+        }
+      });
+
+      notificationsToSend.push(async () => {
+        try {
+          await this.notificationService.create(
+            "Reward Redeemed",
+            `You redeemed reward ${rewardTitle} at ${business.name}.`,
+            NotificationType.REWARD_REDEEMED,
+            NotificationRecipientType.USER,
+            participant.id,
+            campaignId,
+          );
+        } catch (e) {
+          console.error(e);
+        }
+      });
+
+      notificationsToSend.push(async () => {
+        try {
+          await this.mailService.sendRewardRedeemedEmail(
+            participant.email,
+            rewardTitle,
             resolvedMethod === "points" ? pointsCost : stampsCost,
-            participant.name,
-            staff ? staff.name : business.name,
+            business.name,
             businessCampaign.name,
-            sourceDescription ||
-              `Redeemed: ${businessReward?.title || reward?.title || "Reward"}`,
+            resolvedMethod === "points"
+              ? participantCampaignBalance.campaign_balance
+              : participantCampaignBalance.stamp_balance,
+            voucherCode,
           );
         } catch (error) {
           console.error(
-            "Failed to send activity email to business owner:",
+            "Failed to send reward redeemed email to participant:",
             error,
           );
         }
+      });
+
+      if (businessCampaign.business) {
+        notificationsToSend.push(async () => {
+          try {
+            await this.mailService.sendBusinessActivityEmail(
+              businessCampaign.business.email,
+              "REDEEM",
+              resolvedMethod === "points" ? pointsCost : stampsCost,
+              participant.name,
+              staff ? staff.name : business.name,
+              businessCampaign.name,
+              sourceDescription || `Redeemed: ${rewardTitle}`,
+            );
+          } catch (error) {
+            console.error(
+              "Failed to send activity email to business owner:",
+              error,
+            );
+          }
+        });
       }
 
       return participantCampaignBalance;
@@ -588,6 +603,13 @@ export class RedemptionService {
     const result = transactionManager
       ? await execute(transactionManager)
       : await this.dataSource.transaction(execute);
+
+    // Run side effects after the transaction has committed. This avoids
+    // deadlocks from notification inserts referencing rows still locked by
+    // the redemption transaction, and keeps redemption responses fast.
+    setImmediate(() => {
+      void Promise.allSettled(notificationsToSend.map((fn) => fn()));
+    });
 
     if (redemptionIssuanceId) {
       try {

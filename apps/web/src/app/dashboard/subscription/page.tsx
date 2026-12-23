@@ -34,6 +34,7 @@ import {
 } from '@/services/mcom-packages';
 import { toast } from 'sonner';
 import { enableLocalBusinessPreview } from '@/lib/local-business-preview';
+import PlanLimitsCard from '@/components/dashboard/shared/PlanLimitsCard';
 
 
 export default function SubscriptionDashboardPage() {
@@ -253,6 +254,8 @@ export default function SubscriptionDashboardPage() {
         </div>
 
         {/* Current Subscription Status Card */}
+        <PlanLimitsCard className="border-0 shadow-sm" />
+
         <Card className="border-0 shadow-sm rounded-2xl overflow-hidden bg-white">
           <div className="bg-gradient-to-r from-gray-900 via-slate-900 to-gray-800 p-6 text-white">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">

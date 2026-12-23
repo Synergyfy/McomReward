@@ -26,6 +26,18 @@ const nextConfig: NextConfig = {
   env: {
     NEXT_PUBLIC_ACCOUNT_MANAGER_URL: accountManagerUrl,
   },
+  async redirects() {
+    return [
+      { source: "/campaign", destination: "/campaigns", permanent: true },
+      { source: "/reward", destination: "/campaigns", permanent: true },
+      { source: "/reward/:path*", destination: "/campaigns", permanent: true },
+      { source: "/brands", destination: "/campaigns", permanent: true },
+      { source: "/brands/:path*", destination: "/campaigns", permanent: true },
+      { source: "/gift-cards", destination: "/campaigns", permanent: true },
+      { source: "/gift-cards/:path*", destination: "/campaigns", permanent: true },
+      { source: "/business", destination: "/business/signup", permanent: true },
+    ];
+  },
   async headers() {
     return [
       {

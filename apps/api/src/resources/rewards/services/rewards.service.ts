@@ -23,7 +23,8 @@ import { RewardStatus } from "../enums/reward-status.enum";
 import { RewardAudience } from "../enums/reward-audience.enum";
 import { RewardType } from "../enums/reward-type.enum";
 import { PlanSubscription } from "../../plans/entities/plan-subscription.entity";
-import { resolveEffectiveSubscription } from "../../plans/utils/subscription-priority.util";
+import { resolveEffectiveSubscriptions } from "../../plans/utils/subscription-priority.util";
+import { resolveEffectiveEntitlementConfiguration } from "../../plans/utils/effective-entitlement.util";
 import { Sector } from "../../sector/entities/sector.entity";
 import { Plan } from "../../plans/entities/plan.entity";
 import { PlanVariant } from "../../plans/entities/plan-variant.entity";
@@ -95,18 +96,13 @@ export class RewardsService {
     businessId: string,
     subscription: PlanSubscription | null,
   ): Promise<number> {
-    const planMax =
-      subscription?.planVariant?.configuration?.quotas?.maxRewardPoints ??
-      (subscription?.planVariant?.tierLevel as any)?.configuration?.quotas
-        ?.maxRewardPoints;
-
-    if (planMax !== undefined && planMax !== null) {
-      return planMax;
-    }
-
     const accessPass =
       await this.accessPassService.findActiveForBusiness(businessId);
-    return accessPass?.configuration?.quotas?.maxRewardPoints ?? 0;
+    const { configuration } = resolveEffectiveEntitlementConfiguration(
+      subscription ? [subscription] : [],
+      accessPass,
+    );
+    return configuration.quotas.maxRewardPoints;
   }
 
   async createReward(createRewardDto: CreateRewardDto): Promise<Reward> {
@@ -367,7 +363,7 @@ export class RewardsService {
       where: { business: { id: businessId } },
       relations: ["planVariant"],
     });
-    const subscription = resolveEffectiveSubscription(subscriptions);
+    const subscription = resolveEffectiveSubscriptions(subscriptions)[0] ?? null;
 
     const maxPoints = await this.resolveMaxRewardPoints(
       businessId,
@@ -426,7 +422,7 @@ export class RewardsService {
       where: { business: { id: businessId } },
       relations: ["planVariant"],
     });
-    const subscription = resolveEffectiveSubscription(subscriptions);
+    const subscription = resolveEffectiveSubscriptions(subscriptions)[0] ?? null;
 
     const isPointsEnabled = createBusinessRewardDto.is_points_enabled ?? true;
     const isStampsEnabled = createBusinessRewardDto.is_stamps_enabled ?? false;
@@ -572,7 +568,7 @@ export class RewardsService {
         where: { business: { id: businessId } },
         relations: ["planVariant"],
       });
-      const subscription = resolveEffectiveSubscription(subscriptions);
+      const subscription = resolveEffectiveSubscriptions(subscriptions)[0] ?? null;
 
       const maxPoints = await this.resolveMaxRewardPoints(
         businessId,

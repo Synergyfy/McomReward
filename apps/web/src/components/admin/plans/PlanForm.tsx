@@ -83,6 +83,11 @@ const FEATURE_FLAGS = [
     description: 'Build campaigns without using a centrally managed template.',
   },
   {
+    key: 'canCreateRewardFromScratch',
+    label: 'Create rewards from scratch',
+    description: 'Build new rewards instead of only adding admin reward templates.',
+  },
+  {
     key: 'canEditAdminTemplates',
     label: 'Edit admin templates',
     description: 'Edit templates that are managed by MCOM admin.',
@@ -218,8 +223,18 @@ const getVariantInitialState = (
   }
 
   const featureFlags = emptyFlags();
+  const rawFlags = variant?.configuration?.featureFlags ?? {};
   for (const flag of FEATURE_FLAGS) {
-    featureFlags[flag.key] = Boolean(variant?.configuration?.featureFlags?.[flag.key]);
+    const explicitValue = rawFlags[flag.key];
+    // Preserve previous behaviour for older plan configs that predate the
+    // reward-from-scratch toggle.
+    const legacyValue =
+      plan &&
+      flag.key === 'canCreateRewardFromScratch' &&
+      explicitValue === undefined
+        ? true
+        : undefined;
+    featureFlags[flag.key] = Boolean(explicitValue ?? legacyValue);
   }
 
   // Keep flags not shown in this form so editing a plan cannot silently drop them.

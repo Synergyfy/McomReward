@@ -1523,6 +1523,11 @@ export class AccessPassService implements OnModuleInit {
           type: "boolean",
         },
         {
+          key: "canCreateRewardFromScratch",
+          label: "Create Reward From Scratch",
+          type: "boolean",
+        },
+        {
           key: "canEditAdminTemplates",
           label: "Edit Admin Templates",
           type: "boolean",

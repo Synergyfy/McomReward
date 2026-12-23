@@ -85,7 +85,7 @@ export default function CustomerLanding() {
 
             {/* Brands (Small) */}
             <Link 
-              href="/brands"
+              href="/campaigns"
               className="bg-white rounded-3xl p-6 border border-slate-200/60 flex flex-col justify-between hover:border-primary/30 transition-all cursor-pointer shadow-sm hover:-translate-y-1"
             >
               <Trophy className="text-primary h-8 w-8" />
@@ -97,7 +97,7 @@ export default function CustomerLanding() {
 
             {/* Gift Cards (Small) */}
             <Link 
-              href="/gift-cards"
+              href="/campaigns"
               className="bg-white rounded-3xl p-6 border border-slate-200/60 flex flex-col justify-between hover:border-primary/30 transition-all cursor-pointer shadow-sm hover:-translate-y-1"
             >
               <Gift className="text-primary h-8 w-8" />
@@ -124,7 +124,7 @@ export default function CustomerLanding() {
         <section className="px-6 max-w-7xl mx-auto overflow-hidden">
           <div className="flex items-center justify-between mb-8">
             <h2 className="text-2xl font-bold text-slate-900 tracking-tight">Featured Brands</h2>
-            <Link href="/brands" className="text-primary font-bold text-xs flex items-center gap-1 hover:gap-2 transition-all">
+            <Link href="/campaigns" className="text-primary font-bold text-xs flex items-center gap-1 hover:gap-2 transition-all">
               VIEW ALL <ArrowRight className="h-4 w-4" />
             </Link>
           </div>

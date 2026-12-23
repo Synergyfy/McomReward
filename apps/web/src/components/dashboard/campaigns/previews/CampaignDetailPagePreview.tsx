@@ -139,7 +139,7 @@ export default function CampaignDetailPagePreview({ campaignData }: CampaignDeta
               <div>
                 <p className="text-xs text-gray-500 font-bold uppercase tracking-wider">Availability</p>
                 <p className="text-sm font-semibold text-gray-900">
-                  {Number(campaign.rewardsAvailable) > 0 ? `${campaign.rewardsAvailable} Spots` : 'Unlimited'}
+                  {Number(campaign.totalSlots) > 0 ? `${Number(campaign.totalSlots).toLocaleString()} Spots` : 'Unlimited'}
                 </p>
               </div>
             </CardContent>

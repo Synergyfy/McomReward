@@ -135,6 +135,61 @@ export interface TierUsageResponse {
     campaigns: TierUsageFeature;
     teamMembers: TierUsageFeature;
     monthlyPoints: TierUsageFeature;
+    monthlyStamps?: TierUsageFeature;
+  };
+}
+
+export interface BusinessCapabilityUsageMetric {
+  /** Enforced limit. `-1` means unlimited. */
+  limit: number;
+  used: number;
+  /** Remaining allowance, or `-1` when unlimited. */
+  remaining: number;
+  unlimited: boolean;
+}
+
+export interface BusinessCapabilityPointsUsage
+  extends BusinessCapabilityUsageMetric {
+  extraPoints: number;
+}
+
+export interface BusinessCapabilityStampsUsage
+  extends BusinessCapabilityUsageMetric {
+  extraStamps: number;
+}
+
+export interface BusinessCapabilitiesPlan {
+  id: string | null;
+  familyName: string | null;
+  tier: string | null;
+  displayName: string | null;
+  status: string | null;
+  isTrial: boolean;
+  isSeasonal: boolean;
+  expiresAt: string | null;
+  source: string | null;
+}
+
+export interface BusinessCapabilitiesAccessPass {
+  id: string;
+  planId: string;
+  name: string;
+  expiresAt: string;
+  daysRemaining: number;
+}
+
+export interface BusinessCapabilitiesResponse {
+  isSuperBusiness: boolean;
+  hasAccess: boolean;
+  plan: BusinessCapabilitiesPlan | null;
+  accessPass: BusinessCapabilitiesAccessPass | null;
+  quotas: Record<string, number>;
+  featureFlags: Record<string, boolean>;
+  usage: {
+    campaigns: BusinessCapabilityUsageMetric;
+    teamMembers: BusinessCapabilityUsageMetric;
+    monthlyPoints: BusinessCapabilityPointsUsage;
+    monthlyStamps: BusinessCapabilityStampsUsage;
   };
 }
 

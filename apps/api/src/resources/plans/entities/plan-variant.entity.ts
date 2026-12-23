@@ -11,21 +11,24 @@ export interface PlanVariantConfiguration {
     maxRewardsPerCampaign?: number;
     monthlyPointsAllowance?: number;
     monthlyStampsAllowance?: number;
+    monthlyRewardBudget?: number;
     maxTeamMembers?: number;
+    maxRewardPoints?: number;
     maxLoyaltyPrograms?: number;
     maxImagesPerListing?: number;
     featuredListingAllowance?: number;
-    [key: string]: any;
+    [key: string]: unknown;
   };
   featureFlags: {
     canCreateCampaignFromScratch?: boolean;
+    canCreateRewardFromScratch?: boolean;
     canEditAdminTemplates?: boolean;
     hasAccessToAdvancedAnalytics?: boolean;
     canUpdateReward?: boolean;
     priorityInSearch?: boolean;
     allowCustomBranding?: boolean;
     allowGroupCreation?: boolean;
-    [key: string]: any;
+    [key: string]: unknown;
   };
   disabledNavIds?: string[];
 }

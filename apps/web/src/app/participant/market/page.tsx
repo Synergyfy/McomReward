@@ -28,14 +28,14 @@ export default function MarketplaceHub() {
       description: "Buy & redeem instant vouchers",
       icon: Gift,
       color: "bg-orange-50 text-orange-600 border-orange-100",
-      link: "/gift-cards"
+      link: "/participant/gift-cards"
     },
     {
       title: "Brand Partners",
       description: "Earn points at 500+ top brands",
       icon: Store,
       color: "bg-blue-50 text-blue-600 border-blue-100",
-      link: "/brands"
+      link: "/participant/partner-rewards"
     },
     {
       title: "Local Shops",
@@ -49,7 +49,7 @@ export default function MarketplaceHub() {
       description: "Redeem points for premium gifts",
       icon: Award,
       color: "bg-purple-50 text-purple-600 border-purple-100",
-      link: "/reward"
+      link: "/participant/redemption"
     },
     {
       title: "Hot Deals",
@@ -61,8 +61,8 @@ export default function MarketplaceHub() {
   ];
 
   const featuredBrands = [
-    { name: "Nike Store", image: "https://lh3.googleusercontent.com/aida-public/AB6AXuB4Bq1NQQlVF34L2wxiQq-q7CK1LqHJMI-VETbxKKAf3x1-uqQ-rqaPL-uSoSKWNgKWAENgGrXPgpTgNg8qHgL_3k6GHsMRqJL3JM6170ZOL5rAf7zg69fDqSJl7nqcjddxfAbJH3loD_6ZsOp20twyeT_sCw95-SBehxm44jgx-cW5preS0sgqy4ZuIiMJyj3RzF0lXmooMl6hduUflqEmN8bLJiIxTWpDzWecyatJcHMoorUHoK8PJ_yjTmGbBRmJ5l7D8A_k8cQ", link: "/brands" },
-    { name: "Starbucks", image: "https://lh3.googleusercontent.com/aida-public/AB6AXuDaAqqajmX0l_gLPVy8SdfAp0x7RhzBINLbzr_eH6lkgTtewIVH_vibvMHHGUvS6CaRFX25OsDu6jneriGqfYp79YZWTYcrLsqQSfTNSwhqfp1JhRmZGU4Y4ki_y7kVch6CNtmubWsr0PBwFA4LjxGbh_REtgf45Kv1_DgZ6jhHSyEBr6AoMB8M3lBlLFVX7HN30lt8Twy8LKMiWU6xR-5jOWy6zdMGP3zbXSkWhG1YiQxJ5kU5tsHAiBsEB9ksrMTuu61188ThYSE", link: "/gift-cards" }
+    { name: "Nike Store", image: "https://lh3.googleusercontent.com/aida-public/AB6AXuB4Bq1NQQlVF34L2wxiQq-q7CK1LqHJMI-VETbxKKAf3x1-uqQ-rqaPL-uSoSKWNgKWAENgGrXPgpTgNg8qHgL_3k6GHsMRqJL3JM6170ZOL5rAf7zg69fDqSJl7nqcjddxfAbJH3loD_6ZsOp20twyeT_sCw95-SBehxm44jgx-cW5preS0sgqy4ZuIiMJyj3RzF0lXmooMl6hduUflqEmN8bLJiIxTWpDzWecyatJcHMoorUHoK8PJ_yjTmGbBRmJ5l7D8A_k8cQ", link: "/participant/partner-rewards" },
+    { name: "Starbucks", image: "https://lh3.googleusercontent.com/aida-public/AB6AXuDaAqqajmX0l_gLPVy8SdfAp0x7RhzBINLbzr_eH6lkgTtewIVH_vibvMHHGUvS6CaRFX25OsDu6jneriGqfYp79YZWTYcrLsqQSfTNSwhqfp1JhRmZGU4Y4ki_y7kVch6CNtmubWsr0PBwFA4LjxGbh_REtgf45Kv1_DgZ6jhHSyEBr6AoMB8M3lBlLFVX7HN30lt8Twy8LKMiWU6xR-5jOWy6zdMGP3zbXSkWhG1YiQxJ5kU5tsHAiBsEB9ksrMTuu61188ThYSE", link: "/participant/gift-cards" }
   ];
 
   return (

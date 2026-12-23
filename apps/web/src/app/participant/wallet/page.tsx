@@ -153,7 +153,7 @@ export default function ParticipantWalletPage() {
               <DropdownMenuItem onClick={() => setActiveTab("vouchers")} className="cursor-pointer hover:bg-gray-50 focus:bg-orange-500/5 focus:text-primary font-bold text-xs">
                 My Vouchers
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => router.push('/brands')} className="cursor-pointer hover:bg-gray-50 focus:bg-orange-500/5 focus:text-primary font-bold text-xs">
+              <DropdownMenuItem onClick={() => router.push('/participant/market')} className="cursor-pointer hover:bg-gray-50 focus:bg-orange-500/5 focus:text-primary font-bold text-xs">
                 Brands Marketplace
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => router.push('/participant')} className="cursor-pointer hover:bg-gray-50 focus:bg-orange-500/5 focus:text-primary font-bold text-xs">
@@ -187,7 +187,7 @@ export default function ParticipantWalletPage() {
             <div className="space-y-4 pt-4 border-t border-gray-100">
               <div className="flex justify-between items-center">
                 <h2 className="text-lg font-bold text-gray-800">Suggested for you</h2>
-                <Link href="/gift-cards" className="text-xs font-bold text-orange-600 hover:underline">
+                <Link href="/participant/gift-cards" className="text-xs font-bold text-orange-600 hover:underline">
                   View Marketplace
                 </Link>
               </div>

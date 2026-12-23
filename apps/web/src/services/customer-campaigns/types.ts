@@ -82,6 +82,9 @@ export interface PublicCampaign {
   badgeLevel?: string;
   wishlistItemId?: string;
   initialAudienceSize: number | null;
+  participantCount?: number;
+  totalSlots?: number | null;
+  remainingSlots?: number | null;
   business?: CampaignBusiness;
 }
 
@@ -138,6 +141,7 @@ export interface PaginatedPublicCampaigns {
 
 export interface JoinCampaignResponse {
   message: string;
+  participantCount?: number;
 }
 
 export interface IsJoinedResponse {

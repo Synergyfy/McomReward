@@ -77,10 +77,7 @@ export default function PublicHeader() {
   };
 
   // Determine if we show a back button (on details pages)
-  const isDetailPage = pathname.includes('/reward/') || 
-                       pathname.includes('/brands/') || 
-                       pathname.includes('/gift-cards/') || 
-                       pathname.includes('/deals/') || 
+  const isDetailPage = pathname.includes('/deals/') ||
                        pathname.includes('/merchants/');
 
   const handleBackClick = () => {
@@ -142,17 +139,14 @@ export default function PublicHeader() {
         <Link href="/" className={navLinkClass('/')}>
           Home
         </Link>
-        <Link href="/reward" className={navLinkClass('/reward')}>
-          Rewards
+        <Link href="/campaigns" className={navLinkClass('/campaigns')}>
+          Campaigns
         </Link>
-        <Link href="/brands" className={navLinkClass('/brands')}>
-          Brands
+        <Link href="/features" className={navLinkClass('/features')}>
+          Features
         </Link>
-        <Link href="/gift-cards" className={navLinkClass('/gift-cards')}>
-          Gift Cards
-        </Link>
-        <Link href="/business" className={navLinkClass('/business')}>
-          Businesses
+        <Link href="/about" className={navLinkClass('/about')}>
+          About Us
         </Link>
       </nav>
 
@@ -267,10 +261,9 @@ export default function PublicHeader() {
             : 'bg-[#101415] border-white/5 text-[#e0e3e5]'
         }`}>
           <Link href="/" className={`font-semibold py-1 ${isLightPath ? 'hover:text-orange-500 text-gray-700' : 'hover:text-orange-500'}`} onClick={() => setMenuOpen(false)}>Home</Link>
-          <Link href="/reward" className={`font-semibold py-1 ${isLightPath ? 'hover:text-orange-500 text-gray-700' : 'hover:text-orange-500'}`} onClick={() => setMenuOpen(false)}>Rewards</Link>
-          <Link href="/brands" className={`font-semibold py-1 ${isLightPath ? 'hover:text-orange-500 text-gray-700' : 'hover:text-orange-500'}`} onClick={() => setMenuOpen(false)}>Brands</Link>
-          <Link href="/gift-cards" className={`font-semibold py-1 ${isLightPath ? 'hover:text-orange-500 text-gray-700' : 'hover:text-orange-500'}`} onClick={() => setMenuOpen(false)}>Gift Cards</Link>
-          <Link href="/business" className={`font-semibold py-1 ${isLightPath ? 'hover:text-orange-500 text-gray-700' : 'hover:text-orange-500'}`} onClick={() => setMenuOpen(false)}>Businesses</Link>
+          <Link href="/campaigns" className={`font-semibold py-1 ${isLightPath ? 'hover:text-orange-500 text-gray-700' : 'hover:text-orange-500'}`} onClick={() => setMenuOpen(false)}>Campaigns</Link>
+          <Link href="/features" className={`font-semibold py-1 ${isLightPath ? 'hover:text-orange-500 text-gray-700' : 'hover:text-orange-500'}`} onClick={() => setMenuOpen(false)}>Features</Link>
+          <Link href="/about" className={`font-semibold py-1 ${isLightPath ? 'hover:text-orange-500 text-gray-700' : 'hover:text-orange-500'}`} onClick={() => setMenuOpen(false)}>About Us</Link>
           
           <div className={`border-t my-2 pt-4 flex flex-col gap-3 ${isLightPath ? 'border-gray-150' : 'border-white/5'}`}>
             {isAuthenticated ? (

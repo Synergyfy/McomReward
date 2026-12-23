@@ -413,6 +413,8 @@ export const useRedeemAccessPassCode = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [KEY] });
       queryClient.invalidateQueries({ queryKey: ["mcom-packages"] });
+      queryClient.invalidateQueries({ queryKey: ["businessCapabilities"] });
+      queryClient.invalidateQueries({ queryKey: ["businessTierUsage"] });
     },
   });
 };
@@ -441,7 +443,11 @@ export const useConfirmAccessPassPurchase = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [KEY] });
       queryClient.invalidateQueries({ queryKey: ["mcom-packages"] });
+      queryClient.invalidateQueries({ queryKey: ["businessCapabilities"] });
+      queryClient.invalidateQueries({ queryKey: ["businessTierUsage"] });
       queryClient.invalidateQueries({ queryKey: ["businessProfile"] });
+      queryClient.invalidateQueries({ queryKey: ["businessCapabilities"] });
+      queryClient.invalidateQueries({ queryKey: ["businessTierUsage"] });
     },
   });
 };

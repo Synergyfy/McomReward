@@ -2,17 +2,21 @@
 
 import DOMPurify from 'dompurify';
 import { isAxiosError } from 'axios';
-import React, { use } from 'react';
+import React, { use, useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import Image from "next/image";
-import { Calendar, Tag, Info, CheckCircle, Users, Trophy, Gift, ArrowRight } from "lucide-react";
+import { Calendar, Tag, Info, CheckCircle, Gift, ShieldCheck, UserCheck } from "lucide-react";
 import { useCampaignMembership } from '@/context/CampaignMembershipContext';
 import Link from 'next/link';
 import { useGetPublicCampaignDetails, useJoinCampaign, useCheckCampaignJoinStatus } from '@/services/customer-campaigns/hook';
 import { Badge } from "@/components/ui/badge";
 import LoadingSpinner from '@/components/ui/Loading';
 import PublicRewardCard from '@/components/rewards/PublicRewardCard';
+import { JoinCampaignConfirmDialog } from '@/components/customer/JoinCampaignConfirmDialog';
+import { getSessionTokenPayload } from '@/lib/auth-cookies';
+import { getCampaignAvailability } from '@/lib/campaign-availability';
 
 interface PageProps {
   params: Promise<{ campaignId: string }>;
@@ -20,28 +24,72 @@ interface PageProps {
 
 export default function CampaignDetailPage({ params }: PageProps) {
   const { campaignId } = use(params);
-  const { memberName, joinCampaign, isCampaignJoined } = useCampaignMembership();
+  const { memberName, joinCampaign } = useCampaignMembership();
 
   const { data: campaign, isLoading, error } = useGetPublicCampaignDetails(campaignId);
   const { data: joinStatus, isLoading: isJoinStatusLoading } = useCheckCampaignJoinStatus(campaignId);
   const { mutate: joinCampaignMutation, isPending: isJoining } = useJoinCampaign();
 
+  const [isJoinModalOpen, setIsJoinModalOpen] = useState(false);
+  const [isOwner, setIsOwner] = useState(false);
+
   const isMember = !!joinStatus?.isJoined;
 
+  useEffect(() => {
+    const payload = getSessionTokenPayload();
+    const ownerBusinessId = campaign?.business?.id;
+
+    if (!payload || !ownerBusinessId) {
+      setIsOwner(false);
+      return;
+    }
+
+    const role = String(payload.role ?? '');
+    const businessId =
+      role === 'Business' ? payload.businessId || payload.sub : undefined;
+    const owner = role === 'Business' && !!businessId && businessId === ownerBusinessId;
+
+    setIsOwner(owner);
+    if (owner) setIsJoinModalOpen(false);
+  }, [campaign?.business?.id, campaignId]);
+
   const handleJoinClick = () => {
+    if (isOwner || isMember) return;
+    setIsJoinModalOpen(true);
+  };
+
+  const handleConfirmJoin = () => {
     joinCampaignMutation(campaignId, {
       onSuccess: () => {
         joinCampaign(campaignId);
+        setIsJoinModalOpen(false);
+        toast.success(`You've joined ${campaign?.name || 'the campaign'}!`);
       },
       onError: (error: Error) => {
         console.error('Failed to join campaign:', error);
         if (isAxiosError(error) && error.response?.status === 401) {
           // Redirect to signup with campaignId and type=customer to skip selection
           window.location.href = `/signup?campaignId=${campaignId}&type=customer`;
-        } else {
-          alert('Failed to join campaign. Please try again.');
+          return;
         }
-      }
+
+        if (isAxiosError<{ message?: string | string[] }>(error)) {
+          const rawMessage = error.response?.data?.message;
+          const message = Array.isArray(rawMessage) ? rawMessage[0] : rawMessage;
+          if (error.response?.status === 403 && /own campaign/i.test(message || '')) {
+            setIsJoinModalOpen(false);
+            setIsOwner(true);
+            toast.error('You cannot join your own campaign.');
+            return;
+          }
+          if (message) {
+            toast.error(message);
+            return;
+          }
+        }
+
+        toast.error('Failed to join campaign. Please try again.');
+      },
     });
   };
 
@@ -66,6 +114,7 @@ export default function CampaignDetailPage({ params }: PageProps) {
 
   // Fallback image if bannerUrl is missing or fails
   const bannerImage = campaign.bannerUrl || 'https://placehold.co/1920x600?text=Campaign+Banner';
+  const availability = getCampaignAvailability(campaign);
 
   return (
     <div className="min-h-screen bg-gray-50 text-gray-900 pb-24">
@@ -120,14 +169,19 @@ export default function CampaignDetailPage({ params }: PageProps) {
             </div>
 
             {/* Desktop Action Button (Hero) */}
-            {!isMember ? (
+            {isOwner ? (
+              <div className="hidden md:flex shrink-0 items-center gap-2 rounded-full border border-white/30 bg-black/30 px-5 py-3 text-sm font-semibold text-white backdrop-blur-sm">
+                <ShieldCheck className="w-4 h-4" />
+                You own this campaign
+              </div>
+            ) : !isMember ? (
               <div className="hidden md:block shrink-0">
                 <Button
                   onClick={handleJoinClick}
                   disabled={isJoining}
                   className="bg-orange-600 hover:bg-orange-700 text-white text-lg px-8 py-6 rounded-full shadow-xl transition-all duration-300 transform hover:scale-105 hover:shadow-2xl border-2 border-white/20"
                 >
-                  {isJoining ? 'Joining...' : 'Join Campaign'}
+                  Join Campaign
                 </Button>
               </div>
             ) : (
@@ -161,49 +215,62 @@ export default function CampaignDetailPage({ params }: PageProps) {
         )}
 
         {/* Quick Stats Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 md:gap-4">
           <Card className="bg-white shadow-lg border-none hover:shadow-xl transition-shadow duration-300">
-            <CardContent className="p-6 flex items-center gap-4">
-              <div className="p-3 bg-blue-100 rounded-full text-blue-600">
-                <Calendar className="w-6 h-6" />
+            <CardContent className="p-4 flex items-center gap-3">
+              <div className="p-2.5 bg-blue-100 rounded-full text-blue-600 shrink-0">
+                <Calendar className="w-5 h-5" />
               </div>
-              <div>
-                <p className="text-xs text-gray-500 font-bold uppercase tracking-wider">Start Date</p>
-                <p className="text-sm font-semibold text-gray-900">{new Date(campaign.startDate).toLocaleDateString()}</p>
+              <div className="min-w-0">
+                <p className="text-[10px] text-gray-500 font-bold uppercase tracking-wider">Start Date</p>
+                <p className="text-xs sm:text-sm font-semibold text-gray-900">{new Date(campaign.startDate).toLocaleDateString()}</p>
               </div>
             </CardContent>
           </Card>
           <Card className="bg-white shadow-lg border-none hover:shadow-xl transition-shadow duration-300">
-            <CardContent className="p-6 flex items-center gap-4">
-              <div className="p-3 bg-blue-100 rounded-full text-blue-600">
-                <Calendar className="w-6 h-6" />
+            <CardContent className="p-4 flex items-center gap-3">
+              <div className="p-2.5 bg-blue-100 rounded-full text-blue-600 shrink-0">
+                <Calendar className="w-5 h-5" />
               </div>
-              <div>
-                <p className="text-xs text-gray-500 font-bold uppercase tracking-wider">End Date</p>
-                <p className="text-sm font-semibold text-gray-900">{new Date(campaign.endDate).toLocaleDateString()}</p>
-              </div>
-            </CardContent>
-          </Card>
-          <Card className="bg-white shadow-lg border-none hover:shadow-xl transition-shadow duration-300">
-            <CardContent className="p-6 flex items-center gap-4">
-              <div className="p-3 bg-purple-100 rounded-full text-purple-600">
-                <Users className="w-6 h-6" />
-              </div>
-              <div>
-                <p className="text-xs text-gray-500 font-bold uppercase tracking-wider">Audience</p>
-                <p className="text-sm font-semibold text-gray-900 capitalize">{campaign.audienceType}</p>
+              <div className="min-w-0">
+                <p className="text-[10px] text-gray-500 font-bold uppercase tracking-wider">End Date</p>
+                <p className="text-xs sm:text-sm font-semibold text-gray-900">{new Date(campaign.endDate).toLocaleDateString()}</p>
               </div>
             </CardContent>
           </Card>
           <Card className="bg-white shadow-lg border-none hover:shadow-xl transition-shadow duration-300">
-            <CardContent className="p-6 flex items-center gap-4">
-              <div className="p-3 bg-green-100 rounded-full text-green-600">
-                <Gift className="w-6 h-6" />
+            <CardContent className="p-4 flex items-center gap-3">
+              <div className="p-2.5 bg-purple-100 rounded-full text-purple-600 shrink-0">
+                <Tag className="w-5 h-5" />
               </div>
-              <div>
-                <p className="text-xs text-gray-500 font-bold uppercase tracking-wider">Availability</p>
-                <p className="text-sm font-semibold text-gray-900">
-                  {campaign.quantity > 0 ? `${campaign.quantity} Spots` : 'Unlimited'}
+              <div className="min-w-0">
+                <p className="text-[10px] text-gray-500 font-bold uppercase tracking-wider">Audience</p>
+                <p className="text-xs sm:text-sm font-semibold text-gray-900 capitalize truncate">{campaign.audienceType}</p>
+              </div>
+            </CardContent>
+          </Card>
+          <Card className="bg-white shadow-lg border-none hover:shadow-xl transition-shadow duration-300">
+            <CardContent className="p-4 flex items-center gap-3">
+              <div className="p-2.5 bg-orange-100 rounded-full text-orange-600 shrink-0">
+                <UserCheck className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[10px] text-gray-500 font-bold uppercase tracking-wider">Participants</p>
+                <p className="text-xs sm:text-sm font-semibold text-gray-900">
+                  {(campaign.participantCount ?? 0).toLocaleString()}
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+          <Card className="col-span-2 md:col-span-1 bg-white shadow-lg border-none hover:shadow-xl transition-shadow duration-300">
+            <CardContent className="p-4 flex items-center gap-3">
+              <div className="p-2.5 bg-green-100 rounded-full text-green-600 shrink-0">
+                <Gift className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[10px] text-gray-500 font-bold uppercase tracking-wider">Availability</p>
+                <p className="text-xs sm:text-sm font-semibold text-gray-900">
+                  {availability.label}
                 </p>
               </div>
             </CardContent>
@@ -301,7 +368,12 @@ export default function CampaignDetailPage({ params }: PageProps) {
       {/* Sticky Mobile/Bottom Action Bar */}
       < div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)] p-4 z-50 md:hidden" >
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
-          {isMember ? (
+          {isOwner ? (
+            <div className="flex w-full items-center justify-center gap-2 rounded-xl bg-gray-100 px-4 py-4 text-center text-sm font-semibold text-gray-600">
+              <ShieldCheck className="h-4 w-4" />
+              You own this campaign
+            </div>
+          ) : isMember ? (
             <div className="flex gap-2 w-full">
               <Link href={`/campaigns/${campaignId}/my-points`} className="flex-1">
                 <Button variant="outline" className="w-full border-orange-200 text-orange-700 hover:bg-orange-50">
@@ -320,11 +392,19 @@ export default function CampaignDetailPage({ params }: PageProps) {
               disabled={isJoining}
               className="w-full bg-orange-600 hover:bg-orange-700 text-white text-lg py-6 rounded-xl shadow-lg"
             >
-              {isJoining ? 'Joining...' : 'Join Campaign'}
+              Join Campaign
             </Button>
           )}
         </div>
       </div >
+
+      <JoinCampaignConfirmDialog
+        open={isJoinModalOpen && !isOwner}
+        onOpenChange={setIsJoinModalOpen}
+        campaign={campaign}
+        isJoining={isJoining}
+        onConfirm={handleConfirmJoin}
+      />
     </div >
   );
 }

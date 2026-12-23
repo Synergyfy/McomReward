@@ -36,3 +36,6 @@ test-results/
 # Local uploads (when NEXT_PUBLIC_LOCAL_FILE_UPLOAD=true)
 apps/web/public/uploads/
 config.bat
+
+# Local agent/session artifacts
+.opencode/screenshots/

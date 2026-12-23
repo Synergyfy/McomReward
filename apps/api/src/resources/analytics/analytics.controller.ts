@@ -14,6 +14,8 @@ import { User } from "../../common/interfaces/user.interface";
 import { GeneralAnalyticsDto } from "./dto/general-analytics.dto";
 import { AuthGuard } from "@nestjs/passport";
 import { RolesGuard } from "../../common/guards/roles.guard";
+import { CheckPermission } from "../capability/decorators/check-permission.decorator";
+import { ActionType } from "../capability/capability.service";
 
 @ApiTags("Analytics")
 @Controller("analytics")
@@ -38,6 +40,7 @@ export class AnalyticsController {
 
   @Get("chart")
   @Roles(Role.Business)
+  @CheckPermission(ActionType.ACCESS_ANALYTICS)
   @ApiBearerAuth()
   @ApiOperation({
     summary: "Get chart analytics for a business",

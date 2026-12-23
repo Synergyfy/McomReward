@@ -15,7 +15,8 @@ import {
   TierUsageResponse,
   BusinessSetupStatus,
   PointPackageBalance,
-  ReferralStatsResponseDto
+  ReferralStatsResponseDto,
+  BusinessCapabilitiesResponse
 } from './types';
 // ... existing code
 
@@ -218,6 +219,22 @@ const getBusinessTierUsage = async (): Promise<TierUsageResponse> => {
 };
 
 export const useGetBusinessTierUsage = () => useQuery({ queryKey: ['businessTierUsage'], queryFn: getBusinessTierUsage });
+
+const getBusinessCapabilities = async (): Promise<BusinessCapabilitiesResponse> => {
+  const { data } = await api.get<BusinessCapabilitiesResponse>('/business/capabilities');
+  return data;
+};
+
+export const useGetBusinessCapabilities = (
+  options?: Omit<UseQueryOptions<BusinessCapabilitiesResponse, Error>, 'queryKey' | 'queryFn'>
+) => {
+  return useQuery<BusinessCapabilitiesResponse, Error>({
+    queryKey: ['businessCapabilities'],
+    queryFn: getBusinessCapabilities,
+    staleTime: 0,
+    ...options,
+  });
+};
 
 // ------------------- BUSINESS SETUP STATUS -------------------
 const getBusinessSetupStatus = async (): Promise<BusinessSetupStatus> => {

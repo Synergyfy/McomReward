@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -15,8 +16,10 @@ import {
   Award,
   Users,
   Zap,
+  Lock,
 } from "lucide-react";
 import { useGetGeneralAnalytics, useGetChartData } from "@/services/business-dashboard/hook";
+import { useBusinessCapabilities } from "@/hooks/use-business-capabilities";
 import Loader from "@/components/ui/loader";
 
 const MAX_REWARDS = 5;
@@ -24,7 +27,15 @@ const MAX_CAMPAIGNS = 5;
 
 export default function AnalyticsPage() {
   const { data: analytics, isLoading } = useGetGeneralAnalytics();
-  const { data: chartData, isLoading: isChartLoading } = useGetChartData({ period: "1y" });
+  const {
+    isLoading: isLoadingCapabilities,
+    hasAdvancedAnalytics,
+    planLabel,
+  } = useBusinessCapabilities();
+  const { data: chartData, isLoading: isChartLoading } = useGetChartData(
+    { period: "1y" },
+    { enabled: hasAdvancedAnalytics },
+  );
 
   const topRewards = useMemo(() => {
     if (!analytics?.lastTenActivities) return [];
@@ -67,8 +78,44 @@ export default function AnalyticsPage() {
     }));
   }, [chartData]);
 
-  if (isLoading || isChartLoading) {
+  if (isLoading || isChartLoading || isLoadingCapabilities) {
     return <div className="min-h-screen bg-gray-50 flex items-center justify-center"><Loader /></div>;
+  }
+
+  if (!hasAdvancedAnalytics) {
+    return (
+      <div className="min-h-screen bg-gray-50 p-4 sm:p-6 flex items-center justify-center">
+        <Card className="max-w-lg w-full border-gray-100 shadow-sm">
+          <CardContent className="p-8 text-center">
+            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-orange-100 text-orange-600">
+              <Lock className="h-8 w-8" />
+            </div>
+            <h1 className="text-2xl font-bold text-gray-900 mb-2">
+              Advanced analytics is locked
+            </h1>
+            <p className="text-sm leading-relaxed text-gray-600 mb-6">
+              Advanced analytics isn&apos;t included in{' '}
+              <strong>{planLabel}</strong>. Upgrade your plan or access pass to
+              unlock detailed charts, reports, and performance insights.
+            </p>
+            <div className="space-y-3">
+              <Link
+                href="/dashboard/subscription"
+                className="block w-full rounded-xl bg-orange-600 px-6 py-3 text-sm font-semibold text-white hover:bg-orange-700"
+              >
+                View Plans & Upgrade
+              </Link>
+              <Link
+                href="/dashboard"
+                className="block w-full rounded-xl bg-gray-100 px-6 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-200"
+              >
+                Back to Dashboard
+              </Link>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
   }
 
   const kpis = {

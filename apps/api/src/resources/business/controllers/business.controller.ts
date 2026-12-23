@@ -190,6 +190,7 @@ export class BusinessController {
   }
 
   @Roles(Role.Business)
+  @SkipMembershipCheck()
   @Get("tier-usage")
   @ApiOperation({ summary: "Get business tier usage and limits" })
   @ApiResponse({
@@ -198,6 +199,22 @@ export class BusinessController {
   })
   async getTierUsage(@Request() req) {
     return this.businessService.getTierUsage(req.user.id);
+  }
+
+  @Roles(Role.Business)
+  @SkipMembershipCheck()
+  @Get("capabilities")
+  @ApiOperation({
+    summary:
+      "Get effective plan/access-pass capabilities, limits and current usage",
+  })
+  @ApiResponse({
+    status: 200,
+    description:
+      "Return the effective quotas, feature flags and usage for the business.",
+  })
+  async getCapabilities(@Request() req) {
+    return this.businessService.getBusinessCapabilities(req.user.id);
   }
 
   @Roles(Role.Business)

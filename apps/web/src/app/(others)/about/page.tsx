@@ -50,8 +50,8 @@ export default function AboutMCOM() {
             MCOM Rewards isn't just a program—it's a premium lifestyle ecosystem designed to bridge the gap between digital discovery and tangible value.
           </p>
           <div className="flex flex-wrap gap-3 pt-2">
-            <Link href="/reward" className="bg-orange-500 hover:bg-orange-600 text-white px-8 py-3.5 rounded-full font-bold text-xs shadow shadow-orange-500/10 active:scale-95 transition-all">
-              Explore Rewards
+            <Link href="/campaigns" className="bg-orange-500 hover:bg-orange-600 text-white px-8 py-3.5 rounded-full font-bold text-xs shadow shadow-orange-500/10 active:scale-95 transition-all">
+              Explore Campaigns
             </Link>
             <button className="bg-white/10 hover:bg-white/20 backdrop-blur-md text-white px-8 py-3.5 rounded-full font-bold text-xs border border-white/25 active:scale-95 transition-all">
               Watch Story

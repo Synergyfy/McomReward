@@ -275,6 +275,7 @@ export class ParticipantCampaignBalanceService {
           "campaign",
           "businessCampaign",
           "reward",
+          "business_reward",
           "creator_business",
           "creator_staff",
         ],
@@ -341,14 +342,27 @@ export class ParticipantCampaignBalanceService {
           "Awarded via claimed code",
           manager, // Pass manager
         );
+      } else if (transactionCode.type === TransactionType.STAMP_EARN) {
+        return this.pointEarningService.awardStamps(
+          performerId,
+          performerType,
+          participantId,
+          campaignId,
+          transactionCode.stamps,
+          "Awarded via claimed code",
+          manager,
+        );
       } else {
-        if (!transactionCode.reward)
+        const rewardId =
+          transactionCode.business_reward?.id ||
+          transactionCode.reward?.id;
+        if (!rewardId)
           throw new BadRequestException("This code is not linked to a reward");
         return this.redemptionService.redeemReward(
           performerId,
           performerType,
           participantId,
-          transactionCode.reward.id,
+          rewardId,
           campaignId,
           code,
           "Redeemed via claimed code",

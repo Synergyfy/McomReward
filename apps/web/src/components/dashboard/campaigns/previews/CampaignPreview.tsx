@@ -8,6 +8,8 @@ import { Trophy, Users, Calendar, Gift, Info } from "lucide-react";
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { useClaimCampaign } from '@/services/campaigns/hook';
+import { useBusinessCapabilities } from '@/hooks/use-business-capabilities';
+import { formatLimit } from '@/lib/business-capabilities';
 import { Badge } from "@/components/ui/badge";
 import { CampaignResponse, Reward } from '@/services/campaigns/types';
 import TierLimitModal from '../TierLimitModal';
@@ -25,9 +27,25 @@ export default function CampaignPreview({ campaign, isClaimable = false }: Campa
   const [isTierLimitModalOpen, setIsTierLimitModalOpen] = React.useState(false);
   const [tierLimitMessage, setTierLimitMessage] = React.useState('');
   const [isSelectRewardModalOpen, setIsSelectRewardModalOpen] = React.useState(false);
+  const {
+    isLoading: isLoadingCapabilities,
+    canClaimCampaign,
+    isCampaignLimitReached,
+    planLabel,
+    campaignsUsage,
+  } = useBusinessCapabilities();
 
   const handleClaim = () => {
     if (!isClaimable) return;
+    if (isCampaignLimitReached) {
+      setTierLimitMessage(
+        `You've reached your ${planLabel} limit of ${formatLimit(
+          campaignsUsage?.limit,
+        )} active campaigns. Upgrade your plan or wait for an existing campaign to end before claiming another.`,
+      );
+      setIsTierLimitModalOpen(true);
+      return;
+    }
     // Open the reward selection modal
     setIsSelectRewardModalOpen(true);
   };
@@ -250,12 +268,20 @@ export default function CampaignPreview({ campaign, isClaimable = false }: Campa
                   </div>
                   <Button
                     onClick={handleClaim}
-                    disabled={!isClaimable || isPending}
+                    disabled={!isClaimable || isPending || isLoadingCapabilities || !canClaimCampaign}
                     className="w-full bg-orange-600 hover:bg-orange-700 text-white text-lg py-6 shadow-lg hover:shadow-xl transition-all transform hover:-translate-y-1"
                     style={{ backgroundColor: campaign.ctaBackgroundColor || undefined, color: campaign.ctaTextColor || undefined }}
                   >
-                    {isClaimable ? (isPending ? 'Claiming...' : 'Claim Campaign') : 'Preview Only'}
+                    {isClaimable ? (isPending ? 'Claiming...' : isCampaignLimitReached ? 'Campaign Limit Reached' : 'Claim Campaign') : 'Preview Only'}
                   </Button>
+                  {isClaimable && isCampaignLimitReached && (
+                    <p className="text-xs leading-relaxed text-amber-700 text-center">
+                      You&apos;ve used {campaignsUsage?.used ?? 0} of{' '}
+                      {formatLimit(campaignsUsage?.limit)} active campaigns on{' '}
+                      {planLabel}. Upgrade or end an existing campaign to claim
+                      another.
+                    </p>
+                  )}
                   <p className="text-xs text-center text-gray-400">
                     By claiming, you agree to the campaign terms.
                   </p>

@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { useCreateStaff } from '@/services/staff/hook';
 import { CreateStaffDto } from '@/services/staff/types';
 import { Eye, EyeOff, ArrowLeft, Upload, Loader2, User, Mail, Lock } from 'lucide-react';
@@ -14,10 +15,18 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import TierLimitModal from '@/components/dashboard/campaigns/TierLimitModal';
 import { ImageCropper } from '@/components/ui/image-cropper';
+import { useBusinessCapabilities } from '@/hooks/use-business-capabilities';
+import { formatLimit } from '@/lib/business-capabilities';
 
 const AddStaffPage = () => {
   const router = useRouter();
   const { mutate: createStaff, isPending } = useCreateStaff();
+  const {
+    isLoading: isLoadingCapabilities,
+    isTeamLimitReached,
+    teamMembersUsage,
+    planLabel,
+  } = useBusinessCapabilities();
   const [formData, setFormData] = useState<Omit<CreateStaffDto, 'avatar'>>({
     name: '',
     email: '',
@@ -131,6 +140,60 @@ const AddStaffPage = () => {
       setIsUploading(false);
     }
   };
+
+  if (isLoadingCapabilities) {
+    return (
+      <div className="container mx-auto p-4 md:p-6 py-8 max-w-4xl flex items-center justify-center min-h-[50vh]">
+        <Loader2 className="h-7 w-7 animate-spin text-orange-600" />
+      </div>
+    );
+  }
+
+  if (isTeamLimitReached) {
+    return (
+      <div className="container mx-auto p-4 md:p-6 py-8 max-w-4xl">
+        <Button
+          variant="ghost"
+          onClick={() => router.back()}
+          className="mb-6 hover:bg-transparent hover:text-orange-600 p-0 flex items-center gap-2"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Back to Staff List
+        </Button>
+        <Card className="border-none shadow-lg bg-white/50 backdrop-blur-sm">
+          <CardContent className="p-8 text-center">
+            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-orange-100 text-orange-600">
+              <Lock className="h-8 w-8" />
+            </div>
+            <h2 className="text-2xl font-bold text-gray-900 mb-2">
+              Team member limit reached
+            </h2>
+            <p className="mx-auto max-w-md text-sm leading-relaxed text-gray-600 mb-6">
+              You&apos;ve used{' '}
+              <strong>{teamMembersUsage?.used ?? 0}</strong> of{' '}
+              <strong>{formatLimit(teamMembersUsage?.limit)}</strong> team
+              member seats on <strong>{planLabel}</strong>. Upgrade your plan to
+              add more staff accounts, or remove an existing staff member first.
+            </p>
+            <div className="flex flex-col justify-center gap-3 sm:flex-row">
+              <Link
+                href="/dashboard/subscription"
+                className="inline-flex items-center justify-center rounded-xl bg-orange-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-orange-700"
+              >
+                View Plans & Upgrade
+              </Link>
+              <Link
+                href="/dashboard/staff"
+                className="inline-flex items-center justify-center rounded-xl bg-gray-100 px-5 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-200"
+              >
+                Back to Staff
+              </Link>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="container mx-auto p-4 md:p-6 py-8 max-w-4xl">
@@ -283,7 +346,7 @@ const AddStaffPage = () => {
             <div className="pt-4">
               <Button
                 type="submit"
-                disabled={isPending || isUploading}
+                disabled={isPending || isUploading || isLoadingCapabilities || isTeamLimitReached}
                 className="w-full bg-orange-600 hover:bg-orange-700 text-white h-11 text-base font-medium transition-all duration-200 shadow-md hover:shadow-lg"
               >
                 {isPending || isUploading ? (

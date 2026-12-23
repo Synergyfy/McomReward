@@ -5,17 +5,11 @@ import {
   forwardRef,
   Logger,
 } from "@nestjs/common";
-import { PlanSubscriptionService } from "../plans/services/plan-subscription.service";
-import { PlanType } from "../plans/entities/plan-subscription.entity";
-import { CampaignService } from "../campaign/campaign.service";
-import {
-  TierConfig,
-  SeasonalTierConfig,
-  ProgressionBenefits,
-  TrialTierConfig,
-} from "../plans/interfaces/plan-config.interface";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Repository, Between } from "typeorm";
+import { Repository } from "typeorm";
+import moment from "moment";
+import { PlanSubscriptionService } from "../plans/services/plan-subscription.service";
+import { CampaignService } from "../campaign/campaign.service";
 import {
   PointHistory,
   PointHistoryType,
@@ -23,7 +17,10 @@ import {
 import { Staff } from "../staff/entities/staff.entity";
 import { BusinessService } from "../business/services/business.service";
 import { AccessPassService } from "../access-passes/access-pass.service";
-import moment from "moment";
+import {
+  EffectiveCapabilityConfiguration,
+  resolveEffectiveEntitlementConfiguration,
+} from "../plans/utils/effective-entitlement.util";
 
 export enum ActionType {
   CREATE_CAMPAIGN = "CREATE_CAMPAIGN",
@@ -54,10 +51,38 @@ export class CapabilityService {
     private readonly accessPassService: AccessPassService,
   ) {}
 
+  /**
+   * Resolve the effective entitlement for a business (active plan variant(s)
+   * layered over any active access pass). Used by other services that need the
+   * same admin-configured quotas/features without duplicating precedence rules.
+   */
+  async resolveEffectiveEntitlement(businessId: string) {
+    const [subscriptions, accessPass] = await Promise.all([
+      this.planSubscriptionService.findActiveSubscriptions(businessId),
+      this.accessPassService.findActiveForBusiness(businessId),
+    ]);
+    const resolution = resolveEffectiveEntitlementConfiguration(
+      subscriptions,
+      accessPass,
+    );
+    return {
+      ...resolution,
+      hasEntitlement: subscriptions.length > 0 || Boolean(accessPass),
+    };
+  }
+
+  async getEffectiveConfiguration(
+    businessId: string,
+  ): Promise<EffectiveCapabilityConfiguration> {
+    const { configuration } =
+      await this.resolveEffectiveEntitlement(businessId);
+    return configuration;
+  }
+
   async checkPermission(
     userId: string,
     action: ActionType,
-    context?: any,
+    context?: Record<string, unknown>,
   ): Promise<void> {
     // 0. Check for Super Business
     const business = await this.businessService.findById(userId);
@@ -65,107 +90,48 @@ export class CapabilityService {
       return; // Super Business has no limitations
     }
 
-    // 1. Fetch User's Active Subscriptions
-    const subscriptions =
-      await this.planSubscriptionService.findActiveSubscriptions(userId);
+    // 1. Resolve the business's active entitlement (plan variant + access pass)
+    const [subscriptions, accessPass] = await Promise.all([
+      this.planSubscriptionService.findActiveSubscriptions(userId),
+      this.accessPassService.findActiveForBusiness(userId),
+    ]);
 
-    const standardSubscription =
-      subscriptions.find((s) => s.plan_type !== PlanType.SEASONAL) ||
-      subscriptions[0];
-    const seasonalSubscriptions = subscriptions.filter(
-      (s) => s.plan_type === PlanType.SEASONAL,
-    );
-
-    const accessPass =
-      await this.accessPassService.findActiveForBusiness(userId);
-
-    if (!standardSubscription && subscriptions.length === 0 && !accessPass) {
+    if (subscriptions.length === 0 && !accessPass) {
       this.logger.warn(`User ${userId} has no active plan subscription.`);
       throw new ForbiddenException("Active plan subscription required.");
     }
 
-    // An access pass is a standalone entitlement. Start from its configuration
-    // and let any active plan tier layer on top of it. Previously the pass was
-    // ignored completely whenever a plan subscription existed.
-    let effectiveConfig: TierConfig = accessPass?.configuration
-      ? ({ ...accessPass.configuration } as unknown as TierConfig)
-      : null;
-
-    const standardTierConfig =
-      (standardSubscription?.planVariant?.tierLevel as any)?.configuration ||
-      (standardSubscription?.planVariant?.plan as any)?.tierLevel
-        ?.configuration ||
-      standardSubscription?.planVariant?.configuration;
-
-    if (standardTierConfig && Object.keys(standardTierConfig).length > 0) {
-      const planConfig = standardTierConfig as unknown as TierConfig;
-      effectiveConfig = effectiveConfig
-        ? this.mergeTierConfigs(effectiveConfig, planConfig)
-        : { ...planConfig };
-    }
-
-    // If no standard, start with first seasonal
-    if (!effectiveConfig && seasonalSubscriptions.length > 0) {
-      const seaTierConfig =
-        (seasonalSubscriptions[0]?.planVariant?.tierLevel as any)
-          ?.configuration ||
-        seasonalSubscriptions[0]?.planVariant?.configuration;
-      if (seaTierConfig) {
-        effectiveConfig = { ...(seaTierConfig as unknown as TierConfig) };
-      }
-    }
-
-    if (!effectiveConfig) {
+    const resolution = resolveEffectiveEntitlementConfiguration(
+      subscriptions,
+      accessPass,
+    );
+    if (!resolution.rawConfiguration) {
       this.logger.warn(`User ${userId} has no tier configuration.`);
       throw new ForbiddenException("Tier configuration missing.");
     }
+    const effectiveConfig = resolution.configuration;
 
-    // Ensure quotas and featureFlags objects are safely initialized to prevent runtime TypeErrors
-    effectiveConfig.quotas = {
-      maxActiveCampaigns: -1,
-      maxRewardsPerCampaign: -1,
-      monthlyPointsAllowance: -1,
-      monthlyStampsAllowance: -1,
-      monthlyRewardBudget: -1,
-      maxTeamMembers: -1,
-      maxRewardPoints: -1,
-      ...(effectiveConfig.quotas || {}),
-    };
-    effectiveConfig.featureFlags = {
-      canCreateCampaignFromScratch: true,
-      canEditAdminTemplates: true,
-      hasAccessToAdvancedAnalytics: true,
-      canUpdateReward: true,
-      canCreateRewardFromScratch: true,
-      ...(effectiveConfig.featureFlags || {}),
-    };
+    const isFromScratch = context?.isFromScratch === true;
+    const rewardCount =
+      typeof context?.rewardCount === "number"
+        ? context.rewardCount
+        : undefined;
+    const campaignId =
+      typeof context?.campaignId === "string"
+        ? context.campaignId
+        : undefined;
+    const points =
+      typeof context?.points === "number" ? context.points : undefined;
+    const stamps =
+      typeof context?.stamps === "number" ? context.stamps : undefined;
 
-    // Apply Seasonal Overrides (Overlay on top of Standard or Base Seasonal)
-    for (const seaSub of seasonalSubscriptions) {
-      // If we started with this seasonal one, skip
-      if (!standardSubscription && seaSub === seasonalSubscriptions[0])
-        continue;
-
-      const seaTierConfig =
-        (seaSub.planVariant?.tierLevel as any)?.configuration ||
-        seaSub.planVariant?.configuration;
-
-      if (seaTierConfig) {
-        // We treat the seasonal tier config as an "override"
-        effectiveConfig = this.mergeSeasonalConfig(
-          effectiveConfig,
-          seaTierConfig as any,
-        );
-      }
-    }
-
-    // 4. Calculate Effective Limits & Check Permissions
+    // 2. Enforce admin-configured limits and feature flags
     switch (action) {
       case ActionType.CREATE_CAMPAIGN:
         await this.checkCampaignLimit(userId, effectiveConfig);
         if (
           !effectiveConfig.featureFlags.canCreateCampaignFromScratch &&
-          context?.isFromScratch
+          isFromScratch
         ) {
           this.logger.warn(
             `User ${userId} tried to create campaign from scratch but is not allowed.`,
@@ -174,19 +140,32 @@ export class CapabilityService {
             "Your tier does not allow creating campaigns from scratch.",
           );
         }
-        if (context?.rewardCount !== undefined) {
-          this.checkRewardCountLimit(context.rewardCount, effectiveConfig);
+        if (rewardCount !== undefined) {
+          this.checkRewardCountLimit(rewardCount, effectiveConfig);
         }
         break;
 
       case ActionType.UPDATE_CAMPAIGN:
-        if (context?.rewardCount !== undefined) {
-          this.checkRewardCountLimit(context.rewardCount, effectiveConfig);
+        if (rewardCount !== undefined) {
+          this.checkRewardCountLimit(rewardCount, effectiveConfig);
         }
         break;
 
       case ActionType.CREATE_REWARD:
-        await this.checkRewardLimit(context?.campaignId, effectiveConfig);
+        if (
+          context?.isFromScratch !== false &&
+          !effectiveConfig.featureFlags.canCreateRewardFromScratch
+        ) {
+          this.logger.warn(
+            `User ${userId} tried to create reward from scratch but is not allowed.`,
+          );
+          throw new ForbiddenException(
+            "Your tier does not allow creating rewards from scratch.",
+          );
+        }
+        if (campaignId) {
+          await this.checkRewardLimit(campaignId, effectiveConfig);
+        }
         break;
 
       case ActionType.ACCESS_ANALYTICS:
@@ -224,16 +203,19 @@ export class CapabilityService {
         await this.checkMonthlyPointsAllowance(
           userId,
           effectiveConfig,
-          context?.points,
+          points ?? 0,
+          business?.extraPoints || 0,
         );
         break;
+
       case ActionType.AWARD_STAMPS:
         await this.checkMonthlyStampsAllowance(
           userId,
           effectiveConfig,
-          context?.stamps || 1,
+          stamps ?? 1,
         );
         break;
+
       case ActionType.CREATE_STAFF:
         await this.checkTeamMemberLimit(userId, effectiveConfig);
         break;
@@ -243,87 +225,30 @@ export class CapabilityService {
     }
   }
 
-  /**
-   * Layer a full tier configuration over another one (e.g. an active plan
-   * variant on top of an access pass). Values defined by the override win,
-   * while the base fills in anything the override does not specify.
-   */
-  private mergeTierConfigs(base: TierConfig, override: TierConfig): TierConfig {
-    return {
-      ...base,
-      ...override,
-      quotas: { ...(base?.quotas || {}), ...(override?.quotas || {}) },
-      featureFlags: {
-        ...(base?.featureFlags || {}),
-        ...(override?.featureFlags || {}),
-      },
-    } as TierConfig;
-  }
+  private async checkCampaignLimit(
+    userId: string,
+    config: EffectiveCapabilityConfiguration,
+  ) {
+    const limit = config.quotas.maxActiveCampaigns;
+    if (limit === -1) return; // Unlimited
 
-  private mergeSeasonalConfig(
-    base: TierConfig,
-    override: SeasonalTierConfig,
-  ): TierConfig {
-    return {
-      ...base,
-      quotas: { ...base.quotas, ...override.quotas },
-      featureFlags: { ...base.featureFlags, ...override.featureFlags },
-      progressBonuses: { ...base.progressBonuses, ...override.progressBonuses },
-    };
-  }
-
-  private mergeProgressionBenefits(
-    base: TierConfig,
-    benefits: ProgressionBenefits,
-  ): TierConfig {
-    const merged = {
-      ...base,
-      quotas: { ...base.quotas, ...benefits.quotas },
-      featureFlags: { ...base.featureFlags, ...benefits.featureFlags },
-    };
-
-    // Handle bonus points if needed (e.g. add to monthly allowance or just store it)
-    if (benefits.bonusPoints) {
-      merged.quotas.monthlyPointsAllowance += benefits.bonusPoints;
-    }
-
-    return merged;
-  }
-
-  private mergeTrialConfig(
-    base: TierConfig,
-    trialConfig: TrialTierConfig,
-  ): TierConfig {
-    return {
-      ...base,
-      quotas: { ...base.quotas, ...trialConfig.quotas },
-      featureFlags: { ...base.featureFlags, ...trialConfig.featureFlags },
-      progressBonuses: {
-        ...base.progressBonuses,
-        ...trialConfig.progressBonuses,
-      },
-    };
-  }
-
-  private async checkCampaignLimit(userId: string, config: TierConfig) {
-    const baseLimit = config.quotas.maxActiveCampaigns;
-    if (baseLimit === -1) return; // Unlimited
-
-    const effectiveLimit = baseLimit;
     const currentUsage =
       await this.campaignService.countActiveCampaigns(userId);
 
-    if (currentUsage >= effectiveLimit) {
+    if (currentUsage >= limit) {
       this.logger.warn(
-        `User ${userId} reached campaign limit: ${currentUsage}/${effectiveLimit}`,
+        `User ${userId} reached campaign limit: ${currentUsage}/${limit}`,
       );
       throw new ForbiddenException(
-        `You have reached your limit of ${effectiveLimit} active campaigns. Upgrade or level up to unlock more.`,
+        `You have reached your limit of ${limit} active campaigns. Upgrade or level up to unlock more.`,
       );
     }
   }
 
-  private async checkRewardLimit(campaignId: string, config: TierConfig) {
+  private async checkRewardLimit(
+    campaignId: string,
+    config: EffectiveCapabilityConfiguration,
+  ) {
     if (!campaignId) return; // Should be provided for this check
     const limit = config.quotas.maxRewardsPerCampaign;
     if (limit === -1) return; // Unlimited
@@ -338,7 +263,10 @@ export class CapabilityService {
     }
   }
 
-  private checkRewardCountLimit(count: number, config: TierConfig) {
+  private checkRewardCountLimit(
+    count: number,
+    config: EffectiveCapabilityConfiguration,
+  ) {
     const limit = config.quotas.maxRewardsPerCampaign;
     if (limit === -1) return; // Unlimited
     if (count > limit) {
@@ -351,12 +279,14 @@ export class CapabilityService {
 
   private async checkMonthlyPointsAllowance(
     userId: string,
-    config: TierConfig,
+    config: EffectiveCapabilityConfiguration,
     pointsToAward: number,
+    bonusAllowance = 0,
   ) {
     const allowance = config.quotas.monthlyPointsAllowance;
     if (allowance === -1) return; // Unlimited
 
+    const effectiveAllowance = allowance + (bonusAllowance || 0);
     const startOfMonth = moment().startOf("month").toDate();
     const endOfMonth = moment().endOf("month").toDate();
 
@@ -374,19 +304,19 @@ export class CapabilityService {
     const totalAwarded =
       result && result.total ? parseInt(result.total, 10) : 0;
 
-    if (totalAwarded + pointsToAward > allowance) {
+    if (totalAwarded + pointsToAward > effectiveAllowance) {
       this.logger.warn(
-        `User ${userId} reached monthly points allowance: ${totalAwarded + pointsToAward}/${allowance}`,
+        `User ${userId} reached monthly points allowance: ${totalAwarded + pointsToAward}/${effectiveAllowance}`,
       );
       throw new ForbiddenException(
-        `You have reached your monthly points allowance of ${allowance}. Upgrade to award more points.`,
+        `You have reached your monthly points allowance of ${effectiveAllowance}. Upgrade to award more points.`,
       );
     }
   }
 
   private async checkMonthlyStampsAllowance(
     userId: string,
-    config: TierConfig,
+    config: EffectiveCapabilityConfiguration,
     stampsToAward: number,
   ) {
     const allowance = config.quotas.monthlyStampsAllowance;
@@ -419,7 +349,10 @@ export class CapabilityService {
     }
   }
 
-  private async checkTeamMemberLimit(businessId: string, config: TierConfig) {
+  private async checkTeamMemberLimit(
+    businessId: string,
+    config: EffectiveCapabilityConfiguration,
+  ) {
     const limit = config.quotas.maxTeamMembers;
     if (limit === -1) return; // Unlimited
 

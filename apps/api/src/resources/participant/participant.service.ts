@@ -1,13 +1,14 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
   UnauthorizedException,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Repository } from "typeorm";
+import { IsNull, Repository } from "typeorm";
 import * as bcrypt from "bcrypt";
 import { nanoid } from "nanoid";
 import { CreateParticipantDto } from "./dto/create-participant.dto";
@@ -26,6 +27,8 @@ import { OtpService } from "../otp/otp.service";
 
 import { ParticipantProgressionService } from "../participant-progression/participant-progression.service";
 import { ReferralService } from "../referral/referral.service";
+import { Role } from "../../common/role.enum";
+import { User } from "../../common/interfaces/user.interface";
 
 @Injectable()
 export class ParticipantService {
@@ -138,15 +141,15 @@ export class ParticipantService {
     return this.authService.login(participant);
   }
 
-  async joinCampaign(participantId: string, campaignId: string) {
-    const participant = await this.participantRepository.findOne({
-      where: { id: participantId },
-      relations: ["campaigns", "businessCampaigns"],
-    });
-
-    if (!participant) {
-      throw new NotFoundException("Participant not found");
-    }
+  async joinCampaign(
+    participantId: string,
+    campaignId: string,
+    currentUser?: Pick<User, "id" | "role" | "businessId">,
+  ) {
+    const actorBusinessId =
+      currentUser?.role === Role.Business
+        ? currentUser.businessId || currentUser.id
+        : undefined;
 
     // 1. Try to find BusinessCampaign first
     const businessCampaign = await this.businessCampaignRepository.findOne({
@@ -155,6 +158,22 @@ export class ParticipantService {
     });
 
     if (businessCampaign) {
+      if (
+        actorBusinessId &&
+        businessCampaign.business?.id === actorBusinessId
+      ) {
+        throw new ForbiddenException("You cannot join your own campaign");
+      }
+
+      const participant = await this.participantRepository.findOne({
+        where: { id: participantId },
+        relations: ["campaigns", "businessCampaigns"],
+      });
+
+      if (!participant) {
+        throw new NotFoundException("Participant not found");
+      }
+
       if (businessCampaign.disabled) {
         throw new BadRequestException("Campaign is disabled");
       }
@@ -257,7 +276,15 @@ export class ParticipantService {
         await this.pointHistoryRepository.save(pointHistory);
       }
 
-      return { message: "Successfully joined business campaign" };
+      const participantCount =
+        await this.participantCampaignBalanceRepository.count({
+          where: { businessCampaign: { id: businessCampaign.id } },
+        });
+
+      return {
+        message: "Successfully joined business campaign",
+        participantCount,
+      };
     }
 
     // 2. Fallback to Campaign
@@ -268,6 +295,19 @@ export class ParticipantService {
 
     if (!campaign) {
       throw new NotFoundException("Campaign not found");
+    }
+
+    if (actorBusinessId && campaign.business?.id === actorBusinessId) {
+      throw new ForbiddenException("You cannot join your own campaign");
+    }
+
+    const participant = await this.participantRepository.findOne({
+      where: { id: participantId },
+      relations: ["campaigns", "businessCampaigns"],
+    });
+
+    if (!participant) {
+      throw new NotFoundException("Participant not found");
     }
 
     const alreadyJoinedCampaign = participant.campaigns.some(
@@ -337,7 +377,18 @@ export class ParticipantService {
       await this.pointHistoryRepository.save(pointHistory);
     }
 
-    return { message: "Successfully joined campaign" };
+    const participantCount =
+      await this.participantCampaignBalanceRepository.count({
+        where: {
+          campaign: { id: campaign.id },
+          businessCampaign: IsNull(),
+        },
+      });
+
+    return {
+      message: "Successfully joined campaign",
+      participantCount,
+    };
   }
 
   async findAll(

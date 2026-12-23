@@ -126,6 +126,7 @@ export class PlansService implements OnModuleInit {
               },
               featureFlags: {
                 canCreateCampaignFromScratch: true,
+                canCreateRewardFromScratch: true,
                 canEditAdminTemplates: false,
                 hasAccessToAdvancedAnalytics: false,
                 canUpdateReward: true,
@@ -153,6 +154,7 @@ export class PlansService implements OnModuleInit {
               },
               featureFlags: {
                 canCreateCampaignFromScratch: true,
+                canCreateRewardFromScratch: true,
                 canEditAdminTemplates: true,
                 hasAccessToAdvancedAnalytics: true,
                 canUpdateReward: true,
@@ -180,6 +182,7 @@ export class PlansService implements OnModuleInit {
               },
               featureFlags: {
                 canCreateCampaignFromScratch: true,
+                canCreateRewardFromScratch: true,
                 canEditAdminTemplates: true,
                 hasAccessToAdvancedAnalytics: true,
                 canUpdateReward: true,
@@ -216,6 +219,7 @@ export class PlansService implements OnModuleInit {
               },
               featureFlags: {
                 canCreateCampaignFromScratch: true,
+                canCreateRewardFromScratch: true,
                 canEditAdminTemplates: true,
                 hasAccessToAdvancedAnalytics: true,
                 canUpdateReward: true,
@@ -243,6 +247,7 @@ export class PlansService implements OnModuleInit {
               },
               featureFlags: {
                 canCreateCampaignFromScratch: true,
+                canCreateRewardFromScratch: true,
                 canEditAdminTemplates: true,
                 hasAccessToAdvancedAnalytics: true,
                 canUpdateReward: true,
@@ -270,6 +275,7 @@ export class PlansService implements OnModuleInit {
               },
               featureFlags: {
                 canCreateCampaignFromScratch: true,
+                canCreateRewardFromScratch: true,
                 canEditAdminTemplates: true,
                 hasAccessToAdvancedAnalytics: true,
                 canUpdateReward: true,
@@ -799,6 +805,11 @@ export class PlansService implements OnModuleInit {
         {
           key: "canCreateCampaignFromScratch",
           label: "Create Campaign From Scratch",
+          type: "boolean",
+        },
+        {
+          key: "canCreateRewardFromScratch",
+          label: "Create Reward From Scratch",
           type: "boolean",
         },
         {

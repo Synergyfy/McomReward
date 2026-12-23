@@ -9,10 +9,11 @@ import Image from 'next/image';
 import { useGetUnaddedRewards } from '@/services/business-reward/hooks';
 import LoadingSpinner from '@/components/ui/Loading';
 import { Input } from '@/components/ui/input';
-import { Search, Gift, Stamp, Filter } from 'lucide-react';
+import { Search, Gift, Stamp, Filter, Lock } from 'lucide-react';
 import SubscriptionRequiredModal from './SubscriptionRequiredModal';
 import { useDebounce } from 'use-debounce';
 import { Reward } from '@/services/business-reward/types';
+import { useBusinessCapabilities } from '@/hooks/use-business-capabilities';
 import { cn } from '@/lib/utils';
 
 type RewardFilterType = 'all' | 'point' | 'stamp' | 'hybrid';
@@ -38,6 +39,11 @@ export default function ClaimRewardModal({
 
   // Unified rewards data
   const { data: unaddedRewards, isLoading, isError } = useGetUnaddedRewards(page, limit, debouncedSearchQuery, { enabled: isOpen });
+  const {
+    isLoading: isLoadingCapabilities,
+    canCreateRewardFromScratch,
+    planLabel,
+  } = useBusinessCapabilities();
 
   const [isSubscriptionModalOpen, setIsSubscriptionModalOpen] = useState(false);
 
@@ -240,8 +246,25 @@ export default function ClaimRewardModal({
           </div>
 
           <div className="mt-2 md:mt-4 pt-3 md:pt-4 border-t text-center">
-            <p className="text-xs md:text-sm text-gray-500 mb-1.5 md:mb-2">Want full control?</p>
-            <Button variant="outline" onClick={onCreateFromScratch} className="w-full sm:w-auto text-xs md:text-sm h-9 md:h-10">
+            <p className="text-xs md:text-sm text-gray-500 mb-1.5 md:mb-2">
+              {canCreateRewardFromScratch
+                ? 'Want full control? Build a reward from scratch.'
+                : `Creating rewards from scratch isn't included in ${planLabel}. Choose a reward above, or upgrade to unlock custom rewards.`}
+            </p>
+            <Button
+              variant="outline"
+              onClick={onCreateFromScratch}
+              disabled={isLoadingCapabilities || !canCreateRewardFromScratch}
+              title={
+                !canCreateRewardFromScratch
+                  ? `Not included in ${planLabel}. Upgrade your plan to create rewards from scratch.`
+                  : undefined
+              }
+              className="w-full sm:w-auto text-xs md:text-sm h-9 md:h-10"
+            >
+              {!canCreateRewardFromScratch && (
+                <Lock className="mr-2 h-3.5 w-3.5" />
+              )}
               Create a Reward from Scratch
             </Button>
           </div>

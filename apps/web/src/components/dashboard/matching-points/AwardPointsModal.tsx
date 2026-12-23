@@ -6,9 +6,10 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { CampaignResponse } from '@/services/campaigns/types';
-import { Loader2, ScanLine, X } from 'lucide-react';
+import { Loader2, ScanLine, X, Lock } from 'lucide-react';
 import { Scanner } from '@yudiel/react-qr-scanner';
 import { useScanParticipant } from '@/services/participant-campaign-balance/hook';
+import { useBusinessCapabilities } from '@/hooks/use-business-capabilities';
 import { toast } from 'sonner';
 
 interface AwardPointsModalProps {
@@ -24,6 +25,28 @@ export default function AwardPointsModal({ isOpen, onClose, campaigns }: AwardPo
   const [recipientCode, setRecipientCode] = useState('');
 
   const { mutate: scanParticipant, isPending } = useScanParticipant();
+  const { monthlyPointsUsage, planLabel } = useBusinessCapabilities();
+
+  const pointsLimit = monthlyPointsUsage?.limit;
+  const pointsUsed = monthlyPointsUsage?.used ?? 0;
+  const pointsRemaining = monthlyPointsUsage?.remaining;
+  const hasLimitedPointsAllowance =
+    typeof pointsLimit === 'number' && pointsLimit !== -1 && pointsLimit >= 0;
+  const isPointsExhausted =
+    hasLimitedPointsAllowance &&
+    (typeof pointsRemaining === 'number'
+      ? pointsRemaining <= 0
+      : pointsUsed >= (pointsLimit as number));
+  const exceedsPointsAllowance =
+    hasLimitedPointsAllowance &&
+    typeof pointsRemaining === 'number' &&
+    points > pointsRemaining;
+  const pointsBlockedMessage = isPointsExhausted
+    ? `You've used your monthly points allowance (${pointsUsed}/${pointsLimit}) on ${planLabel}. Upgrade your plan or wait for next month to award more.`
+    : exceedsPointsAllowance
+      ? `You only have ${pointsRemaining} points remaining this month on ${planLabel}.`
+      : null;
+  const canAwardPoints = !isPointsExhausted && !exceedsPointsAllowance;
 
   const handleScan = (result: any) => {
     if (result && result[0]?.rawValue) {
@@ -49,6 +72,10 @@ export default function AwardPointsModal({ isOpen, onClose, campaigns }: AwardPo
     }
     if (points <= 0) {
         toast.error('Points must be greater than 0');
+        return;
+    }
+    if (!canAwardPoints) {
+        if (pointsBlockedMessage) toast.error(pointsBlockedMessage);
         return;
     }
 
@@ -85,6 +112,25 @@ export default function AwardPointsModal({ isOpen, onClose, campaigns }: AwardPo
         </DialogHeader>
 
         <div className="space-y-4 py-4">
+
+          {hasLimitedPointsAllowance && (
+            <div className="rounded-xl border border-orange-100 bg-orange-50/70 p-3 text-xs text-orange-900">
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 font-semibold">
+                  <Lock className="h-3.5 w-3.5" />
+                  Monthly points allowance
+                </span>
+                <span className="font-semibold">
+                  {pointsUsed.toLocaleString()} / {pointsLimit?.toLocaleString()} used
+                </span>
+              </div>
+              {pointsBlockedMessage && (
+                <p className="mt-2 rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-red-700">
+                  {pointsBlockedMessage}
+                </p>
+              )}
+            </div>
+          )}
 
           {/* Campaign Selector */}
           <div className="space-y-2">
@@ -164,7 +210,10 @@ export default function AwardPointsModal({ isOpen, onClose, campaigns }: AwardPo
 
         <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={onClose}>Cancel</Button>
-            <Button onClick={handleSubmit} disabled={isPending || !selectedCampaignId || !recipientCode}>
+            <Button
+                onClick={handleSubmit}
+                disabled={isPending || !selectedCampaignId || !recipientCode || !canAwardPoints}
+            >
                 {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Award Points
             </Button>

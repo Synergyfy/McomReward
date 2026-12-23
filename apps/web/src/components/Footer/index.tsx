@@ -24,9 +24,9 @@ export default function Footer() {
 
           {/* Horizontal Navigation Links */}
           <nav className="flex flex-wrap justify-center gap-x-8 gap-y-3 text-sm font-semibold text-gray-600">
-            <Link href="/about" className="hover:text-orange-500 transition-colors">About Us</Link>
+            <Link href="/campaigns" className="hover:text-orange-500 transition-colors">Campaigns</Link>
             <Link href="/features" className="hover:text-orange-500 transition-colors">Features</Link>
-            <Link href="/reward" className="hover:text-orange-500 transition-colors">Rewards</Link>
+            <Link href="/about" className="hover:text-orange-500 transition-colors">About Us</Link>
             <Link href="/pricing" className="hover:text-orange-500 transition-colors">Pricing</Link>
             <Link href="/faq" className="hover:text-orange-500 transition-colors">FAQ</Link>
             <Link href="/contact" className="hover:text-orange-500 transition-colors">Contact</Link>

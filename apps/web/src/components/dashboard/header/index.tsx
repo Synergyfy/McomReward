@@ -248,7 +248,7 @@ export default function BusinessHeader({
                   <div className="flex justify-between items-center">
                     <span className="text-muted-foreground">Total</span>
                     <span className="font-medium">
-                      {isSuperBusiness ? 'Unlimited' : (monthlyBalance?.monthlyLimit?.toLocaleString() ?? 0)}
+                      {isSuperBusiness || monthlyBalance?.monthlyLimit === -1 ? 'Unlimited' : (monthlyBalance?.monthlyLimit?.toLocaleString() ?? 0)}
                     </span>
                   </div>
                   <div className="flex justify-between items-center">
@@ -258,7 +258,7 @@ export default function BusinessHeader({
                   <div className="flex justify-between items-center">
                     <span className="text-muted-foreground">Remaining</span>
                     <span className="font-medium text-green-600">
-                      {isSuperBusiness ? 'Unlimited' : (monthlyBalance?.remaining?.toLocaleString() ?? 0)}
+                      {isSuperBusiness || monthlyBalance?.remaining === -1 ? 'Unlimited' : (monthlyBalance?.remaining?.toLocaleString() ?? 0)}
                     </span>
                   </div>
                 </div>
@@ -299,7 +299,7 @@ export default function BusinessHeader({
                   <div className="flex justify-between items-center">
                     <span className="text-muted-foreground">Monthly Limit</span>
                     <span className="font-medium">
-                      {isSuperBusiness ? 'Unlimited' : (stampMonthlyBalance?.monthlyLimit?.toLocaleString() ?? 0)}
+                      {isSuperBusiness || stampMonthlyBalance?.monthlyLimit === -1 ? 'Unlimited' : (stampMonthlyBalance?.monthlyLimit?.toLocaleString() ?? 0)}
                     </span>
                   </div>
                   <div className="flex justify-between items-center">
@@ -309,7 +309,11 @@ export default function BusinessHeader({
                   <div className="flex justify-between items-center">
                     <span className="text-muted-foreground">Remaining</span>
                     <span className="font-medium text-blue-600">
-                       {isSuperBusiness ? 'Unlimited' : ((stampMonthlyBalance?.monthlyLimit ?? 0) - (stampMonthlyBalance?.used ?? 0)).toLocaleString()}
+                       {isSuperBusiness || stampMonthlyBalance?.monthlyLimit === -1
+                         ? 'Unlimited'
+                         : stampMonthlyBalance?.remaining !== undefined
+                           ? stampMonthlyBalance.remaining.toLocaleString()
+                           : ((stampMonthlyBalance?.monthlyLimit ?? 0) - (stampMonthlyBalance?.used ?? 0)).toLocaleString()}
                     </span>
                   </div>
                 </div>

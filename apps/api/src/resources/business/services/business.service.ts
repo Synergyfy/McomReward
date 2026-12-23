@@ -46,13 +46,21 @@ import { StampPackageService } from "../../stamp/services/stamp-package.service"
 import { ProvisionService } from "../../provision/provision.service";
 import { ProvisionType } from "../../provision/entities/provision.entity";
 import { PlanSubscriptionService } from "../../plans/services/plan-subscription.service";
-import { PlanType } from "../../plans/entities/plan-subscription.entity";
+import {
+  PlanType,
+  SubscriptionPlanType,
+} from "../../plans/entities/plan-subscription.entity";
 import {
   CentralBusinessProfile,
   McomCentralService,
 } from "../../sso/mcom-central.service";
 import { AccessPassService } from "../../access-passes/access-pass.service";
 import { formatPlanDisplayName } from "../../plans/utils/plan-display.util";
+import { resolveEffectiveEntitlementConfiguration } from "../../plans/utils/effective-entitlement.util";
+import {
+  BusinessCapabilitiesResponse,
+  CapabilityUsageMetric,
+} from "../interfaces/business-capabilities.interface";
 
 export type BusinessProfileView = Business & {
   description?: string | null;
@@ -652,18 +660,21 @@ export class BusinessService {
 
   async getMonthlyPointBalance(businessId: string) {
     const business = await this.findById(businessId);
-    const activeSub =
-      await this.planSubscriptionService.findActiveSubscription(businessId);
-    const tierLevel =
-      activeSub?.planVariant?.tierLevel || activeSub?.planVariant?.plan;
-    const accessPass = tierLevel
-      ? null
-      : await this.accessPassService.findActiveForBusiness(businessId);
-    const monthlyAllowance =
-      (tierLevel as any)?.configuration?.quotas?.monthlyPointsAllowance ??
-      activeSub?.planVariant?.configuration?.quotas?.monthlyPointsAllowance ??
-      accessPass?.configuration?.quotas?.monthlyPointsAllowance ??
-      0;
+    const [subscriptions, accessPass] = await Promise.all([
+      this.planSubscriptionService.findActiveSubscriptions(businessId),
+      this.accessPassService.findActiveForBusiness(businessId),
+    ]);
+    const { configuration } = resolveEffectiveEntitlementConfiguration(
+      subscriptions,
+      accessPass,
+    );
+    const hasEntitlement =
+      subscriptions.length > 0 || Boolean(accessPass);
+    const monthlyAllowance = business?.isSuperBusiness
+      ? -1
+      : hasEntitlement
+        ? configuration.quotas.monthlyPointsAllowance
+        : 0;
 
     // Calculate start of current month
     const now = new Date();
@@ -679,30 +690,37 @@ export class BusinessService {
     const extraPoints = business?.extraPoints || 0;
 
     // Max buyable is strictly limited by the monthly allowance minus what has been used.
-    const maxBuyable = Math.max(0, monthlyAllowance - used);
+    const maxBuyable =
+      monthlyAllowance === -1 ? 0 : Math.max(0, monthlyAllowance - used);
 
     return {
       monthlyLimit: monthlyAllowance,
       used: used,
-      remaining: monthlyAllowance + extraPoints - used,
+      remaining:
+        monthlyAllowance === -1
+          ? -1
+          : Math.max(0, monthlyAllowance + extraPoints - used),
       extraPoints: extraPoints,
       maxBuyable: maxBuyable,
     };
   }
 
   async getMonthlyStampBalance(businessId: string) {
-    const activeSub =
-      await this.planSubscriptionService.findActiveSubscription(businessId);
-    const tierLevel =
-      activeSub?.planVariant?.tierLevel || activeSub?.planVariant?.plan;
-    const accessPass = tierLevel
-      ? null
-      : await this.accessPassService.findActiveForBusiness(businessId);
-    const monthlyAllowance =
-      (tierLevel as any)?.configuration?.quotas?.monthlyStampsAllowance ??
-      activeSub?.planVariant?.configuration?.quotas?.monthlyStampsAllowance ??
-      accessPass?.configuration?.quotas?.monthlyStampsAllowance ??
-      0;
+    const [subscriptions, accessPass] = await Promise.all([
+      this.planSubscriptionService.findActiveSubscriptions(businessId),
+      this.accessPassService.findActiveForBusiness(businessId),
+    ]);
+    const { configuration } = resolveEffectiveEntitlementConfiguration(
+      subscriptions,
+      accessPass,
+    );
+    const hasEntitlement = subscriptions.length > 0 || Boolean(accessPass);
+    const business = await this.findById(businessId);
+    const monthlyAllowance = business?.isSuperBusiness
+      ? -1
+      : hasEntitlement
+        ? configuration.quotas.monthlyStampsAllowance
+        : 0;
 
     const packageBalance =
       await this.stampPackageService.getAggregateBalance(businessId);
@@ -738,20 +756,32 @@ export class BusinessService {
     return {
       monthlyLimit: monthlyAllowance,
       used: allowanceUsed,
-      remaining: remainingAllowance + packageBalance.total_balance,
+      remaining:
+        monthlyAllowance === -1
+          ? -1
+          : remainingAllowance + packageBalance.total_balance,
       extraStamps: packageBalance.total_balance,
       maxBuyable: 0, // Placeholder, logic for buying limits if needed
     };
   }
 
   async getTotalSubscriptionPointBalance(businessId: string) {
+    const [subscriptions, accessPass] = await Promise.all([
+      this.planSubscriptionService.findActiveSubscriptions(businessId),
+      this.accessPassService.findActiveForBusiness(businessId),
+    ]);
     const activeSub =
-      await this.planSubscriptionService.findActiveSubscription(businessId);
-    const rewardsPackage = await this.getCentralPackage(businessId);
-    const accessPass =
-      activeSub || rewardsPackage
-        ? null
-        : await this.accessPassService.findActiveForBusiness(businessId);
+      subscriptions.find(
+        (subscription) =>
+          subscription.plan_type !== SubscriptionPlanType.SEASONAL,
+      ) ??
+      subscriptions[0] ??
+      null;
+    const rewardsPackage = activeSub ? null : await this.getCentralPackage(businessId);
+    const { configuration } = resolveEffectiveEntitlementConfiguration(
+      subscriptions,
+      accessPass,
+    );
 
     if (!activeSub && !rewardsPackage && !accessPass) {
       return {
@@ -761,13 +791,7 @@ export class BusinessService {
       };
     }
 
-    const tierLevel =
-      activeSub?.planVariant?.tierLevel || activeSub?.planVariant?.plan;
-    const monthlyAllowance =
-      (tierLevel as any)?.configuration?.quotas?.monthlyPointsAllowance ??
-      activeSub?.planVariant?.configuration?.quotas?.monthlyPointsAllowance ??
-      accessPass?.configuration?.quotas?.monthlyPointsAllowance ??
-      0;
+    const monthlyAllowance = configuration.quotas.monthlyPointsAllowance;
 
     const startDate = activeSub?.starts_at
       ? new Date(activeSub.starts_at)
@@ -791,7 +815,8 @@ export class BusinessService {
       : rewardsPackage?.packageName?.toLowerCase().includes("annual");
     const durationMonths = isAnnual ? 12 : 1;
 
-    const totalAllowance = monthlyAllowance * durationMonths;
+    const totalAllowance =
+      monthlyAllowance === -1 ? -1 : monthlyAllowance * durationMonths;
 
     const usedPoints = await this.pointHistoryRepository.sum("points", {
       business: { id: businessId },
@@ -804,7 +829,7 @@ export class BusinessService {
     return {
       totalAllowance,
       totalUsed,
-      balance: totalAllowance - totalUsed,
+      balance: totalAllowance === -1 ? -1 : totalAllowance - totalUsed,
     };
   }
 
@@ -1033,84 +1058,210 @@ export class BusinessService {
     return profile;
   }
 
-  async getTierUsage(businessId: string) {
+  async getBusinessCapabilities(
+    businessId: string,
+  ): Promise<BusinessCapabilitiesResponse> {
     const business = await this.findById(businessId);
     if (!business) {
       throw new NotFoundException("Business not found");
     }
 
-    const activeSub =
-      await this.planSubscriptionService.findActiveSubscription(businessId);
-    const tierLevel =
-      activeSub?.planVariant?.tierLevel || activeSub?.planVariant?.plan;
-    const accessPass = tierLevel
-      ? null
-      : await this.accessPassService.findActiveForBusiness(businessId);
-    const tierConfig =
-      (tierLevel as any)?.configuration ||
-      activeSub?.planVariant?.configuration ||
-      accessPass?.configuration;
+    const [subscriptions, accessPass] = await Promise.all([
+      this.planSubscriptionService.findActiveSubscriptions(businessId),
+      this.accessPassService.findActiveForBusiness(businessId),
+    ]);
 
-    if ((!activeSub || !tierConfig) && !accessPass) {
-      return {
-        tierName: "Free",
-        features: {
-          campaigns: { limit: 0, used: 0, remaining: 0 },
-          teamMembers: { limit: 0, used: 0, remaining: 0 },
-          monthlyPoints: { limit: 0, used: 0, remaining: 0 },
-        },
-      };
+    const resolution = resolveEffectiveEntitlementConfiguration(
+      subscriptions,
+      accessPass,
+    );
+    const isSuperBusiness = business.isSuperBusiness === true;
+    const hasAccess =
+      isSuperBusiness || subscriptions.length > 0 || Boolean(accessPass);
+
+    const quotas = { ...resolution.configuration.quotas };
+    const featureFlags = { ...resolution.configuration.featureFlags };
+
+    if (isSuperBusiness) {
+      for (const key of Object.keys(quotas)) quotas[key] = -1;
+      for (const key of Object.keys(featureFlags)) featureFlags[key] = true;
+    } else if (!hasAccess) {
+      for (const key of Object.keys(quotas)) quotas[key] = 0;
+      for (const key of Object.keys(featureFlags)) featureFlags[key] = false;
     }
 
-    const quotas = tierConfig?.quotas || {};
+    const standardSub = resolution.standardSubscription;
+    const planVariant = standardSub?.planVariant;
+    const familyName = planVariant?.plan?.name ?? null;
+    const tier = planVariant?.tierLevel?.name ?? null;
+    const displayName = standardSub?.is_trial
+      ? "14-Day Trial"
+      : (formatPlanDisplayName(familyName, tier) ??
+        familyName ??
+        accessPass?.planName ??
+        null);
 
-    // Active Campaigns: Not disabled, and end_date >= now
-    const activeCampaignsCount = await this.businessCampaignRepository.count({
-      where: {
-        business: { id: businessId },
-        disabled: false,
-        end_date: MoreThanOrEqual(new Date()),
-      },
+    const now = new Date();
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+
+    const [
+      activeCampaignsCount,
+      teamMembersCount,
+      pointsAwarded,
+      stampsAwarded,
+      packageStampsSpent,
+      packageBalance,
+    ] = await Promise.all([
+      this.businessCampaignRepository.count({
+        where: {
+          business: { id: businessId },
+          disabled: false,
+          end_date: MoreThanOrEqual(now),
+        },
+      }),
+      this.staffRepository.count({
+        where: {
+          business: { id: businessId },
+        },
+      }),
+      this.pointHistoryRepository
+        .sum("points", {
+          business: { id: businessId },
+          type: PointHistoryType.EARN,
+          created_at: MoreThanOrEqual(startOfMonth),
+        })
+        .then((value) => value || 0),
+      this.pointHistoryRepository
+        .sum("stamps", {
+          business: { id: businessId },
+          type: PointHistoryType.STAMP_EARN,
+          created_at: MoreThanOrEqual(startOfMonth),
+        })
+        .then((value) => value || 0),
+      this.pointHistoryRepository
+        .sum("stamps", {
+          business: { id: businessId },
+          type: PointHistoryType.BUSINESS_STAMP_SPENT,
+          created_at: MoreThanOrEqual(startOfMonth),
+        })
+        .then((value) => value || 0),
+      this.stampPackageService.getAggregateBalance(businessId),
+    ]);
+
+    const toMetric = (
+      limit: number,
+      used: number,
+    ): CapabilityUsageMetric => ({
+      limit,
+      used,
+      remaining: limit === -1 ? -1 : Math.max(0, limit - used),
+      unlimited: limit === -1,
     });
 
-    // Team Members
-    const teamMembersCount = await this.staffRepository.count({
-      where: {
-        business: { id: businessId },
-      },
-    });
+    const pointsLimit = quotas.monthlyPointsAllowance;
+    const extraPoints = business.extraPoints || 0;
+    const stampAllowanceUsed = Math.max(0, stampsAwarded - packageStampsSpent);
+    const stampsLimit = quotas.monthlyStampsAllowance;
+    const extraStamps = packageBalance?.total_balance || 0;
 
-    // Points
-    const pointBalance = await this.getMonthlyPointBalance(businessId);
-
-    const calculateRemaining = (limit: number, used: number) => {
-      if (limit === -1) return -1; // Unlimited
-      return Math.max(0, limit - used);
-    };
+    const accessPassSummary = accessPass
+      ? {
+          id: accessPass.id,
+          planId: accessPass.planId,
+          name: accessPass.planName,
+          expiresAt: new Date(accessPass.expiresAt).toISOString(),
+          daysRemaining: Math.max(
+            0,
+            Math.ceil(
+              (new Date(accessPass.expiresAt).getTime() - Date.now()) /
+                (1000 * 60 * 60 * 24),
+            ),
+          ),
+        }
+      : null;
 
     return {
-      tierName: tierLevel?.name || accessPass?.planName || "Standard",
+      isSuperBusiness,
+      hasAccess,
+      plan: standardSub
+        ? {
+            id: planVariant?.plan?.id ?? planVariant?.planId ?? null,
+            familyName,
+            tier,
+            displayName,
+            status: standardSub.status ?? "active",
+            isTrial: Boolean(standardSub.is_trial),
+            isSeasonal:
+              standardSub.plan_type === SubscriptionPlanType.SEASONAL ||
+              resolution.seasonalSubscriptions.length > 0,
+            expiresAt: standardSub.expires_at
+              ? new Date(standardSub.expires_at).toISOString()
+              : null,
+            source: standardSub.source ?? null,
+          }
+        : null,
+      accessPass: accessPassSummary,
+      quotas,
+      featureFlags,
+      usage: {
+        campaigns: toMetric(quotas.maxActiveCampaigns, activeCampaignsCount),
+        teamMembers: toMetric(quotas.maxTeamMembers, teamMembersCount),
+        monthlyPoints: {
+          ...toMetric(pointsLimit, pointsAwarded),
+          remaining:
+            pointsLimit === -1
+              ? -1
+              : Math.max(0, pointsLimit + extraPoints - pointsAwarded),
+          extraPoints,
+        },
+        monthlyStamps: {
+          ...toMetric(stampsLimit, stampAllowanceUsed),
+          remaining:
+            stampsLimit === -1
+              ? -1
+              : Math.max(0, stampsLimit - stampAllowanceUsed) + extraStamps,
+          extraStamps,
+        },
+      },
+    };
+  }
+
+  async getTierUsage(businessId: string) {
+    const capabilities = await this.getBusinessCapabilities(businessId);
+    const tierName = capabilities.isSuperBusiness
+      ? "Super Business"
+      : capabilities.hasAccess
+        ? capabilities.plan?.displayName ||
+          capabilities.accessPass?.name ||
+          "Standard"
+        : "Free";
+
+    return {
+      tierName,
       features: {
         campaigns: {
-          limit: quotas.maxActiveCampaigns,
-          used: activeCampaignsCount,
-          remaining: calculateRemaining(
-            quotas.maxActiveCampaigns,
-            activeCampaignsCount,
-          ),
+          limit: capabilities.usage.campaigns.limit,
+          used: capabilities.usage.campaigns.used,
+          remaining: capabilities.usage.campaigns.remaining,
+          extraPoints: 0,
         },
         teamMembers: {
-          limit: quotas.maxTeamMembers,
-          used: teamMembersCount,
-          remaining: calculateRemaining(
-            quotas.maxTeamMembers,
-            teamMembersCount,
-          ),
+          limit: capabilities.usage.teamMembers.limit,
+          used: capabilities.usage.teamMembers.used,
+          remaining: capabilities.usage.teamMembers.remaining,
+          extraPoints: 0,
         },
         monthlyPoints: {
-          limit: pointBalance.monthlyLimit,
-          used: pointBalance.used,
-          remaining: pointBalance.remaining,
+          limit: capabilities.usage.monthlyPoints.limit,
+          used: capabilities.usage.monthlyPoints.used,
+          remaining: capabilities.usage.monthlyPoints.remaining,
+          extraPoints: capabilities.usage.monthlyPoints.extraPoints,
+        },
+        monthlyStamps: {
+          limit: capabilities.usage.monthlyStamps.limit,
+          used: capabilities.usage.monthlyStamps.used,
+          remaining: capabilities.usage.monthlyStamps.remaining,
+          extraPoints: capabilities.usage.monthlyStamps.extraStamps,
         },
       },
     };

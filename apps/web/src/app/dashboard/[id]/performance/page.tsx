@@ -14,16 +14,34 @@ import {
   Legend,
 } from "recharts";
 import { useGetDetailedCampaignAnalytics } from "@/services/campaigns/hook";
+import { useBusinessCapabilities } from "@/hooks/use-business-capabilities";
+import AnalyticsLocked from "@/components/dashboard/shared/AnalyticsLocked";
 
 export default function CampaignPerformancePage() {
   const { id } = useParams();
   const { data: analytics, isLoading } = useGetDetailedCampaignAnalytics(id as string);
+  const {
+    isLoading: isLoadingCapabilities,
+    hasAdvancedAnalytics,
+    planLabel,
+  } = useBusinessCapabilities();
 
-  if (isLoading) {
+  if (isLoading || isLoadingCapabilities) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <Loader2 className="w-10 h-10 text-orange-500 animate-spin" />
       </div>
+    );
+  }
+
+  if (!hasAdvancedAnalytics) {
+    return (
+      <AnalyticsLocked
+        planLabel={planLabel}
+        title="Campaign performance analytics is locked"
+        backHref="/dashboard/campaigns/list"
+        backLabel="Back to My Campaigns"
+      />
     );
   }
 

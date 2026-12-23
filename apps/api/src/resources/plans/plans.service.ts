@@ -5,6 +5,7 @@ import {
   BadRequestException,
   Logger,
   OnModuleInit,
+  Optional,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { DataSource, Repository } from "typeorm";
@@ -19,7 +20,13 @@ import { PlanSubscription } from "./entities/plan-subscription.entity";
 import { CreatePlanDto } from "./dto/create-plan.dto";
 import { UpdatePlanDto } from "./dto/update-plan.dto";
 import { AddPlanPriceDto } from "./dto/add-plan-price.dto";
+import { PLAN_ORDER_MODES, PlanOrderMode } from "./dto/plan-order.dto";
 import { sortPlanVariantsByTier } from "./utils/plan-variant-order.util";
+import {
+  PLAN_ORDER_SETTING_KEY,
+  sortPlansByMode,
+} from "./utils/plan-order.util";
+import { SystemSettingService } from "../system-setting/services/system-setting.service";
 
 @Injectable()
 export class PlansService implements OnModuleInit {
@@ -37,6 +44,8 @@ export class PlansService implements OnModuleInit {
     @InjectRepository(PlanSubscription)
     private readonly planSubscriptionRepository: Repository<PlanSubscription>,
     private readonly dataSource: DataSource,
+    @Optional()
+    private readonly systemSettingService?: SystemSettingService,
   ) {}
 
   async onModuleInit() {
@@ -313,6 +322,15 @@ export class PlansService implements OnModuleInit {
       );
     }
 
+    const minSortResult = await this.planRepository
+      .createQueryBuilder("plan")
+      .select("MIN(plan.sortOrder)", "minSortOrder")
+      .getRawOne<{ minSortOrder: string | number | null }>();
+    const sortOrder =
+      minSortResult?.minSortOrder == null
+        ? 0
+        : Number(minSortResult.minSortOrder) - 1;
+
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
@@ -323,6 +341,7 @@ export class PlansService implements OnModuleInit {
         slug: dto.slug,
         description: dto.description,
         isActive: dto.isActive !== false,
+        sortOrder,
       });
       const savedPlan = await queryRunner.manager.save(plan);
 
@@ -377,7 +396,11 @@ export class PlansService implements OnModuleInit {
       relations: ["variants", "variants.tierLevel", "variants.prices"],
       order: { created_at: "ASC" },
     });
-    return plans.map((plan) => this.withOrderedVariants(plan));
+    const mode = await this.getOrderMode();
+    return sortPlansByMode(
+      plans.map((plan) => this.withOrderedVariants(plan)),
+      mode,
+    );
   }
 
   async findAllAdmin(): Promise<Plan[]> {
@@ -385,7 +408,77 @@ export class PlansService implements OnModuleInit {
       relations: ["variants", "variants.tierLevel", "variants.prices"],
       order: { created_at: "ASC" },
     });
-    return plans.map((plan) => this.withOrderedVariants(plan));
+    const mode = await this.getOrderMode();
+    return sortPlansByMode(
+      plans.map((plan) => this.withOrderedVariants(plan)),
+      mode,
+    );
+  }
+
+  async getOrderMode(): Promise<PlanOrderMode> {
+    const raw = await this.systemSettingService?.get(PLAN_ORDER_SETTING_KEY);
+    return PLAN_ORDER_MODES.includes(raw as PlanOrderMode)
+      ? (raw as PlanOrderMode)
+      : "custom";
+  }
+
+  async setOrderMode(mode: PlanOrderMode): Promise<PlanOrderMode> {
+    if (!PLAN_ORDER_MODES.includes(mode)) {
+      throw new BadRequestException(
+        `Invalid plan order mode. Must be one of: ${PLAN_ORDER_MODES.join(", ")}`,
+      );
+    }
+    await this.systemSettingService?.set({
+      key: PLAN_ORDER_SETTING_KEY,
+      value: mode,
+      description:
+        "How plans are ordered wherever MCOM Rewards plans are fetched",
+    });
+    return mode;
+  }
+
+  /**
+   * Persist a manual plan order and switch the global order mode to custom so
+   * every plan fetch in MCOM Rewards uses this sequence.
+   */
+  async reorder(planIds: string[]): Promise<void> {
+    const ids = [
+      ...new Set(
+        (planIds ?? []).map((id) => String(id).trim()).filter(Boolean),
+      ),
+    ];
+    if (ids.length === 0) {
+      throw new BadRequestException("At least one plan ID is required");
+    }
+
+    const allPlans = await this.planRepository.find({
+      order: { sortOrder: "ASC", created_at: "ASC" },
+    });
+    const byId = new Map(allPlans.map((plan) => [plan.id, plan]));
+    const selected: Plan[] = [];
+    for (const id of ids) {
+      const plan = byId.get(id);
+      if (!plan) {
+        throw new NotFoundException(`Plan not found: ${id}`);
+      }
+      selected.push(plan);
+    }
+
+    const selectedSet = new Set(ids);
+    const remaining = allPlans.filter((plan) => !selectedSet.has(plan.id));
+    const orderedPlans = [...selected, ...remaining];
+
+    // Only update the rank column so reordering does not count as a content
+    // update for the "Updated date" ordering mode.
+    await this.dataSource.transaction(async (manager) => {
+      for (let index = 0; index < orderedPlans.length; index += 1) {
+        await manager.query(
+          `UPDATE "plans" SET "sort_order" = $1 WHERE "id" = $2`,
+          [index, orderedPlans[index].id],
+        );
+      }
+    });
+    await this.setOrderMode("custom");
   }
 
   async getPlanBreakdown() {
@@ -393,6 +486,11 @@ export class PlansService implements OnModuleInit {
       relations: ["variants", "variants.tierLevel", "variants.prices"],
       order: { created_at: "ASC" },
     });
+    const mode = await this.getOrderMode();
+    const orderedPlans = sortPlansByMode(
+      plans.map((plan) => this.withOrderedVariants(plan)),
+      mode,
+    );
 
     const counts = await this.planSubscriptionRepository
       .createQueryBuilder("sub")
@@ -411,7 +509,7 @@ export class PlansService implements OnModuleInit {
     const activePrice = (variant?: PlanVariant) =>
       variant?.prices?.find((p) => p.isActive) || variant?.prices?.[0];
 
-    return plans.map((plan) => {
+    return orderedPlans.map((plan) => {
       const standard = plan.variants?.find(
         (v) => v.tierLevel?.name === PlanTierLevelEnum.STANDARD,
       );
@@ -541,6 +639,10 @@ export class PlansService implements OnModuleInit {
       });
 
       const savedPrice = await queryRunner.manager.save(newPrice);
+      await queryRunner.manager.query(
+        `UPDATE "plans" SET "updated_at" = NOW() WHERE "id" = $1`,
+        [variant.planId],
+      );
       await queryRunner.commitTransaction();
       return savedPrice;
     } catch (err) {
@@ -649,6 +751,11 @@ export class PlansService implements OnModuleInit {
           }
         }
       }
+
+      await manager.query(
+        `UPDATE "plans" SET "updated_at" = NOW() WHERE "id" = $1`,
+        [id],
+      );
     });
 
     return this.findOne(id);

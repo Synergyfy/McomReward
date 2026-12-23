@@ -30,12 +30,19 @@ export interface AdminPlanVariant {
   prices: AdminPlanPrice[];
 }
 
+export type PlanOrderMode =
+  | 'price_asc'
+  | 'created_at'
+  | 'updated_at'
+  | 'custom';
+
 export interface AdminPlan {
   id: string;
   name: string;
   slug: string;
   description?: string | null;
   isActive: boolean;
+  sortOrder?: number;
   variants: AdminPlanVariant[];
   createdAt: string;
   updatedAt: string;
@@ -72,6 +79,7 @@ export interface UpdatePlanPayload {
 }
 
 const ADMIN_PLANS_KEY = 'admin-plans';
+const ADMIN_PLANS_ORDER_KEY = 'admin-plans-order';
 
 export const getAdminPlans = async (): Promise<AdminPlan[]> => {
   const { data } = await api.get<AdminPlan[]>('/plans/admin');
@@ -82,6 +90,78 @@ export const useGetAdminPlans = () => {
   return useQuery({
     queryKey: [ADMIN_PLANS_KEY],
     queryFn: getAdminPlans,
+  });
+};
+
+export const getPlanOrderMode = async (): Promise<PlanOrderMode> => {
+  const { data } = await api.get<{ mode?: PlanOrderMode }>('/plans/admin/order');
+  return data?.mode ?? 'custom';
+};
+
+export const useGetPlanOrderMode = () => {
+  return useQuery({
+    queryKey: [ADMIN_PLANS_ORDER_KEY],
+    queryFn: getPlanOrderMode,
+    staleTime: 60_000,
+  });
+};
+
+export const setPlanOrderMode = async (mode: PlanOrderMode): Promise<PlanOrderMode> => {
+  const { data } = await api.patch<{ mode?: PlanOrderMode }>('/plans/admin/order', {
+    mode,
+  });
+  return data?.mode ?? mode;
+};
+
+export const useSetPlanOrderMode = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: setPlanOrderMode,
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: [ADMIN_PLANS_KEY] }),
+        queryClient.invalidateQueries({ queryKey: [ADMIN_PLANS_ORDER_KEY] }),
+        queryClient.invalidateQueries({ queryKey: ['mcom-packages'] }),
+      ]);
+    },
+  });
+};
+
+export const reorderPlans = async (planIds: string[]) => {
+  const { data } = await api.patch('/plans/admin/reorder', { planIds });
+  return data;
+};
+
+export const useReorderPlans = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: reorderPlans,
+    onMutate: async (planIds: string[]) => {
+      await queryClient.cancelQueries({ queryKey: [ADMIN_PLANS_KEY] });
+      const previous = queryClient.getQueryData<AdminPlan[]>([ADMIN_PLANS_KEY]);
+      if (previous) {
+        const byId = new Map(previous.map((plan) => [plan.id, plan]));
+        const ordered = planIds
+          .map((id) => byId.get(id))
+          .filter((plan): plan is AdminPlan => Boolean(plan));
+        const orderedIds = new Set(ordered.map((plan) => plan.id));
+        const remaining = previous.filter((plan) => !orderedIds.has(plan.id));
+        queryClient.setQueryData([ADMIN_PLANS_KEY], [...ordered, ...remaining]);
+      }
+      return { previous };
+    },
+    onError: (_err, _planIds, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData([ADMIN_PLANS_KEY], context.previous);
+      }
+    },
+    onSettled: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: [ADMIN_PLANS_KEY] }),
+        queryClient.invalidateQueries({ queryKey: [ADMIN_PLANS_ORDER_KEY] }),
+        queryClient.invalidateQueries({ queryKey: ['mcom-packages'] }),
+      ]);
+    },
   });
 };
 

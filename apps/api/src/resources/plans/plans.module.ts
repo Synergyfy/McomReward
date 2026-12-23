@@ -13,6 +13,7 @@ import { PlansController } from "./plans.controller";
 import { PlanExpiryService } from "./services/plan-expiry.service";
 import { PlanSubscriptionService } from "./services/plan-subscription.service";
 import { SsoModule } from "../sso/sso.module";
+import { SystemSettingModule } from "../system-setting/system-setting.module";
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { SsoModule } from "../sso/sso.module";
     ]),
     ConfigModule,
     forwardRef(() => SsoModule),
+    SystemSettingModule,
   ],
   controllers: [PlansController],
   providers: [PlansService, PlanExpiryService, PlanSubscriptionService],

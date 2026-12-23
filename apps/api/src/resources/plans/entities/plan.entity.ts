@@ -29,6 +29,12 @@ export class Plan extends AbstractBaseEntity {
   @Column({ default: true })
   isActive: boolean;
 
+  @ApiProperty({
+    description: "Display rank used when plan ordering is set to custom",
+  })
+  @Column({ name: "sort_order", type: "int", default: 0 })
+  sortOrder: number;
+
   @OneToMany(() => PlanVariant, (variant) => variant.plan, {
     cascade: true,
   })

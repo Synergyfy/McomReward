@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import {
@@ -20,31 +20,116 @@ import {
   Sliders,
   Pencil,
   Trash2,
+  GripVertical,
 } from 'lucide-react';
 import {
   useGetAdminPlans,
   useAddVariantPrice,
   useDeletePlan,
+  useGetPlanOrderMode,
+  useSetPlanOrderMode,
+  useReorderPlans,
   AdminPlan,
   AdminPlanVariant,
+  PlanOrderMode,
 } from '@/services/admin/plans';
 import { sortPlanVariantsByTier } from '@/lib/plan-variants';
 import { toast } from 'sonner';
+
+const ORDER_OPTIONS: {
+  value: PlanOrderMode;
+  label: string;
+  hint: string;
+}[] = [
+  {
+    value: 'price_asc',
+    label: 'Standard price: lowest to highest',
+    hint: 'Plans are sorted by each plan’s Standard (90-day) price, lowest first everywhere plans are fetched.',
+  },
+  {
+    value: 'created_at',
+    label: 'Created date: newest first',
+    hint: 'Newest created plans appear first everywhere plans are fetched.',
+  },
+  {
+    value: 'updated_at',
+    label: 'Updated date: recently updated first',
+    hint: 'Most recently updated plans appear first everywhere plans are fetched.',
+  },
+  {
+    value: 'custom',
+    label: 'Custom order (drag plans)',
+    hint: 'Drag plans using the handle to set the order shown on the public page and everywhere MCOM Rewards plans are fetched.',
+  },
+];
 
 export default function AdminPlansListPage() {
   const { data: plans, isLoading, error } = useGetAdminPlans();
   const { mutateAsync: addPrice, isPending: isAddingPrice } = useAddVariantPrice();
   const { mutateAsync: deletePlan, isPending: isDeletingPlan } = useDeletePlan();
+  const { data: orderMode = 'custom', isLoading: isLoadingOrderMode } = useGetPlanOrderMode();
+  const { mutateAsync: setOrderMode, isPending: isSavingOrderMode } = useSetPlanOrderMode();
+  const { mutateAsync: reorderPlans, isPending: isReorderingPlans } = useReorderPlans();
 
-  // Newest plans first (API returns oldest first)
-  const sortedPlans = useMemo(() => {
-    if (!plans) return plans;
-    const toTime = (value?: string | null) => {
-      const time = value ? new Date(value).getTime() : 0;
-      return Number.isFinite(time) ? time : 0;
-    };
-    return [...plans].sort((a, b) => toTime(b.createdAt) - toTime(a.createdAt));
-  }, [plans]);
+  const orderedPlans = plans ?? [];
+  const isOrderBusy = isSavingOrderMode || isReorderingPlans;
+  const activeOrderOption =
+    ORDER_OPTIONS.find((option) => option.value === orderMode) ??
+    ORDER_OPTIONS[ORDER_OPTIONS.length - 1];
+
+  const [draggedPlanId, setDraggedPlanId] = useState<string | null>(null);
+  const [dragOverPlanId, setDragOverPlanId] = useState<string | null>(null);
+
+  const handleOrderModeChange = async (mode: PlanOrderMode) => {
+    if (mode === orderMode || isOrderBusy) return;
+    try {
+      if (mode === 'custom') {
+        const currentIds = orderedPlans.map((plan) => plan.id);
+        if (currentIds.length > 0) {
+          await reorderPlans(currentIds);
+        } else {
+          await setOrderMode('custom');
+        }
+      } else {
+        await setOrderMode(mode);
+      }
+      toast.success('Plan display order updated.');
+    } catch (err: any) {
+      toast.error(
+        err?.response?.data?.message || 'Failed to update plan display order.'
+      );
+    }
+  };
+
+  const handleReorderDrop = async (sourceId: string, targetId: string) => {
+    if (
+      orderMode !== 'custom' ||
+      isOrderBusy ||
+      !sourceId ||
+      sourceId === targetId
+    ) {
+      return;
+    }
+    const currentIds = orderedPlans.map((plan) => plan.id);
+    const from = currentIds.indexOf(sourceId);
+    const to = currentIds.indexOf(targetId);
+    if (from === -1 || to === -1) return;
+
+    const nextIds = [...currentIds];
+    const [movedId] = nextIds.splice(from, 1);
+    nextIds.splice(to, 0, movedId);
+    setDraggedPlanId(null);
+    setDragOverPlanId(null);
+
+    try {
+      await reorderPlans(nextIds);
+      toast.success('Plan order saved.');
+    } catch (err: any) {
+      toast.error(
+        err?.response?.data?.message || 'Failed to save custom plan order.'
+      );
+    }
+  };
 
   const formatCreatedAt = (value?: string | null) => {
     if (!value) return '—';
@@ -158,6 +243,39 @@ export default function AdminPlansListPage() {
         </Link>
       </div>
 
+      {/* Plan Display Order Control */}
+      <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Sliders className="w-4 h-4 text-blue-600" />
+            <h2 className="text-sm font-black text-gray-900">Plan display order</h2>
+            <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-100">
+              Applies everywhere
+            </span>
+          </div>
+          <p className="text-xs text-gray-500 mt-1 max-w-2xl">{activeOrderOption.hint}</p>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <label htmlFor="plan-order-mode" className="text-xs font-semibold text-gray-500">
+            Order by
+          </label>
+          <select
+            id="plan-order-mode"
+            value={orderMode}
+            disabled={isLoading || isLoadingOrderMode || isOrderBusy || orderedPlans.length === 0}
+            onChange={(e) => void handleOrderModeChange(e.target.value as PlanOrderMode)}
+            className="px-3 py-2 border border-gray-200 rounded-lg text-xs font-semibold bg-white text-gray-900 outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60"
+          >
+            {ORDER_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          {isOrderBusy && <span className="text-xs text-gray-400">Saving…</span>}
+        </div>
+      </div>
+
       {/* Plans List */}
       {isLoading ? (
         <div className="py-24 flex flex-col items-center justify-center text-gray-500 space-y-3">
@@ -168,7 +286,7 @@ export default function AdminPlansListPage() {
         <div className="p-6 bg-red-50 border border-red-200 rounded-2xl text-red-700 text-sm">
           Failed to load plans. Please verify database connectivity.
         </div>
-      ) : !sortedPlans || sortedPlans.length === 0 ? (
+      ) : orderedPlans.length === 0 ? (
         <div className="p-12 text-center bg-white rounded-2xl border border-gray-200 shadow-sm space-y-4 max-w-lg mx-auto">
           <Layers className="w-12 h-12 text-gray-400 mx-auto" />
           <div>
@@ -187,17 +305,65 @@ export default function AdminPlansListPage() {
         </div>
       ) : (
         <div className="space-y-8">
-          {sortedPlans.map((plan: AdminPlan) => (
+          {orderedPlans.map((plan: AdminPlan) => {
+            const isDropTarget =
+              orderMode === 'custom' &&
+              Boolean(draggedPlanId) &&
+              dragOverPlanId === plan.id &&
+              draggedPlanId !== plan.id;
+
+            return (
             <motion.div
               key={plan.id}
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden"
+              onDragOver={(e) => {
+                if (orderMode !== 'custom' || !draggedPlanId || draggedPlanId === plan.id) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                setDragOverPlanId(plan.id);
+              }}
+              onDragLeave={() => {
+                if (dragOverPlanId === plan.id) setDragOverPlanId(null);
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                if (orderMode !== 'custom') return;
+                const sourceId = draggedPlanId || e.dataTransfer.getData('text/plain');
+                if (sourceId) void handleReorderDrop(sourceId, plan.id);
+              }}
+              className={`bg-white rounded-2xl border shadow-sm overflow-hidden transition-all ${
+                isDropTarget ? 'border-blue-400 ring-2 ring-blue-100' : 'border-gray-200'
+              }`}
             >
               {/* Plan Family Header */}
               <div className="p-6 bg-slate-50/80 border-b border-gray-200 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                 <div>
                   <div className="flex items-center gap-3">
+                    {orderMode === 'custom' && (
+                      <span
+                        draggable={!isOrderBusy}
+                        onDragStart={(e) => {
+                          e.stopPropagation();
+                          setDraggedPlanId(plan.id);
+                          e.dataTransfer.effectAllowed = 'move';
+                          e.dataTransfer.setData('text/plain', plan.id);
+                        }}
+                        onDragEnd={() => {
+                          setDraggedPlanId(null);
+                          setDragOverPlanId(null);
+                        }}
+                        title="Drag to reorder plan"
+                        aria-label={`Drag ${plan.name} to reorder`}
+                        className={`inline-flex items-center justify-center w-7 h-8 -ml-2 shrink-0 rounded-lg text-gray-400 hover:text-blue-600 hover:bg-blue-50 ${
+                          isOrderBusy
+                            ? 'cursor-not-allowed opacity-50'
+                            : 'cursor-grab active:cursor-grabbing'
+                        }`}
+                      >
+                        <GripVertical className="w-4 h-4" />
+                      </span>
+                    )}
                     <h2 className="text-xl font-extrabold text-gray-900">{plan.name}</h2>
                     <span className="text-xs bg-slate-200 text-slate-700 font-mono px-2 py-0.5 rounded-md">
                       {plan.slug}
@@ -353,7 +519,8 @@ export default function AdminPlansListPage() {
                 })}
               </div>
             </motion.div>
-          ))}
+            );
+          })}
         </div>
       )}
 

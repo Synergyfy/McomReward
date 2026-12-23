@@ -6,12 +6,16 @@ import {
   Patch,
   Param,
   Delete,
-  UseGuards,
 } from "@nestjs/common";
 import { PlansService } from "./plans.service";
 import { CreatePlanDto } from "./dto/create-plan.dto";
 import { UpdatePlanDto } from "./dto/update-plan.dto";
 import { AddPlanPriceDto } from "./dto/add-plan-price.dto";
+import {
+  PLAN_ORDER_MODES,
+  ReorderPlansDto,
+  UpdatePlanOrderDto,
+} from "./dto/plan-order.dto";
 import { Roles } from "../../common/decorators/roles.decorator";
 import { Role } from "../../common/role.enum";
 import { Public } from "../../common/decorators/public.decorator";
@@ -64,6 +68,39 @@ export class PlansController {
   @ApiOperation({ summary: "Get business count breakdown by plan (Admin)" })
   getBreakdown() {
     return this.plansService.getPlanBreakdown();
+  }
+
+  @Get("admin/order")
+  @Roles(Role.Admin)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Get the global plan display order setting" })
+  @ApiResponse({
+    status: 200,
+    description: "Return plan order mode and options",
+  })
+  async getOrderMode() {
+    const mode = await this.plansService.getOrderMode();
+    return { mode, options: PLAN_ORDER_MODES };
+  }
+
+  @Patch("admin/order")
+  @Roles(Role.Admin)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Update the global plan display order setting" })
+  @ApiResponse({ status: 200, description: "Plan order mode updated" })
+  async updateOrderMode(@Body() dto: UpdatePlanOrderDto) {
+    const mode = await this.plansService.setOrderMode(dto.mode);
+    return { mode };
+  }
+
+  @Patch("admin/reorder")
+  @Roles(Role.Admin)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Save a custom drag-and-drop plan order" })
+  @ApiResponse({ status: 200, description: "Custom plan order saved" })
+  async reorderPlans(@Body() dto: ReorderPlansDto) {
+    await this.plansService.reorder(dto.planIds);
+    return { planIds: dto.planIds };
   }
 
   @Get("schema")

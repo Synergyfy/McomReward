@@ -40,6 +40,7 @@ describe("PlansService.update", () => {
         ...entity,
       })),
       update: jest.fn(async () => undefined),
+      query: jest.fn(async () => undefined),
     };
 
     const transaction = jest.fn(

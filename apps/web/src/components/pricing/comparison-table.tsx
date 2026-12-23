@@ -41,9 +41,9 @@ export default function ComparisonTable({ activeTab = "standard" }: ComparisonTa
 
   const plans = activeTab === 'seasonal'
     ? []
-    : plansData
-        .filter((p) => p.isActive !== false && p.name.toLowerCase().trim() !== "trial")
-        .sort((a, b) => Number(a.quarterlyPrice ?? 0) - Number(b.quarterlyPrice ?? 0))
+    : plansData.filter(
+        (p) => p.isActive !== false && p.name.toLowerCase().trim() !== "trial",
+      )
 
   if (plans.length === 0) {
     return (

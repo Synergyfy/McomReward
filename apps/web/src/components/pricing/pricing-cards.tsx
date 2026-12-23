@@ -53,8 +53,6 @@ export default function PricingCards({ billingCycle, activeTab }: PricingCardsPr
     source: 'loyalty' as const,
   })) || [];
 
-  standardTiers.sort((a, b) => a.quarterlyPrice - b.quarterlyPrice);
-
   const mallStandardPlans = mallPlans?.filter(p => {
     const type = (p.type || '').toLowerCase().trim();
     return p.isActive && (type === 'standard' || type === '');

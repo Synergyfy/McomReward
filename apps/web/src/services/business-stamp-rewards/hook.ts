@@ -64,6 +64,8 @@ export const useActivateStampReward = () => {
             queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.businessStampRewards] });
             queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.availableTemplates] });
             queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.stampRewardStats] });
+            queryClient.invalidateQueries({ queryKey: ["businessCapabilities"] });
+            queryClient.invalidateQueries({ queryKey: ["businessTierUsage"] });
             toast.success('Stamp reward activated successfully!');
         },
         onError: (error: Error) => {
@@ -120,6 +122,8 @@ export const useDeactivateStampReward = () => {
             queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.businessStampRewards] });
             queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.availableTemplates] });
             queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.stampRewardStats] });
+            queryClient.invalidateQueries({ queryKey: ["businessCapabilities"] });
+            queryClient.invalidateQueries({ queryKey: ["businessTierUsage"] });
             toast.success('Stamp reward deactivated');
         },
         onError: (error: Error) => {
@@ -152,6 +156,8 @@ export const useAwardStamp = () => {
             queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.customerStampCards] });
             queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.businessStampRewards] });
             queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.stampRewardStats] });
+            queryClient.invalidateQueries({ queryKey: ["businessCapabilities"] });
+            queryClient.invalidateQueries({ queryKey: ["businessTierUsage"] });
 
             if (data.status === 'completed') {
                 toast.success('🎉 Stamp awarded! Customer completed all stamps!');
@@ -177,6 +183,8 @@ export const useRedeemStampCard = () => {
             queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.customerStampCards] });
             queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.businessStampRewards] });
             queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.stampRewardStats] });
+            queryClient.invalidateQueries({ queryKey: ["businessCapabilities"] });
+            queryClient.invalidateQueries({ queryKey: ["businessTierUsage"] });
             toast.success('Reward redeemed successfully!');
         },
         onError: (error: Error) => {

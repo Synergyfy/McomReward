@@ -15,11 +15,10 @@ import { toast } from 'sonner';
 import { differenceInDays, parseISO, isValid } from 'date-fns';
 
 // Imports moved up and consolidated
-import { useGetBusinessTierUsage, useGetBusinessProfile } from '@/services/business/hook';
-import { useGetGeneralAnalytics } from '@/services/business-dashboard/hook';
-import { useGetMySubscription } from '@/services/tiers/hook';
-import { getPackageQuotas, useGetMyPackage } from '@/services/mcom-packages';
+import { useBusinessCapabilities } from '@/hooks/use-business-capabilities';
+import { formatLimit } from '@/lib/business-capabilities';
 import UsageCard from '@/components/dashboard/shared/UsageCard';
+import PlanLimitNotice from '@/components/dashboard/shared/PlanLimitNotice';
 
 import { useGetMyCreatedCampaigns, useGetMyClaimedCampaigns, useGetClaimableCampaigns, useDeleteCampaign } from '@/services/campaigns/hook';
 import { useDashboardAccess } from '@/context/DashboardAccessContext';
@@ -185,12 +184,15 @@ export default function CampaignsListPage() {
   const { data: createdCampaignsData, isLoading: isLoadingCreated } = useGetMyCreatedCampaigns(createdPage, limit);
   const { data: claimedCampaignsData, isLoading: isLoadingClaimed } = useGetMyClaimedCampaigns(claimedPage, limit);
   const { data: claimableCampaignsData } = useGetClaimableCampaigns(1, 20);
-  const { data: tierUsageData, isLoading: isLoadingTierUsage } = useGetBusinessTierUsage();
-  const { data: subscriptionData, isLoading: isLoadingSubscription } = useGetMySubscription();
-  const { data: myPackage, isLoading: isLoadingMyPackage } = useGetMyPackage();
-  const { data: analyticsData } = useGetGeneralAnalytics();
-  const { data: profile } = useGetBusinessProfile();
   const { mutate: deleteCampaign } = useDeleteCampaign();
+  const {
+    isLoading: isLoadingCapabilities,
+    canCreateCampaignFromScratch,
+    isCampaignLimitReached,
+    planLabel,
+    campaignsUsage,
+    capabilities,
+  } = useBusinessCapabilities();
 
   const handleDeleteCampaign = async (campaign: PublicCampaignResponse) => {
     // 1. Confirmation
@@ -271,21 +273,9 @@ export default function CampaignsListPage() {
   const filteredCreatedCampaigns = useMemo(() => filterCampaigns(createdCampaignsData?.data), [searchTerm, createdCampaignsData]);
   const filteredClaimedCampaigns = useMemo(() => filterCampaigns(claimedCampaignsData?.data), [searchTerm, claimedCampaignsData]);
 
-  // Local plan configuration is the source of truth for the campaign quota.
-  const packageQuotas = getPackageQuotas(myPackage);
-  const rawMaxActiveCampaigns =
-    typeof packageQuotas.maxActiveCampaigns === 'number'
-      ? packageQuotas.maxActiveCampaigns
-      : tierUsageData?.features?.campaigns?.limit;
-  const currentActiveCampaigns =
-    tierUsageData?.features?.campaigns?.used ?? analyticsData?.totalActiveCampaigns ?? 0;
-  // Bypass limit for Super Business; -1 means unlimited.
-  const hasReachedCampaignLimit = Boolean(
-    !profile?.isSuperBusiness &&
-      typeof rawMaxActiveCampaigns === 'number' &&
-      rawMaxActiveCampaigns !== -1 &&
-      currentActiveCampaigns >= rawMaxActiveCampaigns
-  );
+  // Campaign quota is enforced from the effective plan + access-pass
+  // capability response returned by the API.
+  const hasReachedCampaignLimit = isCampaignLimitReached;
 
   // New helper function to get all applicable status badges
   const getCampaignBadges = (campaign: PublicCampaignResponse): { label: string; variant: 'default' | 'secondary' | 'destructive' | 'outline' }[] => {
@@ -554,7 +544,7 @@ export default function CampaignsListPage() {
             {access.canAccessPage('business.campaigns.create') && (
               <Button
                 onClick={() => setIsClaimModalOpen(true)}
-                disabled={hasReachedCampaignLimit}
+                disabled={isLoadingCapabilities || hasReachedCampaignLimit}
                 className={`w-full sm:w-auto h-10 text-sm font-semibold ${hasReachedCampaignLimit ? 'opacity-50 cursor-not-allowed' : ''}`}
               >
                 {hasReachedCampaignLimit ? (
@@ -572,6 +562,39 @@ export default function CampaignsListPage() {
             )}
           </div>
 
+          {!isLoadingCapabilities && capabilities && (
+            <div className="space-y-3">
+              {hasReachedCampaignLimit && (
+                <PlanLimitNotice
+                  title="Campaign limit reached"
+                  description={
+                    <>
+                      You&apos;ve used <strong>{campaignsUsage?.used ?? 0}</strong> of{' '}
+                      <strong>{formatLimit(campaignsUsage?.limit)}</strong>{' '}
+                      active campaign slots on <strong>{planLabel}</strong>. Upgrade
+                      your plan or wait for an existing campaign to end to create
+                      another.
+                    </>
+                  }
+                />
+              )}
+              {!canCreateCampaignFromScratch && !hasReachedCampaignLimit && (
+                <PlanLimitNotice
+                  tone="blue"
+                  title="Creating campaigns from scratch is locked"
+                  description={
+                    <>
+                      <strong>{planLabel}</strong> doesn&apos;t include building
+                      campaigns from scratch. You can still claim and customise
+                      admin-created templates below, or upgrade your plan to unlock
+                      custom campaigns.
+                    </>
+                  }
+                />
+              )}
+            </div>
+          )}
+
           <div>
             <Input
               placeholder="Search campaigns..."
@@ -583,25 +606,18 @@ export default function CampaignsListPage() {
 
           <ClaimableCampaignsTicker />
 
-          {isLoadingTierUsage || isLoadingSubscription || isLoadingMyPackage ? (
-             <div className="max-w-md h-24 bg-gray-200 animate-pulse rounded-xl"></div>
-          ) : (tierUsageData || subscriptionData || myPackage) ? (
+          {isLoadingCapabilities ? (
+            <div className="max-w-md h-24 bg-gray-200 animate-pulse rounded-xl"></div>
+          ) : capabilities ? (
             <div className="max-w-md">
               <UsageCard
                 title="Campaign Usage"
-                usage={profile?.isSuperBusiness ? {
-                  limit: -1,
-                  used: analyticsData?.totalActiveCampaigns || 0,
-                  remaining: -1,
-                  extraPoints: 0
-                } : (tierUsageData?.features?.campaigns || {
-                  limit: typeof rawMaxActiveCampaigns === 'number' ? rawMaxActiveCampaigns : 0,
-                  used: currentActiveCampaigns,
-                  remaining: typeof rawMaxActiveCampaigns === 'number' && rawMaxActiveCampaigns !== -1
-                    ? Math.max(0, rawMaxActiveCampaigns - currentActiveCampaigns)
-                    : -1,
-                  extraPoints: 0
-                })}
+                usage={{
+                  limit: campaignsUsage?.limit ?? 0,
+                  used: campaignsUsage?.used ?? 0,
+                  remaining: campaignsUsage?.remaining ?? 0,
+                  extraPoints: 0,
+                }}
               />
             </div>
           ) : null}

@@ -106,6 +106,7 @@ async function run() {
 
     const featureFlagsBase = {
       canCreateCampaignFromScratch: true,
+      canCreateRewardFromScratch: true,
       canEditAdminTemplates: false,
       hasAccessToAdvancedAnalytics: false,
       canUpdateReward: true,

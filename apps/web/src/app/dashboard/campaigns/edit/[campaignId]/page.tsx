@@ -2,10 +2,12 @@
 
 import React, { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { Progress } from '@/components/ui/progress';
 import { CampaignFormProvider, useCampaignForm } from '@/context/CampaignFormContext';
 import { useGetCampaignById } from '@/services/campaigns/hook';
-import { Loader2 } from 'lucide-react';
+import { useBusinessCapabilities } from '@/hooks/use-business-capabilities';
+import { Loader2, Lock } from 'lucide-react';
 import { CampaignResponse, BusinessCampaign } from '@/services/campaigns/types';
 
 import StepSetCampaignDetails from '@/components/dashboard/campaigns/StepSetCampaignDetails';
@@ -24,6 +26,11 @@ function EditCampaignContent() {
   const totalSteps = 6; // All campaigns are QR code campaigns
 
   const { data: campaignData, isLoading, isError } = useGetCampaignById(campaignId);
+  const {
+    isLoading: isLoadingCapabilities,
+    canEditAdminTemplates,
+    planLabel,
+  } = useBusinessCapabilities();
 
   // Determine if it's a claimed campaign
   const campaign = campaignData as (CampaignResponse | BusinessCampaign);
@@ -114,7 +121,7 @@ function EditCampaignContent() {
     }
   }, [campaign, updateFormData, dataLoaded]);
 
-  if (isLoading) {
+  if (isLoading || isLoadingCapabilities) {
     return (
       <div className="flex justify-center items-center min-h-screen">
         <Loader2 className="h-8 w-8 animate-spin" />
@@ -126,6 +133,41 @@ function EditCampaignContent() {
     return (
       <div className="text-center p-8 text-red-500">
         Failed to load campaign.
+      </div>
+    );
+  }
+
+  if (isClaimed && !canEditAdminTemplates) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+        <div className="bg-white rounded-2xl shadow-lg border border-gray-100 p-8 max-w-lg w-full text-center">
+          <div className="mx-auto bg-orange-100 w-16 h-16 rounded-full flex items-center justify-center mb-5">
+            <Lock className="h-8 w-8 text-orange-600" />
+          </div>
+          <h1 className="text-2xl font-bold text-gray-900 mb-3">
+            Editing admin templates is locked
+          </h1>
+          <p className="text-gray-600 leading-relaxed mb-6">
+            This campaign was claimed from an admin-created template.{' '}
+            <strong>{planLabel}</strong> doesn&apos;t include editing admin
+            templates. You can still run the campaign as-is, or upgrade your
+            plan to customise template details.
+          </p>
+          <div className="space-y-3">
+            <Link
+              href="/dashboard/subscription"
+              className="block w-full rounded-xl bg-orange-600 px-6 py-3 font-semibold text-white hover:bg-orange-700"
+            >
+              View Plans & Upgrade
+            </Link>
+            <Link
+              href="/dashboard/campaigns/list"
+              className="block w-full rounded-xl bg-gray-100 px-6 py-3 font-semibold text-gray-700 hover:bg-gray-200"
+            >
+              Back to My Campaigns
+            </Link>
+          </div>
+        </div>
       </div>
     );
   }

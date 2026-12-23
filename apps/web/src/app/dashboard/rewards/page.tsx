@@ -13,15 +13,15 @@ import {
   useAddBusinessReward,
   useRemoveBusinessReward,
 } from '@/services/business-reward/hooks';
-import { useGetMySubscription } from '@/services/tiers/hook';
+import { useBusinessCapabilities } from '@/hooks/use-business-capabilities';
 import { BusinessReward, Reward, PaginationMeta, CreateBusinessRewardDto, RewardStatus } from '@/services/business-reward/types';
 import { buildBusinessRewardPayload } from '@/services/business-reward/payload';
 import LoadingSpinner from '@/components/ui/Loading';
 import ClaimRewardModal from '@/components/dashboard/rewards/ClaimRewardModal';
-import UpgradePlanModal from '@/components/dashboard/rewards/UpgradePlanModal';
 import CreateRewardWizardModal from '@/components/dashboard/rewards/CreateRewardWizardModal';
 import TierLimitModal from '@/components/dashboard/campaigns/TierLimitModal';
-import { ChevronLeft, ChevronRight, MoreHorizontal, Edit, Trash2, MoreVertical } from 'lucide-react';
+import PlanLimitNotice from '@/components/dashboard/shared/PlanLimitNotice';
+import { ChevronLeft, ChevronRight, MoreHorizontal, Edit, Trash2, MoreVertical, Lock } from 'lucide-react';
 import { toast } from 'sonner';
 import { AxiosError } from 'axios';
 import {
@@ -180,7 +180,6 @@ const Pagination = ({
 
 export default function BusinessRewardsPage() {
   const [isClaimModalOpen, setIsClaimModalOpen] = useState(false);
-  const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState<Reward | null>(null);
   const [editingReward, setEditingReward] = useState<Reward | null>(null);
@@ -199,9 +198,12 @@ export default function BusinessRewardsPage() {
     isError: isErrorBusinessRewards,
   } = useGetBusinessRewards(businessRewardsPage, limit);
 
-  const { data: subscription } = useGetMySubscription();
-
-  const plan = (subscription?.tier?.name || 'starter').toLowerCase();
+  const {
+    isLoading: isLoadingCapabilities,
+    canCreateRewardFromScratch,
+    canUpdateReward,
+    planLabel,
+  } = useBusinessCapabilities();
 
   const { mutate: updateBusinessReward } = useUpdateBusinessReward();
   const { mutateAsync: createBusinessReward } = useCreateBusinessReward();
@@ -228,16 +230,42 @@ export default function BusinessRewardsPage() {
 
   const handleCreateFromScratch = useCallback(() => {
     setIsClaimModalOpen(false);
-    if (plan === 'white-label') {
+    if (canCreateRewardFromScratch) {
       setEditingBusinessRewardId(null);
+      setSelectedTemplate(null);
       handleOpenCreateModal();
     } else {
-      setIsUpgradeModalOpen(true);
+      setTierLimitMessage(
+        `Creating rewards from scratch isn't included in ${planLabel}. Upgrade your plan to unlock custom rewards, or add a template reward instead.`,
+      );
+      setIsTierLimitModalOpen(true);
     }
-  }, [handleOpenCreateModal]);
+  }, [canCreateRewardFromScratch, handleOpenCreateModal, planLabel]);
 
   const handleSaveReward = useCallback(async (rewardData: Reward): Promise<void> => {
     return new Promise((resolve, reject) => {
+      if (editingBusinessRewardId && !canUpdateReward) {
+        setTierLimitMessage(
+          `Updating rewards isn't included in ${planLabel}. Upgrade your plan to edit rewards.`,
+        );
+        setIsTierLimitModalOpen(true);
+        setIsCreateModalOpen(false);
+        reject(new Error('Reward updates are not included in the current plan'));
+        return;
+      }
+      if (
+        !editingBusinessRewardId &&
+        !selectedTemplate &&
+        !canCreateRewardFromScratch
+      ) {
+        setTierLimitMessage(
+          `Creating rewards from scratch isn't included in ${planLabel}. Upgrade your plan to unlock custom rewards, or add a template reward instead.`,
+        );
+        setIsTierLimitModalOpen(true);
+        setIsCreateModalOpen(false);
+        reject(new Error('Reward creation from scratch is not included in the current plan'));
+        return;
+      }
       if (editingBusinessRewardId) {
         updateBusinessReward({
           rewardId: editingBusinessRewardId,
@@ -286,7 +314,11 @@ export default function BusinessRewardsPage() {
           const axiosError = error as AxiosError<{ message: string }>;
           const errorMessage = axiosError?.response?.data?.message || 'Failed to add reward';
 
-          if (errorMessage.includes("Points required cannot exceed the maximum points set by admin")) {
+          if (
+            errorMessage.includes("Points required cannot exceed the maximum points set by admin") ||
+            errorMessage.includes('does not allow') ||
+            errorMessage.includes('has reached')
+          ) {
             setTierLimitMessage(errorMessage);
             setIsTierLimitModalOpen(true);
             // Do NOT close the edit modal
@@ -312,7 +344,11 @@ export default function BusinessRewardsPage() {
           const axiosError = error as AxiosError<{ message: string }>;
           const errorMessage = axiosError?.response?.data?.message || 'Failed to create reward';
 
-          if (errorMessage.includes("Points required cannot exceed the maximum points set by admin")) {
+          if (
+            errorMessage.includes("Points required cannot exceed the maximum points set by admin") ||
+            errorMessage.includes('does not allow') ||
+            errorMessage.includes('has reached')
+          ) {
             setTierLimitMessage(errorMessage);
             setIsTierLimitModalOpen(true);
             // Do NOT close the edit modal
@@ -323,9 +359,25 @@ export default function BusinessRewardsPage() {
         });
       }
     });
-  }, [editingBusinessRewardId, updateBusinessReward, createBusinessReward, addBusinessReward, selectedTemplate]);
+  }, [
+    editingBusinessRewardId,
+    updateBusinessReward,
+    createBusinessReward,
+    addBusinessReward,
+    selectedTemplate,
+    canCreateRewardFromScratch,
+    canUpdateReward,
+    planLabel,
+  ]);
 
   const handleEditBusinessReward = useCallback((businessReward: BusinessReward) => {
+    if (!canUpdateReward) {
+      setTierLimitMessage(
+        `Updating rewards isn't included in ${planLabel}. Upgrade your plan to edit rewards.`,
+      );
+      setIsTierLimitModalOpen(true);
+      return;
+    }
     setEditingBusinessRewardId(businessReward.id);
     const mergedReward: Reward = {
       ...businessReward.reward,
@@ -361,7 +413,7 @@ export default function BusinessRewardsPage() {
         businessReward.fulfilmentBusinessRef ?? businessReward.fulfilment_business_ref,
     };
     handleOpenCreateModal(mergedReward);
-  }, [handleOpenCreateModal]);
+  }, [handleOpenCreateModal, canUpdateReward, planLabel]);
 
   const handleDeleteClick = useCallback((businessReward: BusinessReward) => {
     setRewardToDelete(businessReward);
@@ -403,9 +455,39 @@ export default function BusinessRewardsPage() {
             </h2>
             <Button onClick={handleOpenClaimModal}> Add Reward</Button>
           </div>
-          <p className="text-gray-600 mb-8">
+          <p className="text-gray-600 mb-4">
             These are the rewards you have added to your business.
           </p>
+          {!isLoadingCapabilities && (
+            <div className="mb-8 space-y-3">
+              {!canUpdateReward && (
+                <PlanLimitNotice
+                  tone="blue"
+                  title="Editing rewards is locked"
+                  description={
+                    <>
+                      <strong>{planLabel}</strong> doesn&apos;t include updating
+                      rewards. You can still add template rewards and delete
+                      rewards you no longer need, or upgrade to edit rewards.
+                    </>
+                  }
+                />
+              )}
+              {!canCreateRewardFromScratch && (
+                <PlanLimitNotice
+                  tone="blue"
+                  title="Creating rewards from scratch is locked"
+                  description={
+                    <>
+                      <strong>{planLabel}</strong> doesn&apos;t include creating
+                      new rewards from scratch. You can still add rewards from
+                      the admin catalogue, or upgrade to unlock custom rewards.
+                    </>
+                  }
+                />
+              )}
+            </div>
+          )}
 
           {businessRewardsData?.data.length === 0 ? (
             <div className="text-center py-12">
@@ -419,7 +501,7 @@ export default function BusinessRewardsPage() {
                 {businessRewardsData?.data.map((businessReward: BusinessReward) => (
                   <Card
                     key={businessReward.id}
-                    className="flex flex-col hover:shadow-lg transition-shadow duration-200 cursor-pointer"
+                    className={`flex flex-col hover:shadow-lg transition-shadow duration-200 ${canUpdateReward ? 'cursor-pointer' : 'cursor-default'}`}
                     onClick={() => handleEditBusinessReward(businessReward)}
                   >
                     <CardHeader className="pb-4">
@@ -466,9 +548,14 @@ export default function BusinessRewardsPage() {
                           <DropdownMenuContent align="end">
                             <DropdownMenuItem
                               onClick={() => handleEditBusinessReward(businessReward)}
+                              disabled={!canUpdateReward}
                             >
-                              <Edit className="h-4 w-4 mr-2" />
-                              Edit
+                              {canUpdateReward ? (
+                                <Edit className="h-4 w-4 mr-2" />
+                              ) : (
+                                <Lock className="h-4 w-4 mr-2" />
+                              )}
+                              {canUpdateReward ? 'Edit' : 'Edit (locked)'}
                             </DropdownMenuItem>
                             <DropdownMenuItem
                               onClick={() => handleDeleteClick(businessReward)}
@@ -541,11 +628,6 @@ export default function BusinessRewardsPage() {
           onClose={() => setIsClaimModalOpen(false)}
           onCreateFromScratch={handleCreateFromScratch}
           onSelectTemplate={handleSelectReward}
-        />
-
-        <UpgradePlanModal
-          isOpen={isUpgradeModalOpen}
-          onClose={() => setIsUpgradeModalOpen(false)}
         />
 
         <CreateRewardWizardModal

@@ -1655,7 +1655,7 @@ export class CampaignService {
 
   async findPublicCampaign(
     identifier: string,
-  ): Promise<BusinessCampaign | Campaign> {
+  ): Promise<(BusinessCampaign | Campaign) & { participantCount: number }> {
     const uuidRegex =
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     const isUuid = uuidRegex.test(identifier);
@@ -1682,7 +1682,11 @@ export class CampaignService {
         throw new BadRequestException("Campaign has expired");
       if (businessCampaign.disabled)
         throw new BadRequestException("Campaign is disabled");
-      return businessCampaign;
+      const participantCount =
+        await this.participantCampaignBalanceRepository.count({
+          where: { businessCampaign: { id: businessCampaign.id } },
+        });
+      return Object.assign(businessCampaign, { participantCount });
     }
 
     // Try finding Campaign (admin templates, if public)
@@ -1701,7 +1705,14 @@ export class CampaignService {
     if (campaign) {
       if (campaign.disabled)
         throw new BadRequestException("Campaign is disabled");
-      return campaign;
+      const participantCount =
+        await this.participantCampaignBalanceRepository.count({
+          where: {
+            campaign: { id: campaign.id },
+            businessCampaign: IsNull(),
+          },
+        });
+      return Object.assign(campaign, { participantCount });
     }
 
     throw new NotFoundException("Campaign not found");
@@ -1709,10 +1720,11 @@ export class CampaignService {
 
   async countActiveCampaigns(businessId: string): Promise<number> {
     const now = new Date();
+    // Count enabled, non-expired campaigns (including scheduled ones) so a
+    // business cannot bypass its quota by scheduling campaigns in the future.
     return this.businessCampaignRepository.count({
       where: {
         business: { id: businessId },
-        start_date: LessThanOrEqual(now),
         end_date: MoreThanOrEqual(now),
         disabled: false,
       },

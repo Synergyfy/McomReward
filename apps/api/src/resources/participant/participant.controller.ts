@@ -20,6 +20,7 @@ import {
 } from "@nestjs/swagger";
 import { Public } from "../../common/decorators/public.decorator";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
+import { User } from "../../common/interfaces/user.interface";
 import { Participant } from "./entities/participant.entity";
 import { RewardsService } from "../rewards/services/rewards.service";
 import { RequireDashboardPage } from "../dashboard-access/decorators/require-dashboard-page.decorator";
@@ -71,12 +72,13 @@ export class ParticipantController {
   @ApiResponse({ status: 401, description: "Unauthorized." })
   @ApiBearerAuth()
   joinCampaign(
-    @CurrentUser() participant: Participant,
+    @CurrentUser() currentUser: User,
     @Body() joinCampaignDto: JoinCampaignDto,
   ) {
     return this.participantService.joinCampaign(
-      participant.id,
+      currentUser.id,
       joinCampaignDto.campaignId,
+      currentUser,
     );
   }
 

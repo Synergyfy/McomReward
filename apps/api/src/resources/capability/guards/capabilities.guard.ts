@@ -60,15 +60,20 @@ export class CapabilitiesGuard implements CanActivate {
 
     switch (action) {
       case ActionType.CREATE_CAMPAIGN:
-      case ActionType.UPDATE_CAMPAIGN:
-        return {
-          rewardCount: body.business_reward_ids
-            ? body.business_reward_ids.length
-            : 0,
-        };
+      case ActionType.UPDATE_CAMPAIGN: {
+        const ids = body.business_reward_ids;
+        return Array.isArray(ids) ? { rewardCount: ids.length } : {};
+      }
       case ActionType.CREATE_REWARD:
         return {
           campaignId: body.campaignId || request.params.campaignId,
+        };
+      case ActionType.AWARD_STAMPS:
+        return {
+          stamps:
+            typeof body.stamps === "number" && body.stamps > 0
+              ? body.stamps
+              : 1,
         };
       default:
         return {};

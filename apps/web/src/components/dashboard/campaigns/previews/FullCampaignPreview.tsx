@@ -151,7 +151,7 @@ export default function FullCampaignPreview({ formData, isMobile = false }: Full
               <div>
                 <p className={`${isMobile ? 'text-[10px]' : 'text-xs'} text-gray-500 font-bold uppercase tracking-wider`}>Spots</p>
                 <p className={`${isMobile ? 'text-xs' : 'text-sm'} font-semibold text-gray-900`}>
-                  {Number(formData.rewardsAvailable) > 0 ? `${formData.rewardsAvailable}` : '∞'}
+                  {Number(formData.totalSlots) > 0 ? `${Number(formData.totalSlots).toLocaleString()} Spots` : 'Unlimited'}
                 </p>
               </div>
             </CardContent>

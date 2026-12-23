@@ -234,6 +234,8 @@ export const useSetAutoRenew = () => {
       queryClient.invalidateQueries({ queryKey: [MCOM_PACKAGES_KEY] });
       queryClient.invalidateQueries({ queryKey: ['subscription'] });
       queryClient.invalidateQueries({ queryKey: ['businessSubscription'] });
+      queryClient.invalidateQueries({ queryKey: ['businessCapabilities'] });
+      queryClient.invalidateQueries({ queryKey: ['businessTierUsage'] });
     },
   });
 };
@@ -293,6 +295,8 @@ export const useConfirmPurchase = () => {
       queryClient.invalidateQueries({ queryKey: ['membership'] });
       queryClient.invalidateQueries({ queryKey: ['plans'] });
       queryClient.invalidateQueries({ queryKey: ['businessSubscription'] });
+      queryClient.invalidateQueries({ queryKey: ['businessCapabilities'] });
+      queryClient.invalidateQueries({ queryKey: ['businessTierUsage'] });
       queryClient.invalidateQueries({ queryKey: ['subscription'] });
       queryClient.invalidateQueries({ queryKey: ['businessProfile'] });
     },

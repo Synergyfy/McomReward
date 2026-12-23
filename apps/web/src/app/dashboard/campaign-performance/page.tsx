@@ -8,18 +8,35 @@ import { motion } from "framer-motion";
 import { useState } from "react";
 import { BarChart3, Users, Trophy, Percent } from "lucide-react";
 import { useGetCampaignAnalytics } from "@/services/campaigns/hook";
+import { useBusinessCapabilities } from "@/hooks/use-business-capabilities";
+import AnalyticsLocked from "@/components/dashboard/shared/AnalyticsLocked";
 
 export default function CampaignsPage() {
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
   const { data: analyticsData, isLoading } = useGetCampaignAnalytics(page, limit);
+  const {
+    isLoading: isLoadingCapabilities,
+    hasAdvancedAnalytics,
+    planLabel,
+  } = useBusinessCapabilities();
   const router = useRouter();
 
-  if (isLoading) {
+  if (isLoading || isLoadingCapabilities) {
     return (
       <div className="min-h-screen bg-gray-50 p-6 flex justify-center items-center">
         <p className="text-lg text-gray-500">Loading campaign analytics...</p>
       </div>
+    );
+  }
+
+  if (!hasAdvancedAnalytics) {
+    return (
+      <AnalyticsLocked
+        planLabel={planLabel}
+        backHref="/dashboard/campaigns/list"
+        backLabel="Back to My Campaigns"
+      />
     );
   }
 

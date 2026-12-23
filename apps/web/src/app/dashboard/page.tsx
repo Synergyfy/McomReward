@@ -2,9 +2,10 @@
 
 import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from "recharts";
-import { Users, Gift, Megaphone, Percent, Star, ArrowUp, ArrowDown, Eye, Plus, Minus, TrendingUp, RefreshCw, CheckCircle, PlusCircle, CreditCard, Stamp, List } from "lucide-react";
+import { Users, Gift, Megaphone, Percent, Star, ArrowUp, ArrowDown, Eye, Plus, Minus, TrendingUp, RefreshCw, CheckCircle, PlusCircle, CreditCard, Stamp, List, Lock } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,9 @@ import { useGetMatchingPointBalance } from "@/services/matching-points/hook";
 import Loader from "@/components/ui/loader";
 import type { ChartQueryDto } from "@/services/business-dashboard/types";
 import { useDashboardAccess } from "@/context/DashboardAccessContext";
+import { useBusinessCapabilities } from "@/hooks/use-business-capabilities";
+import { formatLimit } from "@/lib/business-capabilities";
+import PlanLimitsCard from "@/components/dashboard/shared/PlanLimitsCard";
 
 type TimeRange = "7d" | "30d" | "3m" | "6m" | "1y";
 
@@ -46,6 +50,14 @@ export default function BusinessDashboard() {
   const { data: profile, isLoading: isProfileLoading } = useGetBusinessProfile();
   const { data: matchingBalanceData } = useGetMatchingPointBalance();
   const { data: tierUsage } = useGetBusinessTierUsage();
+  const {
+    capabilities,
+    isLoading: isLoadingCapabilities,
+    canCreateCampaignFromScratch,
+    isCampaignLimitReached,
+    planLabel,
+    campaignsUsage,
+  } = useBusinessCapabilities();
 
   const selectedTimeRangeLabel = timeRangeOptions.find(option => option.value === timeRange)?.label;
 
@@ -209,8 +221,32 @@ export default function BusinessDashboard() {
         <CardContent className="p-3 sm:p-6">
           <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 sm:gap-3">
             {access.canAccessPage('business.campaigns.create') && access.canAccessPage('business.campaigns.list') && (
-              <Button onClick={() => router.push('/dashboard/campaigns/create')} className="bg-orange-500 hover:bg-orange-600 text-white gap-2 text-xs sm:text-sm h-9 sm:h-10">
-                <Megaphone className="w-3.5 h-3.5 sm:w-4 sm:h-4" />Create Campaign
+              <Button
+                onClick={() => router.push('/dashboard/campaigns/create')}
+                disabled={
+                  isLoadingCapabilities ||
+                  !canCreateCampaignFromScratch ||
+                  isCampaignLimitReached
+                }
+                title={
+                  !canCreateCampaignFromScratch
+                    ? `Creating campaigns from scratch isn't included in ${planLabel}.`
+                    : isCampaignLimitReached
+                      ? `You've reached your active campaign limit on ${planLabel}.`
+                      : undefined
+                }
+                className="bg-orange-500 hover:bg-orange-600 text-white gap-2 text-xs sm:text-sm h-9 sm:h-10 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {!canCreateCampaignFromScratch || isCampaignLimitReached ? (
+                  <Lock className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                ) : (
+                  <Megaphone className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                )}
+                {!canCreateCampaignFromScratch
+                  ? 'Create Campaign (Locked)'
+                  : isCampaignLimitReached
+                    ? 'Campaign Limit Reached'
+                    : 'Create Campaign'}
               </Button>
             )}
             {access.canAccessPage('business.stamp-rewards') && (
@@ -229,8 +265,35 @@ export default function BusinessDashboard() {
               </Button>
             )}
           </div>
+          {!isLoadingCapabilities &&
+            (!canCreateCampaignFromScratch || isCampaignLimitReached) && (
+              <p className="mt-3 text-xs leading-relaxed text-gray-500">
+                {isCampaignLimitReached ? (
+                  <>
+                    You&apos;ve used {campaignsUsage?.used ?? 0} of{' '}
+                    {formatLimit(campaignsUsage?.limit)} active campaigns on{' '}
+                    <strong>{planLabel}</strong>. Upgrade or wait for an existing
+                    campaign to end to create another.
+                  </>
+                ) : (
+                  <>
+                    Creating campaigns from scratch isn&apos;t included in{' '}
+                    <strong>{planLabel}</strong>. You can still claim admin
+                    templates from My Campaigns.
+                  </>
+                )}{' '}
+                <Link
+                  href="/dashboard/subscription"
+                  className="font-semibold text-orange-600 underline"
+                >
+                  View plans
+                </Link>
+              </p>
+            )}
         </CardContent>
       </Card>
+
+      <PlanLimitsCard className="mb-4 sm:mb-6 lg:mb-8 shadow-sm border border-gray-100" />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-5 lg:gap-8 mb-4 sm:mb-6 lg:mb-8">
         <TierProgress tier={{ name: tierName, progress: tierProgress }} hasPlan={isSuperBusiness || tierLimit !== 0} />
@@ -238,9 +301,11 @@ export default function BusinessDashboard() {
           summary={{ earned: displayData?.totalPointsEarned || 0, spent: displayData?.totalPointsRedeemed || 0, matchingAvailable: matchingBalanceData?.matching_points || 0 }}
           isTrial={subscription?.isTrial}
           trialQuota={
-            typeof packageQuotas.monthlyPointsAllowance === 'number'
-              ? packageQuotas.monthlyPointsAllowance
-              : subscription?.tier?.configuration?.quotas?.monthlyPointsAllowance
+            typeof capabilities?.quotas?.monthlyPointsAllowance === 'number'
+              ? capabilities.quotas.monthlyPointsAllowance
+              : typeof packageQuotas.monthlyPointsAllowance === 'number'
+                ? packageQuotas.monthlyPointsAllowance
+                : undefined
           }
         />
       </div>

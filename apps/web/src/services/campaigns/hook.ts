@@ -54,6 +54,7 @@ export const useCreateCampaign = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [CAMPAIGNS_QUERY_KEY] });
       queryClient.invalidateQueries({ queryKey: ['businessTierUsage'] });
+      queryClient.invalidateQueries({ queryKey: ['businessCapabilities'] });
       queryClient.invalidateQueries({ queryKey: ['generalAnalytics'] });
       queryClient.invalidateQueries({ queryKey: ['businessSetupStatus'] });
     },
@@ -68,6 +69,7 @@ export const useUpdateCampaign = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [CAMPAIGNS_QUERY_KEY] });
       queryClient.invalidateQueries({ queryKey: ['businessTierUsage'] });
+      queryClient.invalidateQueries({ queryKey: ['businessCapabilities'] });
       queryClient.invalidateQueries({ queryKey: ['generalAnalytics'] });
       queryClient.invalidateQueries({ queryKey: ['businessSetupStatus'] });
     },
@@ -154,6 +156,7 @@ export const useClaimCampaign = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [CAMPAIGNS_QUERY_KEY] });
       queryClient.invalidateQueries({ queryKey: ['businessTierUsage'] });
+      queryClient.invalidateQueries({ queryKey: ['businessCapabilities'] });
       queryClient.invalidateQueries({ queryKey: ['generalAnalytics'] });
       queryClient.invalidateQueries({ queryKey: ['businessSetupStatus'] });
     },
@@ -262,6 +265,7 @@ export const useDeleteCampaign = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [CAMPAIGNS_QUERY_KEY] });
       queryClient.invalidateQueries({ queryKey: ['businessTierUsage'] });
+      queryClient.invalidateQueries({ queryKey: ['businessCapabilities'] });
       queryClient.invalidateQueries({ queryKey: ['generalAnalytics'] });
       queryClient.invalidateQueries({ queryKey: ['businessSetupStatus'] });
     },

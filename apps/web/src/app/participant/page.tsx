@@ -113,7 +113,7 @@ export default function ParticipantDashboard() {
               <DropdownMenuLabel className="text-[10px] font-black text-gray-400 uppercase tracking-widest px-2.5 py-1">Rewards Directory</DropdownMenuLabel>
               <DropdownMenuSeparator className="bg-gray-100 my-1" />
               <DropdownMenuItem asChild className="focus:bg-orange-50 focus:text-primary rounded-xl cursor-pointer">
-                <Link href="/reward" className="w-full h-full px-2.5 py-2 text-xs font-bold text-gray-700 hover:text-primary flex items-center">
+                <Link href="/participant/partner-rewards" className="w-full h-full px-2.5 py-2 text-xs font-bold text-gray-700 hover:text-primary flex items-center">
                   All Rewards
                 </Link>
               </DropdownMenuItem>
@@ -173,19 +173,19 @@ export default function ParticipantDashboard() {
       <section className="space-y-4">
         <h3 className="text-xl font-extrabold text-gray-900 tracking-tight">Explore Categories</h3>
         <div className="grid grid-cols-3 gap-6">
-          <Link href="/brands" className="bg-white border border-gray-200 rounded-3xl p-6 flex flex-col items-center gap-3 hover:bg-gray-50 hover:border-primary/20 transition-all shadow-sm active:scale-95 duration-200">
+          <Link href="/participant/market" className="bg-white border border-gray-200 rounded-3xl p-6 flex flex-col items-center gap-3 hover:bg-gray-50 hover:border-primary/20 transition-all shadow-sm active:scale-95 duration-200">
             <div className="w-12 h-12 rounded-full bg-primary/5 text-primary border border-primary/10 flex items-center justify-center">
               <span className="material-symbols-outlined text-[24px]">checkroom</span>
             </div>
             <span className="text-xs font-bold text-gray-600">Fashion</span>
           </Link>
-          <Link href="/brands" className="bg-white border border-gray-200 rounded-3xl p-6 flex flex-col items-center gap-3 hover:bg-gray-50 hover:border-primary/20 transition-all shadow-sm active:scale-95 duration-200">
+          <Link href="/participant/market" className="bg-white border border-gray-200 rounded-3xl p-6 flex flex-col items-center gap-3 hover:bg-gray-50 hover:border-primary/20 transition-all shadow-sm active:scale-95 duration-200">
             <div className="w-12 h-12 rounded-full bg-green-50 text-green-600 bg-opacity-5 border border-green-500/10 flex items-center justify-center">
               <span className="material-symbols-outlined text-[24px]">devices</span>
             </div>
             <span className="text-xs font-bold text-gray-600">Tech</span>
           </Link>
-          <Link href="/brands" className="bg-white border border-gray-200 rounded-3xl p-6 flex flex-col items-center gap-3 hover:bg-gray-50 hover:border-primary/20 transition-all shadow-sm active:scale-95 duration-200">
+          <Link href="/participant/market" className="bg-white border border-gray-200 rounded-3xl p-6 flex flex-col items-center gap-3 hover:bg-gray-50 hover:border-primary/20 transition-all shadow-sm active:scale-95 duration-200">
             <div className="w-12 h-12 rounded-full bg-blue-50 text-blue-600 bg-opacity-5 border border-blue-500/10 flex items-center justify-center">
               <span className="material-symbols-outlined text-[24px]">flight</span>
             </div>

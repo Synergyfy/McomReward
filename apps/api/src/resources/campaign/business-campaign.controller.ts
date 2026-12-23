@@ -24,6 +24,7 @@ import {
 import { UpdateCampaignDto } from "./dto/update-campaign.dto";
 import { ClaimCampaignDto } from "./dto/claim-campaign.dto";
 import { RequireDashboardPage } from "../dashboard-access/decorators/require-dashboard-page.decorator";
+import { CheckPermission } from "../capability/decorators/check-permission.decorator";
 
 @ApiTags("Business Campaigns")
 @ApiBearerAuth()
@@ -106,6 +107,7 @@ export class BusinessCampaignController {
 
   @Get("analytics")
   @RequireDashboardPage("business.campaigns.performance")
+  @CheckPermission(ActionType.ACCESS_ANALYTICS)
   @ApiOperation({
     summary: "Get analytics for all campaigns associated with the business",
   })
@@ -120,6 +122,7 @@ export class BusinessCampaignController {
   }
 
   @Get(":campaignId/analytics/detailed")
+  @CheckPermission(ActionType.ACCESS_ANALYTICS)
   @ApiOperation({ summary: "Get detailed analytics for a campaign" })
   async getDetailedCampaignAnalytics(
     @CurrentUser() business: Business,
@@ -159,6 +162,7 @@ export class BusinessCampaignController {
   }
   @Patch(":id")
   @RequireDashboardPage("business.campaigns.edit")
+  @CheckPermission(ActionType.UPDATE_CAMPAIGN)
   @ApiOperation({ summary: "Update a business campaign" })
   async update(
     @Param("id", ParseUUIDPipe) id: string,

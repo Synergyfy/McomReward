@@ -172,13 +172,17 @@ export class PointEarningService {
         { points },
       );
 
-      const activeSub =
-        await this.planSubscriptionService.findActiveSubscription(business.id);
-      const monthlyAllowance =
-        activeSub?.planVariant?.configuration?.quotas?.monthlyPointsAllowance ||
-        (activeSub?.planVariant?.tierLevel as any)?.configuration?.quotas
-          ?.monthlyPointsAllowance ||
-        0;
+      let monthlyAllowance = 0;
+      try {
+        const effectiveConfiguration =
+          await this.capabilityService?.getEffectiveConfiguration?.(
+            business.id,
+          );
+        monthlyAllowance =
+          effectiveConfiguration?.quotas?.monthlyPointsAllowance ?? 0;
+      } catch {
+        monthlyAllowance = 0;
+      }
 
       if (monthlyAllowance > 0) {
         const startOfMonth = new Date();
@@ -561,21 +565,29 @@ export class PointEarningService {
       await manager.save(PointHistory, stampHistory);
 
       try {
-        await this.notificationService.create(
-          "Stamps Awarded",
-          `You earned ${stamps} stamp(s) from ${business.name} !`,
-          NotificationType.STAMP_AWARDED,
-          NotificationRecipientType.USER,
-          participant.id,
-        );
+        void this.notificationService
+          .create(
+            "Stamps Awarded",
+            `You earned ${stamps} stamp(s) from ${business.name} !`,
+            NotificationType.STAMP_AWARDED,
+            NotificationRecipientType.USER,
+            participant.id,
+          )
+          .catch((error) =>
+            console.error("Failed to send stamp notification:", error),
+          );
 
-        await this.mailService.sendStampEarnedEmail(
-          participant.email,
-          stamps,
-          business.name,
-          businessCampaign.name,
-          participantCampaignBalance.stamp_balance,
-        );
+        void this.mailService
+          .sendStampEarnedEmail(
+            participant.email,
+            stamps,
+            business.name,
+            businessCampaign.name,
+            participantCampaignBalance.stamp_balance,
+          )
+          .catch((error) =>
+            console.error("Failed to send stamp notifications:", error),
+          );
       } catch (error) {
         console.error("Failed to send stamp notifications:", error);
       }

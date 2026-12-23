@@ -7,9 +7,9 @@ import { motion, AnimatePresence } from 'framer-motion';
 
 const navItems = [
   { label: 'Home', href: '/', icon: 'home' },
-  { label: 'Rewards', href: '/reward', icon: 'redeem' },
-  { label: 'Brands', href: '/brands', icon: 'stars' },
-  { label: 'Gift Cards', href: '/gift-cards', icon: 'card_giftcard' },
+  { label: 'Campaigns', href: '/campaigns', icon: 'campaign' },
+  { label: 'Features', href: '/features', icon: 'stars' },
+  { label: 'About', href: '/about', icon: 'info' },
 ];
 
 const sheetItems = [
@@ -19,7 +19,7 @@ const sheetItems = [
   { label: 'Events', href: '/events', icon: 'event' },
   { label: 'Refer Friends', href: '/refer', icon: 'group_add' },
   { label: 'Membership Tiers', href: '/membership', icon: 'workspace_premium' },
-  { label: 'For Businesses', href: '/business', icon: 'storefront' },
+  { label: 'For Businesses', href: '/business/signup', icon: 'storefront' },
   { label: 'About MCOM', href: '/about', icon: 'info' },
   { label: 'Help & Support', href: '/faq', icon: 'help' },
   { label: 'Contact Us', href: '/contact', icon: 'mail' },

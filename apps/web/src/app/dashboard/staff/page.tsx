@@ -3,19 +3,28 @@ import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useGetAllStaff, useDeleteStaff } from '@/services/staff/hook';
-import { Pencil, Trash2, Plus, Users, Search, Mail, ShieldAlert } from 'lucide-react';
+import { Pencil, Trash2, Plus, Users, Search, Mail, ShieldAlert, Lock } from 'lucide-react';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { toast } from 'sonner';
 import { useDashboardAccess } from '@/context/DashboardAccessContext';
+import { useBusinessCapabilities } from '@/hooks/use-business-capabilities';
+import { formatLimit } from '@/lib/business-capabilities';
+import PlanLimitNotice from '@/components/dashboard/shared/PlanLimitNotice';
 
 const AllStaffPage = () => {
   const router = useRouter();
   const access = useDashboardAccess();
   const { data: staff, isLoading, isError, error } = useGetAllStaff();
   const { mutate: deleteStaff, isPending: isDeleting } = useDeleteStaff();
+  const {
+    isLoading: isLoadingCapabilities,
+    isTeamLimitReached,
+    teamMembersUsage,
+    planLabel,
+  } = useBusinessCapabilities();
   const [searchTerm, setSearchTerm] = useState('');
   const [staffToDelete, setStaffToDelete] = useState<string | null>(null);
 
@@ -87,14 +96,39 @@ const AllStaffPage = () => {
             </div>
           </div>
           {access.canAccessPage('business.staff.add') && (
-            <Link href="/dashboard/staff/add" className="w-full sm:w-auto">
-              <Button className="w-full sm:w-auto gap-2 bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 shadow-md shadow-orange-500/20 h-10 text-sm font-semibold rounded-xl">
-                <Plus className="h-4 w-4" />
-                Add Staff
+            isTeamLimitReached ? (
+              <Button
+                disabled
+                title={`You've reached the ${planLabel} limit of ${formatLimit(teamMembersUsage?.limit)} team members. Upgrade your plan to add more.`}
+                className="w-full sm:w-auto gap-2 h-10 text-sm font-semibold rounded-xl opacity-60 cursor-not-allowed"
+              >
+                <Lock className="h-4 w-4" />
+                Team Limit Reached
               </Button>
-            </Link>
+            ) : (
+              <Link href="/dashboard/staff/add" className="w-full sm:w-auto">
+                <Button className="w-full sm:w-auto gap-2 bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 shadow-md shadow-orange-500/20 h-10 text-sm font-semibold rounded-xl">
+                  <Plus className="h-4 w-4" />
+                  Add Staff
+                </Button>
+              </Link>
+            )
           )}
         </div>
+
+        {!isLoadingCapabilities && isTeamLimitReached && (
+          <PlanLimitNotice
+            title="Team member limit reached"
+            description={
+              <>
+                You&apos;ve used <strong>{teamMembersUsage?.used ?? 0}</strong> of{' '}
+                <strong>{formatLimit(teamMembersUsage?.limit)}</strong> team
+                member seats on <strong>{planLabel}</strong>. Upgrade your plan
+                to add more staff accounts.
+              </>
+            }
+          />
+        )}
 
         {/* Search Bar */}
         <div className="relative w-full sm:w-80">
@@ -116,12 +150,19 @@ const AllStaffPage = () => {
               {searchTerm ? 'No results matched your search term.' : 'Add your first staff member to get started.'}
             </p>
             {!searchTerm && access.canAccessPage('business.staff.add') && (
-              <Link href="/dashboard/staff/add">
-                <Button className="gap-2 bg-orange-600 hover:bg-orange-700 rounded-xl">
-                  <Plus className="h-4 w-4" />
-                  Add Staff Member
+              isTeamLimitReached ? (
+                <Button disabled className="gap-2 rounded-xl opacity-60 cursor-not-allowed">
+                  <Lock className="h-4 w-4" />
+                  Team Limit Reached
                 </Button>
-              </Link>
+              ) : (
+                <Link href="/dashboard/staff/add">
+                  <Button className="gap-2 bg-orange-600 hover:bg-orange-700 rounded-xl">
+                    <Plus className="h-4 w-4" />
+                    Add Staff Member
+                  </Button>
+                </Link>
+              )
             )}
           </Card>
         ) : (

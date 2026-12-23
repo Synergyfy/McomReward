@@ -330,6 +330,7 @@ export class CampaignController {
   @ApiBearerAuth()
   @UseGuards(RolesGuard)
   @Roles(Role.Business)
+  @CheckPermission(ActionType.ACCESS_ANALYTICS)
   @ApiOperation({
     summary: "Get campaign analytics for the business.",
     description: "Accessible by Business Owners. Can be filtered by campaign.",

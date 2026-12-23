@@ -74,6 +74,11 @@ const FLAG_FIELDS = [
     description: "Build campaigns without using a centrally managed template.",
   },
   {
+    key: "canCreateRewardFromScratch",
+    label: "Create rewards from scratch",
+    description: "Build new rewards instead of only adding admin reward templates.",
+  },
+  {
     key: "canEditAdminTemplates",
     label: "Edit admin templates",
     description: "Edit templates that are managed by MCOM admin.",
@@ -257,10 +262,18 @@ export function AccessPassPlanForm({
   });
   const [flags, setFlags] = useState<Record<FlagKey, boolean>>(() => {
     const next = emptyFlags();
+    const rawFlags = initialPlan?.configuration?.featureFlags ?? {};
     for (const field of FLAG_FIELDS) {
-      next[field.key] = Boolean(
-        initialPlan?.configuration?.featureFlags?.[field.key],
-      );
+      const explicitValue = rawFlags[field.key];
+      // Preserve previous behaviour for older access pass configs that
+      // predate the reward-from-scratch toggle.
+      const legacyValue =
+        initialPlan &&
+        field.key === "canCreateRewardFromScratch" &&
+        explicitValue === undefined
+          ? true
+          : undefined;
+      next[field.key] = Boolean(explicitValue ?? legacyValue);
     }
     return next;
   });

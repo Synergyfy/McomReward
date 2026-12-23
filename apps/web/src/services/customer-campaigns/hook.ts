@@ -99,10 +99,27 @@ export const useJoinCampaign = () => {
   return useMutation({
     mutationFn: joinCampaign,
     onSuccess: (data, campaignId) => {
-      // Invalidate the specific campaign to refetch its data, which might have changed (e.g., user joined)
+      // Immediately reflect membership and the new participant count in the UI
+      queryClient.setQueryData(['isJoined', campaignId], { isJoined: true });
+      queryClient.setQueryData<PublicCampaign | undefined>(
+        [PUBLIC_CAMPAIGNS_QUERY_KEY, campaignId],
+        (previous) => {
+          if (!previous) return previous;
+          const participantCount =
+            typeof data?.participantCount === 'number'
+              ? data.participantCount
+              : (previous.participantCount ?? 0) + 1;
+          return { ...previous, participantCount };
+        },
+      );
+      // Invalidate the specific campaign to refetch its data, which might have changed (e.g., user joined, participant count)
       queryClient.invalidateQueries({ queryKey: [PUBLIC_CAMPAIGNS_QUERY_KEY, campaignId] });
       // Also invalidate the join status check
       queryClient.invalidateQueries({ queryKey: ['isJoined', campaignId] });
+      // Refresh related participant views
+      queryClient.invalidateQueries({ queryKey: ['myCampaigns'] });
+      queryClient.invalidateQueries({ queryKey: ['participantGlobalBalance'] });
+      queryClient.invalidateQueries({ queryKey: [PARTICIPANT_BALANCE_QUERY_KEY, campaignId] });
     },
   });
 };

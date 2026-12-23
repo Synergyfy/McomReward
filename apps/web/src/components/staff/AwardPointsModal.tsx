@@ -6,9 +6,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { QrCode, Receipt, Phone, Loader2, CheckCircle, ScanLine } from "lucide-react";
+import { QrCode, Receipt, Phone, Loader2, CheckCircle, ScanLine, Lock } from "lucide-react";
+import Link from "next/link";
 import { useScanParticipant, useGenerateCode, useDualScan } from "@/services/participant-campaign-balance/hook";
-import { useGetBusinessMonthlyBalance } from "@/services/business/hook";
+import { useGetBusinessMonthlyBalance, useGetBusinessCapabilities } from "@/services/business/hook";
+import { useGetUniqueCode } from "@/services/customer-campaigns/hook";
 import { toast } from "sonner";
 import { Scanner } from "@yudiel/react-qr-scanner";
 
@@ -58,6 +60,59 @@ export function AwardPointsModal({
   const { mutateAsync: generateCode, isPending: isGenerating } = useGenerateCode();
   const { mutateAsync: dualScan, isPending: isDualScanning } = useDualScan();
   const { data: balanceData } = useGetBusinessMonthlyBalance();
+  const { data: capabilities, isLoading: isLoadingCapabilities } =
+    useGetBusinessCapabilities({ retry: false });
+  const { data: currentUserCodeData } = useGetUniqueCode();
+
+  useEffect(() => {
+    if (!staffCode && !staffCodeInput && currentUserCodeData?.uniqueCode) {
+      setStaffCodeInput(currentUserCodeData.uniqueCode);
+    }
+  }, [staffCode, staffCodeInput, currentUserCodeData?.uniqueCode]);
+
+  const activeAllowanceMetric = isStampMode
+    ? capabilities?.usage?.monthlyStamps
+    : capabilities?.usage?.monthlyPoints;
+  const fallbackLimit = isStampMode ? undefined : balanceData?.monthlyLimit;
+  const fallbackUsed = isStampMode ? undefined : balanceData?.used;
+  const fallbackRemaining = isStampMode ? undefined : balanceData?.remaining;
+
+  const allowanceLimit = activeAllowanceMetric?.limit ?? fallbackLimit;
+  const allowanceUsed = activeAllowanceMetric?.used ?? fallbackUsed ?? 0;
+  const allowanceRemaining =
+    activeAllowanceMetric?.remaining ?? fallbackRemaining;
+  const hasLimitedAllowance =
+    typeof allowanceLimit === "number" &&
+    allowanceLimit !== -1 &&
+    allowanceLimit >= 0;
+  const isAllowanceExhausted =
+    hasLimitedAllowance &&
+    (typeof allowanceRemaining === "number"
+      ? allowanceRemaining <= 0
+      : allowanceUsed >= (allowanceLimit as number));
+  const requestedAmount = Number(points);
+  const exceedsAllowance =
+    hasLimitedAllowance &&
+    typeof allowanceRemaining === "number" &&
+    Number.isFinite(requestedAmount) &&
+    requestedAmount > allowanceRemaining;
+  const isAllowanceLoading =
+    isLoadingCapabilities && !capabilities && !balanceData;
+  const canSubmitAward =
+    !isAllowanceLoading &&
+    Number.isFinite(requestedAmount) &&
+    requestedAmount > 0 &&
+    !isAllowanceExhausted &&
+    !exceedsAllowance;
+  const allowanceBlockedMessage = isAllowanceExhausted
+    ? `You've used your monthly ${unit.toLowerCase()} allowance (${allowanceUsed}/${allowanceLimit}). Upgrade your plan or wait for next month to award more.`
+    : exceedsAllowance
+      ? `You only have ${allowanceRemaining} ${unit.toLowerCase()} remaining this month on your current plan.`
+      : null;
+  const allowanceProgress =
+    hasLimitedAllowance && typeof allowanceLimit === "number" && allowanceLimit > 0
+      ? Math.min(100, Math.round((allowanceUsed / allowanceLimit) * 100))
+      : 0;
 
   // Update awardType if points or stamps are disabled/enabled
   useEffect(() => {
@@ -92,6 +147,10 @@ export function AwardPointsModal({
 
   const handleScanSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canSubmitAward) {
+      if (allowanceBlockedMessage) toast.error(allowanceBlockedMessage);
+      return;
+    }
     try {
       const response = await scanParticipant({
         campaignId,
@@ -116,23 +175,32 @@ export function AwardPointsModal({
       setIsOpen(false);
       setParticipantCodeA("");
     } catch (error) {
-      toast.error(`Failed to award ${unit.toLowerCase()} via scan.`);
+      const apiMessage = (
+        error as { response?: { data?: { message?: string } } }
+      )?.response?.data?.message;
+      toast.error(
+        apiMessage || `Failed to award ${unit.toLowerCase()} via scan.`,
+      );
       console.error(error);
     }
   };
 
   const handleGenerateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canSubmitAward) {
+      if (allowanceBlockedMessage) toast.error(allowanceBlockedMessage);
+      return;
+    }
     try {
       // Calculate expiresAt (default: 7 days from now)
       const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
 
       const result = await generateCode({
         campaignId,
-        points: isStampMode ? 0 : points,
+        points: isStampMode ? undefined : points,
         stamps: isStampMode ? points : undefined,
         type: isStampMode ? 'STAMP_EARN' : 'EARN',
-        expiresAt
+        expiresAt,
       });
       setGeneratedCode(result.code);
       toast.success("Claim code generated successfully!");
@@ -142,13 +210,20 @@ export function AwardPointsModal({
       // Assuming usage updates on claim for generated codes, so no warning here.
 
     } catch (error) {
-      toast.error("Failed to generate code.");
+      const apiMessage = (
+        error as { response?: { data?: { message?: string } } }
+      )?.response?.data?.message;
+      toast.error(apiMessage || "Failed to generate code.");
       console.error(error);
     }
   };
 
   const handleDualScanSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canSubmitAward) {
+      if (allowanceBlockedMessage) toast.error(allowanceBlockedMessage);
+      return;
+    }
     try {
       const response = await dualScan({
         campaignId,
@@ -173,7 +248,13 @@ export function AwardPointsModal({
       setIsOpen(false);
       setParticipantCodeC("");
     } catch (error) {
-      toast.error(`Failed to award ${unit.toLowerCase()} via dual verification.`);
+      const apiMessage = (
+        error as { response?: { data?: { message?: string } } }
+      )?.response?.data?.message;
+      toast.error(
+        apiMessage ||
+          `Failed to award ${unit.toLowerCase()} via dual verification.`,
+      );
       console.error(error);
     }
   };
@@ -216,6 +297,63 @@ export function AwardPointsModal({
             Choose a method to award {unit.toLowerCase()} for <strong>{campaignName}</strong>.
           </DialogDescription>
         </DialogHeader>
+
+        {(isAllowanceLoading || allowanceLimit !== undefined) && (
+          <div className="mb-3 rounded-xl border border-orange-100 bg-orange-50/60 p-3 text-xs text-orange-950">
+            {isAllowanceLoading ? (
+              <p className="flex items-center gap-1.5">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Checking your monthly {unit.toLowerCase()} allowance...
+              </p>
+            ) : (
+              <>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 font-semibold">
+                    <Lock className="h-3.5 w-3.5" />
+                    Monthly {unit.toLowerCase()} allowance
+                  </span>
+                  <span className="font-semibold">
+                    {hasLimitedAllowance
+                      ? `${allowanceUsed.toLocaleString()} / ${allowanceLimit?.toLocaleString()} used`
+                      : 'Unlimited'}
+                  </span>
+                </div>
+                {hasLimitedAllowance && (
+                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-orange-100">
+                    <div
+                      className={`h-full rounded-full ${
+                        allowanceProgress >= 90
+                          ? 'bg-red-500'
+                          : allowanceProgress >= 70
+                            ? 'bg-amber-500'
+                            : 'bg-emerald-500'
+                      }`}
+                      style={{ width: `${allowanceProgress}%` }}
+                    />
+                  </div>
+                )}
+                {hasLimitedAllowance &&
+                  typeof allowanceRemaining === 'number' &&
+                  allowanceRemaining >= 0 && (
+                    <p className="mt-1.5 text-orange-800/80">
+                      {allowanceRemaining.toLocaleString()} {unit.toLowerCase()} remaining this month on your current plan.
+                    </p>
+                  )}
+                {allowanceBlockedMessage && (
+                  <p className="mt-2 rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-red-700">
+                    {allowanceBlockedMessage}{' '}
+                    <Link
+                      href="/dashboard/subscription"
+                      className="font-semibold underline"
+                    >
+                      Upgrade plan
+                    </Link>
+                  </p>
+                )}
+              </>
+            )}
+          </div>
+        )}
 
         {bothEnabled && (
             <div className="flex items-center justify-center p-2 mb-2 bg-gray-50 rounded-lg">
@@ -298,7 +436,7 @@ export function AwardPointsModal({
                     required
                   />
                 </div>
-                <Button type="submit" className={`w-full ${isStampMode ? 'bg-blue-600 hover:bg-blue-700' : ''}`} disabled={isScanning}>
+                <Button type="submit" className={`w-full ${isStampMode ? 'bg-blue-600 hover:bg-blue-700' : ''}`} disabled={isScanning || !canSubmitAward}>
                   {isScanning ? <Loader2 className="h-4 w-4 animate-spin" /> : `Award ${unit}`}
                 </Button>
               </form>
@@ -324,7 +462,7 @@ export function AwardPointsModal({
                       required
                     />
                   </div>
-                  <Button type="submit" className={`w-full ${isStampMode ? 'bg-blue-600 hover:bg-blue-700' : ''}`} disabled={isGenerating}>
+                  <Button type="submit" className={`w-full ${isStampMode ? 'bg-blue-600 hover:bg-blue-700' : ''}`} disabled={isGenerating || !canSubmitAward}>
                     {isGenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : "Generate Code"}
                   </Button>
                 </form>
@@ -382,7 +520,7 @@ export function AwardPointsModal({
                     required
                   />
                 </div>
-                <Button type="submit" className={`w-full ${isStampMode ? 'bg-blue-600 hover:bg-blue-700' : ''}`} disabled={isDualScanning}>
+                <Button type="submit" className={`w-full ${isStampMode ? 'bg-blue-600 hover:bg-blue-700' : ''}`} disabled={isDualScanning || !canSubmitAward}>
                    {isDualScanning ? <Loader2 className="h-4 w-4 animate-spin" /> : `Verify & Award ${unit}`}
                 </Button>
               </form>

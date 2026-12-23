@@ -42,10 +42,10 @@ export default function Homepage() {
               Get rewards, gift cards, loyalty points, cashback, and exclusive local offers seamlessly delivered to your MCOM wallet.
             </p>
             <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-              <Link href="/reward" className="inline-flex min-h-12 items-center justify-center rounded-full border border-slate-300 bg-white px-6 text-sm font-semibold text-slate-800 transition hover:border-orange-300 hover:bg-orange-50">
+              <Link href="/campaigns" className="inline-flex min-h-12 items-center justify-center rounded-full border border-slate-300 bg-white px-6 text-sm font-semibold text-slate-800 transition hover:border-orange-300 hover:bg-orange-50">
                 Explore Rewards
               </Link>
-              <Link href="/business" className="inline-flex min-h-11 items-center justify-center gap-1 px-2 text-sm font-bold text-orange-700 transition hover:text-orange-800">
+              <Link href="/business/signup" className="inline-flex min-h-11 items-center justify-center gap-1 px-2 text-sm font-bold text-orange-700 transition hover:text-orange-800">
                 Get Started <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
@@ -81,7 +81,7 @@ export default function Homepage() {
               <h2 className="mt-2 font-headline-lg text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">Discovery Hub</h2>
               <p className="mt-2 text-sm text-slate-600 sm:text-base">Exclusive local perks and trending global rewards.</p>
             </div>
-            <Link href="/reward" className="inline-flex w-fit items-center gap-2 text-sm font-bold text-orange-700 hover:text-orange-800">
+            <Link href="/campaigns" className="inline-flex w-fit items-center gap-2 text-sm font-bold text-orange-700 hover:text-orange-800">
               View All Marketplace <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
@@ -121,7 +121,7 @@ export default function Homepage() {
               <div className="relative h-28 w-24 shrink-0 sm:h-36 sm:w-28"><Image src="/repeat.png" alt="Shopping bags and reward coins" fill sizes="112px" className="object-contain transition duration-300 group-hover:scale-105" /></div>
             </Link>
 
-            <Link href="/reward" className="group flex min-h-[220px] items-center gap-3 overflow-hidden rounded-3xl border border-slate-200 bg-white p-4 transition hover:-translate-y-1 hover:border-orange-200 hover:shadow-lg sm:gap-4 sm:p-5">
+            <Link href="/campaigns" className="group flex min-h-[220px] items-center gap-3 overflow-hidden rounded-3xl border border-slate-200 bg-white p-4 transition hover:-translate-y-1 hover:border-orange-200 hover:shadow-lg sm:gap-4 sm:p-5">
               <div className="min-w-0 flex-1">
                 <span className="inline-flex items-center gap-1 rounded-full bg-orange-50 px-2.5 py-1 text-[9px] font-bold uppercase tracking-wide text-orange-700"><Trophy className="h-3 w-3" /> MCOM Rewards</span>
                 <h3 className="mt-3 text-lg font-bold text-slate-900">Loyalty Rewards</h3>
@@ -162,7 +162,7 @@ export default function Homepage() {
               <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-orange-600 text-white shadow-md shadow-orange-600/15"><Building2 className="h-5 w-5" /></span>
               <div><h3 className="font-bold text-slate-900 sm:text-lg">Are you a business? Get discovered.</h3><p className="mt-1 text-sm leading-5 text-slate-600">Reach local customers, run stamp campaigns, and build repeat business.</p></div>
             </div>
-            <Link href="/business" className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-orange-600 px-5 text-sm font-bold text-white transition hover:bg-orange-700">Join as a business <ArrowRight className="h-4 w-4" /></Link>
+            <Link href="/business/signup" className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-orange-600 px-5 text-sm font-bold text-white transition hover:bg-orange-700">Join as a business <ArrowRight className="h-4 w-4" /></Link>
           </div>
         </div>
       </section>

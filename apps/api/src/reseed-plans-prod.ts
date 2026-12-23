@@ -133,6 +133,7 @@ async function run() {
         },
         featureFlags: {
           canCreateCampaignFromScratch: true,
+          canCreateRewardFromScratch: true,
           canEditAdminTemplates: false,
           hasAccessToAdvancedAnalytics: false,
           canUpdateReward: true,
@@ -167,6 +168,7 @@ async function run() {
         },
         featureFlags: {
           canCreateCampaignFromScratch: true,
+          canCreateRewardFromScratch: true,
           canEditAdminTemplates: true,
           hasAccessToAdvancedAnalytics: true,
           canUpdateReward: true,
@@ -201,6 +203,7 @@ async function run() {
         },
         featureFlags: {
           canCreateCampaignFromScratch: true,
+          canCreateRewardFromScratch: true,
           canEditAdminTemplates: true,
           hasAccessToAdvancedAnalytics: true,
           canUpdateReward: true,

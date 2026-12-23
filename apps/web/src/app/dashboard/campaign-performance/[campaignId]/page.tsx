@@ -6,6 +6,8 @@ import { useGetDetailedCampaignAnalytics } from '@/services/campaigns/hook';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Users, Trophy, Award, Percent } from 'lucide-react';
+import { useBusinessCapabilities } from '@/hooks/use-business-capabilities';
+import AnalyticsLocked from '@/components/dashboard/shared/AnalyticsLocked';
 import {
     BarChart,
     Bar,
@@ -32,12 +34,28 @@ export default function CampaignDetailedPerformancePage() {
     const router = useRouter();
     const { campaignId } = params;
     const { data: analytics, isLoading } = useGetDetailedCampaignAnalytics(campaignId as string);
+    const {
+        isLoading: isLoadingCapabilities,
+        hasAdvancedAnalytics,
+        planLabel,
+    } = useBusinessCapabilities();
 
-    if (isLoading) {
+    if (isLoading || isLoadingCapabilities) {
         return (
             <div className="min-h-screen bg-gray-50 p-4 md:p-6 flex justify-center items-center">
                 <p className="text-lg text-gray-500">Loading detailed analytics...</p>
             </div>
+        );
+    }
+
+    if (!hasAdvancedAnalytics) {
+        return (
+            <AnalyticsLocked
+                planLabel={planLabel}
+                title="Campaign performance analytics is locked"
+                backHref="/dashboard/campaigns/list"
+                backLabel="Back to My Campaigns"
+            />
         );
     }
 

@@ -104,7 +104,7 @@ export default function FAQHelpCenter() {
             Dedicated account managers and technical assistance for our high-tier members and business partners.
           </p>
           <div className="flex gap-2 pt-2">
-            <Link href="/business" className="bg-orange-500 hover:bg-orange-600 text-white px-5 py-2 rounded-full font-bold text-xs shadow transition active:scale-95">
+            <Link href="/business/signup" className="bg-orange-500 hover:bg-orange-600 text-white px-5 py-2 rounded-full font-bold text-xs shadow transition active:scale-95">
               For Businesses
             </Link>
             <Link href="/contact" className="border border-white/20 text-white hover:bg-white/10 px-5 py-2 rounded-full font-bold text-xs transition active:scale-95">

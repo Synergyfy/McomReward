@@ -28,6 +28,8 @@ export const useScanParticipant = () => {
     onSuccess: () => {
       // Invalidate relevant queries if needed, e.g., campaign analytics or recent activities
       queryClient.invalidateQueries({ queryKey: ['campaign-analytics'] });
+      queryClient.invalidateQueries({ queryKey: ['businessCapabilities'] });
+      queryClient.invalidateQueries({ queryKey: ['businessTierUsage'] });
     },
   });
 };
@@ -56,6 +58,8 @@ export const useDualScan = () => {
     mutationFn: dualScan,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['campaign-analytics'] });
+      queryClient.invalidateQueries({ queryKey: ['businessCapabilities'] });
+      queryClient.invalidateQueries({ queryKey: ['businessTierUsage'] });
     },
   });
 };

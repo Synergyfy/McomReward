@@ -242,7 +242,7 @@ export class RewardsController {
   @Roles(Role.Business)
   @ApiBearerAuth()
   @Post("business/rewards/create")
-  @CheckPermission(ActionType.CREATE_REWARD)
+  @CheckPermission(ActionType.CREATE_REWARD, { isFromScratch: true })
   async createBusinessReward(
     @Body() createBusinessRewardDto: CreateBusinessRewardDto,
     @CurrentUser() user: any,

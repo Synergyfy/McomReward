@@ -17,6 +17,7 @@ import { useGetMallCatalog, useGetBusinessMallTemplates } from '@/services/busin
 import { Checkbox } from '@/components/ui/checkbox';
 import { useUploadToCloudinary } from '@/services/upload/hook';
 import { useGetBusinessProfile } from '@/services/business/hook';
+import { useBusinessCapabilities } from '@/hooks/use-business-capabilities';
 import { toast } from 'sonner';
 import {
   AlertCircle,
@@ -308,6 +309,11 @@ export default function CreateRewardWizardModal({
   const [mcomAssetType, setMcomAssetType] = useState<'sector' | 'category'>('sector');
 
   const { data: profile } = useGetBusinessProfile();
+  const { maxRewardPoints, planLabel } = useBusinessCapabilities();
+  const planRewardPointsLimit =
+    typeof maxRewardPoints === 'number' && maxRewardPoints !== -1
+      ? maxRewardPoints
+      : undefined;
 
   const isMallDiscount = useMemo(() => rewardType === 'MallDiscount', [rewardType]);
 
@@ -404,6 +410,12 @@ export default function CreateRewardWizardModal({
     const max = Number(maxPoints);
     return points > max && max > 0;
   }, [pointsRequired, maxPoints]);
+
+  const isPointsExceedingPlanLimit = useMemo(() => {
+    if (!isPointsEnabled || planRewardPointsLimit === undefined) return false;
+    const points = Number(pointsRequired);
+    return Number.isFinite(points) && points > planRewardPointsLimit;
+  }, [isPointsEnabled, planRewardPointsLimit, pointsRequired]);
 
   const resetForm = () => {
     const stored = getStoredFulfilment(reward);
@@ -595,7 +607,11 @@ export default function CreateRewardWizardModal({
       } else if (!Number.isInteger(points)) {
         newErrors.points = 'Points Required must be a whole number.';
       }
-      if (isPointsExceedingMax) newErrors.points = `Points cannot exceed the maximum of ${maxPoints} points.`;
+      if (isPointsExceedingMax) {
+        newErrors.points = `Points cannot exceed the maximum of ${maxPoints} points.`;
+      } else if (isPointsExceedingPlanLimit) {
+        newErrors.points = `Points cannot exceed your ${planLabel} limit of ${planRewardPointsLimit} points per reward.`;
+      }
     }
 
     if (isStampsEnabled) {
@@ -668,7 +684,7 @@ export default function CreateRewardWizardModal({
     if (!readonlyImage && !isEditMode && !selectedFile && !imagePreviewUrl) newErrors.image = 'Image is required.';
 
     setErrors(newErrors);
-  }, [name, description, pointsRequired, stampsRequired, quantity, maxPoints, selectedFile, imagePreviewUrl, isEditMode, isPointsExceedingMax, isPointsEnabled, isStampsEnabled, isVoucherType, mallRewardValue, readonlyImage, isMallDiscount, mallDiscountType, mallDiscountValue, mallMaxDiscount, mallMinSpend, mallTargetScope, mallProductIds, mallServiceIds, fulfilmentScopeMode]);
+  }, [name, description, pointsRequired, stampsRequired, quantity, maxPoints, selectedFile, imagePreviewUrl, isEditMode, isPointsExceedingMax, isPointsExceedingPlanLimit, planLabel, planRewardPointsLimit, isPointsEnabled, isStampsEnabled, isVoucherType, mallRewardValue, readonlyImage, isMallDiscount, mallDiscountType, mallDiscountValue, mallMaxDiscount, mallMinSpend, mallTargetScope, mallProductIds, mallServiceIds, fulfilmentScopeMode]);
 
   const isStep1Valid = useMemo(() => Object.keys(errors).length === 0, [errors]);
 
@@ -1652,7 +1668,15 @@ export default function CreateRewardWizardModal({
                         />
                         <ValidationIndicator field="points" />
                       </div>
-                      <p className="text-xs text-gray-500 mt-1">Points needed to redeem.</p>
+                      <p className="text-xs text-gray-500 mt-1">
+                        Points needed to redeem.
+                        {planRewardPointsLimit !== undefined && (
+                          <span className="ml-1 font-medium text-orange-600">
+                            Your plan ({planLabel}) allows up to{' '}
+                            {planRewardPointsLimit.toLocaleString()} points per reward.
+                          </span>
+                        )}
+                      </p>
                       {shouldShowError('points') && (
                         <p className="text-xs text-red-500 mt-1 flex items-center gap-1">
                           <AlertCircle className="h-3 w-3" />
@@ -1707,7 +1731,15 @@ export default function CreateRewardWizardModal({
                           />
                           <ValidationIndicator field="points" />
                         </div>
-                        <p className="text-xs text-gray-500 mt-1">The amount of points required to redeem this reward.</p>
+                        <p className="text-xs text-gray-500 mt-1">
+                          The amount of points required to redeem this reward.
+                          {planRewardPointsLimit !== undefined && (
+                            <span className="ml-1 font-medium text-orange-600">
+                              Your plan ({planLabel}) allows up to{' '}
+                              {planRewardPointsLimit.toLocaleString()} points per reward.
+                            </span>
+                          )}
+                        </p>
                         {shouldShowError('points') && (
                           <p className="text-xs text-red-500 mt-1 flex items-center gap-1">
                             <AlertCircle className="h-3 w-3" />

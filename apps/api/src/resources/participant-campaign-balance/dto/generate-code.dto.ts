@@ -18,7 +18,7 @@ export class GenerateCodeDto {
   campaignId: string;
 
   @ApiProperty({
-    description: "The type of transaction (EARN or REDEEM)",
+    description: "The type of transaction (EARN, STAMP_EARN or REDEEM)",
     enum: TransactionType,
   })
   @IsEnum(TransactionType)
@@ -34,6 +34,15 @@ export class GenerateCodeDto {
   @Min(1)
   @IsOptional()
   points?: number;
+
+  @ApiProperty({
+    description: "The amount of stamps to award (required for STAMP_EARN)",
+    required: false,
+  })
+  @IsInt()
+  @Min(1)
+  @IsOptional()
+  stamps?: number;
 
   @ApiProperty({
     description: "The ID of the reward (required for REDEEM)",

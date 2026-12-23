@@ -139,6 +139,7 @@ function decodeJwtPayload(token: string): {
   role?: string;
   username?: string;
   email?: string;
+  businessId?: string;
 } | null {
   try {
     const [, payload] = token.split('.');

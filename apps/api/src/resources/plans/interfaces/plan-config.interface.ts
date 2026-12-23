@@ -6,14 +6,16 @@ export interface TierQuotas {
   monthlyRewardBudget: number; // GBP Amount allocated to the business per month
   maxTeamMembers: number; // -1 for unlimited
   maxRewardPoints: number;
+  [key: string]: number;
 }
 
 export interface TierFeatureFlags {
   canCreateCampaignFromScratch: boolean;
+  canCreateRewardFromScratch: boolean;
   canEditAdminTemplates: boolean;
   hasAccessToAdvancedAnalytics: boolean;
   canUpdateReward: boolean;
-  canCreateRewardFromScratch: boolean;
+  [key: string]: boolean;
 }
 
 export interface ProgressionConditions {

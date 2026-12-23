@@ -5,6 +5,7 @@ import { BusinessCampaign } from "../../campaign/entities/business-campaign.enti
 import { Business } from "../../business/entities/business.entity";
 import { Staff } from "../../staff/entities/staff.entity";
 import { Reward } from "../../rewards/entities/reward.entity";
+import { BusinessReward } from "../../rewards/entities/business-reward.entity";
 import { Participant } from "../../participant/entities/participant.entity";
 
 export enum TransactionType {
@@ -51,6 +52,10 @@ export class TransactionCode extends AbstractBaseEntity {
   @ManyToOne(() => Reward, { nullable: true })
   @JoinColumn({ name: "reward_id" })
   reward: Reward;
+
+  @ManyToOne(() => BusinessReward, { nullable: true })
+  @JoinColumn({ name: "business_reward_id" })
+  business_reward: BusinessReward;
 
   @ManyToOne(() => Business, { nullable: true })
   @JoinColumn({ name: "creator_business_id" })

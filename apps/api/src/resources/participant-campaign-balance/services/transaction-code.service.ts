@@ -19,6 +19,7 @@ import { Staff } from "../../staff/entities/staff.entity";
 import { Business } from "../../business/entities/business.entity";
 import { BusinessCampaign } from "../../campaign/entities/business-campaign.entity";
 import { Campaign } from "../../campaign/entities/campaign.entity";
+import { BusinessReward } from "../../rewards/entities/business-reward.entity";
 
 @Injectable()
 export class TransactionCodeService {
@@ -33,6 +34,8 @@ export class TransactionCodeService {
     private readonly businessCampaignRepository: Repository<BusinessCampaign>,
     @InjectRepository(Campaign)
     private readonly campaignRepository: Repository<Campaign>,
+    @InjectRepository(BusinessReward)
+    private readonly businessRewardRepository: Repository<BusinessReward>,
   ) {}
 
   async generateCode(
@@ -43,8 +46,46 @@ export class TransactionCodeService {
       throw new BadRequestException("Points are required for EARN type");
     }
 
+    if (dto.type === TransactionType.STAMP_EARN && !dto.stamps) {
+      throw new BadRequestException("Stamps are required for STAMP_EARN type");
+    }
+
     if (dto.type === TransactionType.REDEEM && !dto.rewardId) {
       throw new BadRequestException("Reward ID is required for REDEEM type");
+    }
+
+    const businessCampaign = await this.businessCampaignRepository.findOne({
+      where: { id: dto.campaignId },
+      relations: ["businessRewards"],
+    });
+
+    if (!businessCampaign) {
+      throw new BadRequestException("Business campaign not found");
+    }
+
+    let businessRewardId: string | undefined;
+    let rewardId: string | undefined;
+
+    if (dto.rewardId) {
+      const businessReward = await this.businessRewardRepository.findOne({
+        where: { id: dto.rewardId },
+        relations: ["reward"],
+      });
+
+      if (businessReward) {
+        const belongsToCampaign = businessCampaign.businessRewards?.some(
+          (br) => br.id === businessReward.id,
+        );
+        if (!belongsToCampaign) {
+          throw new BadRequestException(
+            "Reward is not available in this campaign",
+          );
+        }
+        businessRewardId = businessReward.id;
+        rewardId = businessReward.reward?.id;
+      } else {
+        rewardId = dto.rewardId;
+      }
     }
 
     const code = nanoid(9);
@@ -52,24 +93,20 @@ export class TransactionCodeService {
     const transactionCode = this.transactionCodeRepository.create({
       code,
       type: dto.type,
-      points: dto.points,
+      points: dto.type === TransactionType.STAMP_EARN ? undefined : dto.points,
+      stamps: dto.type === TransactionType.STAMP_EARN ? dto.stamps : undefined,
       expires_at: new Date(dto.expiresAt),
       status: TransactionCodeStatus.ACTIVE,
       redemption_method: dto.redemptionMethod || "auto",
     });
 
-    const businessCampaign = await this.businessCampaignRepository.findOne({
-      where: { id: dto.campaignId },
-    });
-
-    if (!businessCampaign) {
-      throw new BadRequestException("Business campaign not found");
-    }
-
     transactionCode.businessCampaign = businessCampaign;
 
-    if (dto.rewardId) {
-      transactionCode.reward = { id: dto.rewardId } as any;
+    if (businessRewardId) {
+      transactionCode.business_reward = { id: businessRewardId } as any;
+    }
+    if (rewardId) {
+      transactionCode.reward = { id: rewardId } as any;
     }
 
     if (user.role === Role.Business) {

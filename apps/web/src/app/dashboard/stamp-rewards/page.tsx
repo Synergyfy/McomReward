@@ -33,8 +33,8 @@ import UnifiedViewCustomersModal from '@/components/dashboard/rewards/UnifiedVie
 import RewardTypeSelectionDialog from '@/components/dashboard/rewards/RewardTypeSelectionDialog';
 import CreateRewardWizardModal from '@/components/dashboard/rewards/CreateRewardWizardModal';
 import UnifiedRewardWizardModal from '@/components/admin/rewards/UnifiedRewardWizardModal';
-import UpgradePlanModal from '@/components/dashboard/rewards/UpgradePlanModal';
 import TierLimitModal from '@/components/dashboard/campaigns/TierLimitModal';
+import PlanLimitNotice from '@/components/dashboard/shared/PlanLimitNotice';
 import {
     useGetGeneralAnalytics,
 } from '@/services/business-dashboard/hook';
@@ -42,12 +42,12 @@ import {
     useCreateBusinessReward,
     useGetBusinessRewards,
     useUpdateBusinessReward,
+    useAddBusinessReward,
     useRemoveBusinessReward,
     useGetMallCatalog,
     useGetBusinessMallTemplates
 } from '@/services/business-reward/hooks';
-import { useGetBusinessTierUsage } from '@/services/business/hook';
-import { useGetMySubscription } from '@/services/tiers/hook';
+import { useBusinessCapabilities } from '@/hooks/use-business-capabilities';
 import { Reward, BusinessReward, CreateBusinessRewardDto, RewardStatus } from '@/services/business-reward/types';
 import { buildBusinessRewardPayload } from '@/services/business-reward/payload';
 import {
@@ -82,7 +82,6 @@ export default function BusinessStampRewardsPage() {
     const [isRewardTypeSelectionOpen, setIsRewardTypeSelectionOpen] = useState(false);
     const [isCreatePointRewardModalOpen, setIsCreatePointRewardModalOpen] = useState(false);
     const [isCreateStampRewardModalOpen, setIsCreateStampRewardModalOpen] = useState(false);
-    const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
     const [isTierLimitModalOpen, setIsTierLimitModalOpen] = useState(false);
 
     // Auto-open claim reward modal from query param
@@ -94,6 +93,7 @@ export default function BusinessStampRewardsPage() {
     }, []);
     const [tierLimitMessage, setTierLimitMessage] = useState('');
     const [editingReward, setEditingReward] = useState<Reward | null>(null);
+    const [selectedTemplate, setSelectedTemplate] = useState<Reward | null>(null);
     const [editingBusinessRewardId, setEditingBusinessRewardId] = useState<string | null>(null);
     const [creationModes, setCreationModes] = useState<('point' | 'stamp')[]>(['point']);
 
@@ -106,11 +106,14 @@ export default function BusinessStampRewardsPage() {
     const { data: pointRewardsData, isLoading: isLoadingPointRewards, refetch: refetchPointRewards } = useGetBusinessRewards(1, 100);
     const { mutateAsync: createBusinessReward } = useCreateBusinessReward();
     const { mutate: updateBusinessReward } = useUpdateBusinessReward();
+    const { mutateAsync: addBusinessReward } = useAddBusinessReward();
     const { mutate: removeBusinessReward, isPending: isDeletingReward } = useRemoveBusinessReward();
-    const { data: tierUsageData } = useGetBusinessTierUsage();
-    const { data: subscription } = useGetMySubscription();
-
-    const plan = (subscription?.tier?.name || 'starter').toLowerCase();
+    const {
+        isLoading: isLoadingCapabilities,
+        canCreateRewardFromScratch,
+        canUpdateReward,
+        planLabel,
+    } = useBusinessCapabilities();
 
     const pointRewards = pointRewardsData?.data || [];
 
@@ -302,6 +305,14 @@ export default function BusinessStampRewardsPage() {
 
     // Handlers for point rewards
     const handleEditPointReward = useCallback((businessReward: BusinessReward) => {
+        if (!canUpdateReward) {
+            setTierLimitMessage(
+                `Updating rewards isn't included in ${planLabel}. Upgrade your plan to edit rewards.`,
+            );
+            setIsTierLimitModalOpen(true);
+            return;
+        }
+        setSelectedTemplate(null);
         setEditingBusinessRewardId(businessReward.id);
         const mergedReward: Reward = {
             ...businessReward.reward,
@@ -372,7 +383,7 @@ export default function BusinessStampRewardsPage() {
 
         setCreationModes(modes);
         setIsCreatePointRewardModalOpen(true);
-    }, []);
+    }, [canUpdateReward, planLabel]);
 
     const handleDeletePointReward = useCallback((businessReward: BusinessReward) => {
         setPointRewardToDelete(businessReward);
@@ -404,17 +415,21 @@ export default function BusinessStampRewardsPage() {
 
     const handleCreateFromScratch = useCallback(() => {
         setIsClaimModalOpen(false);
-        if (plan === 'white-label') {
+        if (canCreateRewardFromScratch) {
             setIsRewardTypeSelectionOpen(true);
         } else {
-            setIsUpgradeModalOpen(true);
+            setTierLimitMessage(
+                `Creating rewards from scratch isn't included in ${planLabel}. Upgrade your plan to unlock custom rewards, or add a template reward instead.`,
+            );
+            setIsTierLimitModalOpen(true);
         }
-    }, []);
+    }, [canCreateRewardFromScratch, planLabel]);
 
     const handleContinueRewardCreation = useCallback((modes: ('point' | 'stamp')[]) => {
         setIsRewardTypeSelectionOpen(false);
         setCreationModes(modes);
         setEditingReward(null);
+        setSelectedTemplate(null);
         setEditingBusinessRewardId(null);
         setIsCreatePointRewardModalOpen(true);
     }, []);
@@ -427,6 +442,7 @@ export default function BusinessStampRewardsPage() {
     const handleSelectTemplate = useCallback((reward: Reward) => {
         setIsClaimModalOpen(false);
         setEditingReward(reward);
+        setSelectedTemplate(reward);
 
         // Determine modes based on reward properties
         const modes: ('point' | 'stamp')[] = [];
@@ -443,6 +459,28 @@ export default function BusinessStampRewardsPage() {
 
     const handleSavePointReward = useCallback(async (rewardData: Reward): Promise<void> => {
         return new Promise((resolve, reject) => {
+            if (editingBusinessRewardId && !canUpdateReward) {
+                setTierLimitMessage(
+                    `Updating rewards isn't included in ${planLabel}. Upgrade your plan to edit rewards.`,
+                );
+                setIsTierLimitModalOpen(true);
+                setIsCreatePointRewardModalOpen(false);
+                reject(new Error('Reward updates are not included in the current plan'));
+                return;
+            }
+            if (
+                !editingBusinessRewardId &&
+                !selectedTemplate &&
+                !canCreateRewardFromScratch
+            ) {
+                setTierLimitMessage(
+                    `Creating rewards from scratch isn't included in ${planLabel}. Upgrade your plan to unlock custom rewards, or add a template reward instead.`,
+                );
+                setIsTierLimitModalOpen(true);
+                setIsCreatePointRewardModalOpen(false);
+                reject(new Error('Reward creation from scratch is not included in the current plan'));
+                return;
+            }
             if (editingBusinessRewardId) {
                 // Update existing reward
                 updateBusinessReward({
@@ -461,7 +499,11 @@ export default function BusinessStampRewardsPage() {
                         const axiosError = error as AxiosError<{ message: string }>;
                         const errorMessage = axiosError?.response?.data?.message || 'Failed to update reward';
 
-                        if (errorMessage.includes("Points required cannot exceed the maximum points set by admin")) {
+                        if (
+                            errorMessage.includes("Points required cannot exceed the maximum points set by admin") ||
+                            errorMessage.includes('does not allow') ||
+                            errorMessage.includes('has reached')
+                        ) {
                             setTierLimitMessage(errorMessage);
                             setIsTierLimitModalOpen(true);
                         } else {
@@ -470,8 +512,37 @@ export default function BusinessStampRewardsPage() {
                         reject(error);
                     }
                 });
+            } else if (selectedTemplate) {
+                // Add an admin template reward to the business
+                const payload: CreateBusinessRewardDto = buildBusinessRewardPayload(rewardData, {
+                    status: RewardStatus.ACTIVE,
+                });
+
+                addBusinessReward({ rewardId: selectedTemplate.id, payload }).then(() => {
+                    toast.success('Reward added successfully');
+                    setIsCreatePointRewardModalOpen(false);
+                    setSelectedTemplate(null);
+                    refetchPointRewards();
+                    resolve();
+                }).catch((error) => {
+                    console.error("Error adding reward:", error);
+                    const axiosError = error as AxiosError<{ message: string }>;
+                    const errorMessage = axiosError?.response?.data?.message || 'Failed to add reward';
+
+                    if (
+                        errorMessage.includes("Points required cannot exceed the maximum points set by admin") ||
+                        errorMessage.includes('does not allow') ||
+                        errorMessage.includes('has reached')
+                    ) {
+                        setTierLimitMessage(errorMessage);
+                        setIsTierLimitModalOpen(true);
+                    } else {
+                        toast.error(errorMessage);
+                    }
+                    reject(error);
+                });
             } else {
-                // Create new reward
+                // Create new reward from scratch
                 const payload: CreateBusinessRewardDto = buildBusinessRewardPayload(rewardData, {
                     status: RewardStatus.ACTIVE,
                     includeExpiry: true,
@@ -487,7 +558,11 @@ export default function BusinessStampRewardsPage() {
                     const axiosError = error as AxiosError<{ message: string }>;
                     const errorMessage = axiosError?.response?.data?.message || 'Failed to create reward';
 
-                    if (errorMessage.includes("Points required cannot exceed the maximum points set by admin")) {
+                    if (
+                        errorMessage.includes("Points required cannot exceed the maximum points set by admin") ||
+                        errorMessage.includes('does not allow') ||
+                        errorMessage.includes('has reached')
+                    ) {
                         setTierLimitMessage(errorMessage);
                         setIsTierLimitModalOpen(true);
                     } else {
@@ -497,7 +572,17 @@ export default function BusinessStampRewardsPage() {
                 });
             }
         });
-    }, [editingBusinessRewardId, updateBusinessReward, createBusinessReward, refetchPointRewards]);
+    }, [
+        editingBusinessRewardId,
+        selectedTemplate,
+        updateBusinessReward,
+        createBusinessReward,
+        addBusinessReward,
+        refetchPointRewards,
+        canUpdateReward,
+        canCreateRewardFromScratch,
+        planLabel,
+    ]);
 
     const handleStampRewardSuccess = useCallback(() => {
         refetchPointRewards();
@@ -546,6 +631,38 @@ export default function BusinessStampRewardsPage() {
                         </Button>
                     </div>
                 </div>
+
+                {/* Capability notices */}
+                {!isLoadingCapabilities && (!canUpdateReward || !canCreateRewardFromScratch) && (
+                    <div className="space-y-3">
+                        {!canCreateRewardFromScratch && (
+                            <PlanLimitNotice
+                                tone="blue"
+                                title="Creating rewards from scratch is locked"
+                                description={
+                                    <>
+                                        <strong>{planLabel}</strong> doesn&apos;t include creating
+                                        new rewards from scratch. You can still add rewards from
+                                        the admin catalogue, or upgrade to unlock custom rewards.
+                                    </>
+                                }
+                            />
+                        )}
+                        {!canUpdateReward && (
+                            <PlanLimitNotice
+                                tone="blue"
+                                title="Editing rewards is locked"
+                                description={
+                                    <>
+                                        <strong>{planLabel}</strong> doesn&apos;t include updating
+                                        rewards. You can still add template rewards and remove
+                                        rewards you no longer need, or upgrade to edit rewards.
+                                    </>
+                                }
+                            />
+                        )}
+                    </div>
+                )}
 
                 {/* Stats Cards */}
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-4">
@@ -932,6 +1049,7 @@ export default function BusinessStampRewardsPage() {
                 onClose={() => {
                     setIsCreatePointRewardModalOpen(false);
                     setEditingReward(null);
+                    setSelectedTemplate(null);
                     setEditingBusinessRewardId(null);
                 }}
                 reward={editingReward}
@@ -950,12 +1068,6 @@ export default function BusinessStampRewardsPage() {
                     // Also refresh point rewards just in case
                     refetchPointRewards();
                 }}
-            />
-
-            {/* Upgrade Plan Modal */}
-            <UpgradePlanModal
-                isOpen={isUpgradeModalOpen}
-                onClose={() => setIsUpgradeModalOpen(false)}
             />
 
             {/* Tier Limit Modal */}

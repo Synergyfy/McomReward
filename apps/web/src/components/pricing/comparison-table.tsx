@@ -77,6 +77,7 @@ export default function ComparisonTable({ activeTab = "standard" }: ComparisonTa
       case "Edit Admin Campaigns":
         return !!flags?.canEditAdminTemplates
       case "Create Rewards from Scratch":
+        return !!flags?.canCreateRewardFromScratch
       case "Create Campaigns from Scratch":
         return !!flags?.canCreateCampaignFromScratch
       case "Advanced Analytics":

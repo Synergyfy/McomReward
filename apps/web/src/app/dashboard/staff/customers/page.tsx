@@ -44,7 +44,7 @@ export default function CustomersPage() {
                 <form onSubmit={handleSearch} className="flex flex-col sm:flex-row gap-4">
                     <div className="flex-1">
                         <Input
-                            placeholder="Enter participant email or unique code..."
+                            placeholder="Enter participant email, unique code, or phone..."
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                             className="w-full"
@@ -120,7 +120,7 @@ export default function CustomersPage() {
                             <AlertCircle className="h-10 w-10 text-gray-400 mb-3" />
                             <h4 className="text-lg font-medium text-gray-900">No campaigns found</h4>
                             <p className="text-gray-500 max-w-md">
-                                No active campaigns found for this participant within your business. Please check the email or unique code.
+                                No active campaigns found for this participant within your business. Please check the email, unique code, or phone number.
                             </p>
                         </div>
                     )}

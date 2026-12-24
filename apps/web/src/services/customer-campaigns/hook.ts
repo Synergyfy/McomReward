@@ -8,6 +8,7 @@ import {
   ParticipantBalance,
   ClaimCodePayload,
   ClaimCodeResponse,
+  UpdateCustomerNumberResponse,
   RedeemRewardPayload,
   RedeemRewardSelfPayload,
   RedeemRewardResponse,
@@ -197,6 +198,39 @@ export const useClaimCode = () => {
     mutationFn: claimCode,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [PARTICIPANT_BALANCE_QUERY_KEY] });
+      queryClient.invalidateQueries({ queryKey: ['participantGlobalBalance'] });
+      queryClient.invalidateQueries({ queryKey: ['participantHistory'] });
+      queryClient.invalidateQueries({ queryKey: ['participantGlobalHistory'] });
+      queryClient.invalidateQueries({ queryKey: ['myCampaigns'] });
+      queryClient.invalidateQueries({ queryKey: ['isJoined'] });
+    },
+  });
+};
+
+// Update the participant's customer number (UK phone number)
+const updateCustomerNumber = async (
+  phoneNumber: string,
+): Promise<UpdateCustomerNumberResponse> => {
+  const { data } = await api.patch<UpdateCustomerNumberResponse>(
+    '/participant/me/customer-number',
+    { phoneNumber },
+  );
+  return data;
+};
+
+export const useUpdateCustomerNumber = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: updateCustomerNumber,
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['participantProfile'] });
+      queryClient.setQueryData<ParticipantProfileResponse | undefined>(
+        ['participantProfile'],
+        (previous) =>
+          previous
+            ? { ...previous, phoneNumber: data.customerNumber }
+            : previous,
+      );
     },
   });
 };
@@ -319,14 +353,17 @@ export const useGetParticipantGlobalHistory = (page: number = 1, limit: number =
 
 // Get Participant Profile
 const getParticipantProfile = async (): Promise<ParticipantProfileResponse> => {
-  const { data } = await api.get<ParticipantProfileResponse>('/participant/me');
+  const { data } = await api.get<ParticipantProfileResponse>('/participant/me', {
+    _skipAuthRedirect: true,
+  } as InternalAxiosRequestConfig);
   return data;
 };
 
-export const useGetParticipantProfile = () => {
+export const useGetParticipantProfile = (enabled: boolean = true) => {
   return useQuery({
     queryKey: ['participantProfile'],
     queryFn: getParticipantProfile,
+    enabled,
   });
 };
 

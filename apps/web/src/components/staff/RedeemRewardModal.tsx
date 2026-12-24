@@ -140,10 +140,10 @@ export function RedeemRewardModal({ campaignId, reward }: RedeemRewardModalProps
 
             <form onSubmit={handleRedeemSubmit} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="participant-code">Participant Code</Label>
+                <Label htmlFor="participant-code">Participant Code or Customer Number</Label>
                 <Input
                   id="participant-code"
-                  placeholder="e.g., ALICE0001"
+                  placeholder="e.g., ALICE0001 or 07700900123"
                   value={participantCode}
                   onChange={(e) => setParticipantCode(e.target.value)}
                   required

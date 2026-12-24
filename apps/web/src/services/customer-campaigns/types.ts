@@ -165,6 +165,7 @@ export interface ParticipantProfileResponse {
   id: string;
   name: string;
   email: string;
+  phoneNumber?: string | null;
   role: string;
   uniqueCode: string;
   customerBadge?: string;
@@ -204,8 +205,16 @@ export interface ClaimCodePayload {
 }
 
 export interface ClaimCodeResponse {
+  success?: boolean;
+  type?: string;
   message: string;
-  pointsAwarded: number;
+  pointsAwarded?: number;
+  stampsAwarded?: number;
+}
+
+export interface UpdateCustomerNumberResponse {
+  message: string;
+  customerNumber: string;
 }
 
 export interface RedeemRewardPayload {

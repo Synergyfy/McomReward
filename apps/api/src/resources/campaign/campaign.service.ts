@@ -1166,7 +1166,12 @@ export class CampaignService {
       .andWhere("campaign.end_date IS NOT NULL")
       .andWhere("campaign.start_date <= :now", { now })
       .andWhere("campaign.end_date >= :now", { now })
-      .andWhere("businessRewards.remaining_quantity > 1");
+      // Rewards with quantity 0/null are unlimited. Finite rewards remain
+      // visible while they have stock left (remaining_quantity, or quantity
+      // when the remaining counter has not been initialized).
+      .andWhere(
+        "(COALESCE(businessRewards.quantity, 0) = 0 OR COALESCE(businessRewards.remaining_quantity, businessRewards.quantity, 1) > 0)",
+      );
 
     if (query.sectorId) {
       qbBusiness.andWhere("business.sector = :sectorId", {

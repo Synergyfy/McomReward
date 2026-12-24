@@ -35,6 +35,8 @@ import {
 import { toast } from 'sonner';
 import { enableLocalBusinessPreview } from '@/lib/local-business-preview';
 import PlanLimitsCard from '@/components/dashboard/shared/PlanLimitsCard';
+import DashboardPointPackages from '@/components/dashboard/subscription/DashboardPointPackages';
+import DashboardStampPackages from '@/components/dashboard/subscription/DashboardStampPackages';
 
 
 export default function SubscriptionDashboardPage() {
@@ -255,6 +257,29 @@ export default function SubscriptionDashboardPage() {
 
         {/* Current Subscription Status Card */}
         <PlanLimitsCard className="border-0 shadow-sm" />
+
+        {/* Reward balance top-ups */}
+        <section id="top-ups" className="space-y-5">
+          <div>
+            <h2 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight">
+              Top up points &amp; stamps
+            </h2>
+            <p className="text-xs sm:text-sm text-gray-500 mt-1">
+              Running low on balance? Buy add-on point or stamp packages to keep
+              awarding rewards without waiting for next month&apos;s allowance.
+            </p>
+          </div>
+          <div id="point-packages" className="scroll-mt-24">
+            <Card className="border-0 shadow-sm rounded-2xl bg-white p-6">
+              <DashboardPointPackages />
+            </Card>
+          </div>
+          <div id="stamp-packages" className="scroll-mt-24">
+            <Card className="border-0 shadow-sm rounded-2xl bg-white p-6">
+              <DashboardStampPackages />
+            </Card>
+          </div>
+        </section>
 
         <Card className="border-0 shadow-sm rounded-2xl overflow-hidden bg-white">
           <div className="bg-gradient-to-r from-gray-900 via-slate-900 to-gray-800 p-6 text-white">

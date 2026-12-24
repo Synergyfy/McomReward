@@ -14,6 +14,7 @@ export interface CapabilityUsageMetric {
 
 export interface PointsUsageMetric extends CapabilityUsageMetric {
   extraPoints: number;
+  addonPoints: number;
 }
 
 export interface StampsUsageMetric extends CapabilityUsageMetric {

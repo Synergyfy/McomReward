@@ -5,6 +5,9 @@ import {
   PointPackage,
   PointPackageCreateInput,
   PointPackageUpdateInput,
+  StampPackage,
+  StampPackageCreateInput,
+  StampPackageUpdateInput,
   PaginatedResponse,
   PaymentHistorySearchParams,
 } from './types';
@@ -91,6 +94,80 @@ export const useDeletePointPackage = () => {
     mutationFn: deletePointPackage,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [POINT_PACKAGE_QUERY_KEY] });
+    },
+  });
+};
+
+// Stamp Packages (Admin)
+const STAMP_PACKAGE_QUERY_KEY = 'stamp-packages-admin';
+
+const getStampPackages = async (
+  page: number,
+  limit: number,
+): Promise<StampPackage[]> => {
+  const { data } = await api.get<PaginatedResponse<StampPackage>>(
+    '/stamp-packages',
+    { params: { page, limit } },
+  );
+  return data.data;
+};
+
+export const useGetStampPackages = (page: number, limit: number) => {
+  return useQuery<StampPackage[], Error>({
+    queryKey: [STAMP_PACKAGE_QUERY_KEY, page, limit],
+    queryFn: () => getStampPackages(page, limit),
+  });
+};
+
+const createStampPackage = async (
+  packageData: StampPackageCreateInput,
+): Promise<StampPackage> => {
+  const { data } = await api.post('/stamp-packages', packageData);
+  return data;
+};
+
+export const useCreateStampPackage = () => {
+  const queryClient = useQueryClient();
+  return useMutation<StampPackage, Error, StampPackageCreateInput>({
+    mutationFn: createStampPackage,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [STAMP_PACKAGE_QUERY_KEY] });
+    },
+  });
+};
+
+const updateStampPackage = async ({
+  id,
+  ...packageData
+}: StampPackageUpdateInput & { id: string }): Promise<StampPackage> => {
+  const { data } = await api.patch(`/stamp-packages/${id}`, packageData);
+  return data;
+};
+
+export const useUpdateStampPackage = () => {
+  const queryClient = useQueryClient();
+  return useMutation<
+    StampPackage,
+    Error,
+    StampPackageUpdateInput & { id: string }
+  >({
+    mutationFn: updateStampPackage,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [STAMP_PACKAGE_QUERY_KEY] });
+    },
+  });
+};
+
+const deleteStampPackage = async (id: string): Promise<void> => {
+  await api.delete(`/stamp-packages/${id}`);
+};
+
+export const useDeleteStampPackage = () => {
+  const queryClient = useQueryClient();
+  return useMutation<void, Error, string>({
+    mutationFn: deleteStampPackage,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [STAMP_PACKAGE_QUERY_KEY] });
     },
   });
 };

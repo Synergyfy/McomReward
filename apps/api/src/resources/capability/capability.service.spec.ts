@@ -4,6 +4,10 @@ import { CapabilityService, ActionType } from "./capability.service";
 type CreateOptions = {
   subscriptions?: any[];
   accessPass?: any | null;
+  pointTotals?: string[];
+  stampTotals?: string[];
+  pointPackages?: any[];
+  stampPackages?: any[];
 };
 
 function createService(options: CreateOptions = {}) {
@@ -15,6 +19,33 @@ function createService(options: CreateOptions = {}) {
   const campaignService = {
     countActiveCampaigns: jest.fn().mockResolvedValue(0),
     countRewards: jest.fn().mockResolvedValue(0),
+  };
+  const pointTotals = [...(options.pointTotals ?? [])];
+  const stampTotals = [...(options.stampTotals ?? [])];
+  let queryIndex = 0;
+  const pointHistoryRepository = {
+    createQueryBuilder: jest.fn((_entity: unknown, _alias: string) => {
+      const totals = stampTotals.length > 0 ? stampTotals : pointTotals;
+      const total =
+        totals.length > 0 ? totals[queryIndex % totals.length] : "0";
+      queryIndex += 1;
+      const builder = {
+        select: jest.fn(),
+        where: jest.fn(),
+        andWhere: jest.fn(),
+        getRawOne: jest.fn().mockResolvedValue({ total }),
+      };
+      builder.select.mockReturnValue(builder);
+      builder.where.mockReturnValue(builder);
+      builder.andWhere.mockReturnValue(builder);
+      return builder;
+    }),
+  };
+  const businessPointPackageRepository = {
+    find: jest.fn().mockResolvedValue(options.pointPackages ?? []),
+  };
+  const businessStampPackageRepository = {
+    find: jest.fn().mockResolvedValue(options.stampPackages ?? []),
   };
   const businessService = {
     findById: jest.fn().mockResolvedValue({ isSuperBusiness: false }),
@@ -28,13 +59,15 @@ function createService(options: CreateOptions = {}) {
   const service = new CapabilityService(
     planSubscriptionService as any,
     campaignService as any,
-    {} as any,
+    pointHistoryRepository as any,
     { count: jest.fn() } as any,
+    businessPointPackageRepository as any,
+    businessStampPackageRepository as any,
     businessService as any,
     accessPassService as any,
   );
 
-  return { service };
+  return { service, pointHistoryRepository };
 }
 
 const planWithConfig = (configuration: any) => ({
@@ -53,7 +86,9 @@ describe("CapabilityService access pass entitlements", () => {
   it("enforces feature flags from an access pass when there is no plan", async () => {
     const { service } = createService({
       accessPass: {
-        configuration: { featureFlags: { hasAccessToAdvancedAnalytics: false } },
+        configuration: {
+          featureFlags: { hasAccessToAdvancedAnalytics: false },
+        },
       },
     });
 
@@ -71,7 +106,9 @@ describe("CapabilityService access pass entitlements", () => {
         }),
       ],
       accessPass: {
-        configuration: { featureFlags: { hasAccessToAdvancedAnalytics: false } },
+        configuration: {
+          featureFlags: { hasAccessToAdvancedAnalytics: false },
+        },
       },
     });
 
@@ -90,7 +127,9 @@ describe("CapabilityService access pass entitlements", () => {
         }),
       ],
       accessPass: {
-        configuration: { featureFlags: { hasAccessToAdvancedAnalytics: false } },
+        configuration: {
+          featureFlags: { hasAccessToAdvancedAnalytics: false },
+        },
       },
     });
 
@@ -126,5 +165,54 @@ describe("CapabilityService reward quotas", () => {
     await expect(
       (service as any).checkRewardLimit("campaign-1", config),
     ).resolves.toBeUndefined();
+  });
+});
+
+describe("CapabilityService monthly allowance with add-on packages", () => {
+  it("allows awarding points from purchased point packages after allowance is used", async () => {
+    const { service } = createService({
+      pointTotals: ["1000"],
+      pointPackages: [
+        { remaining_points: 300, status: "ACTIVE" },
+        { remaining_points: 200, status: "ACTIVE" },
+      ],
+    });
+    const config: any = { quotas: { monthlyPointsAllowance: 1000 } };
+
+    await expect(
+      (service as any).checkMonthlyPointsAllowance("business-1", config, 500),
+    ).resolves.toBeUndefined();
+    await expect(
+      (service as any).checkMonthlyPointsAllowance("business-1", config, 501),
+    ).rejects.toThrow(ForbiddenException);
+  });
+
+  it("rejects points when both monthly allowance and add-ons are exhausted", async () => {
+    const { service } = createService({
+      pointTotals: ["1000"],
+      pointPackages: [],
+    });
+    const config: any = { quotas: { monthlyPointsAllowance: 1000 } };
+
+    await expect(
+      (service as any).checkMonthlyPointsAllowance("business-1", config, 1),
+    ).rejects.toThrow(ForbiddenException);
+  });
+
+  it("counts stamp package balance and already-spent package stamps", async () => {
+    const { service } = createService({
+      // allowance 100, 105 awarded total, 10 covered by packages => 95 used
+      // 5 plan stamps + 50 package stamps = 55 available
+      stampTotals: ["105", "10"],
+      stampPackages: [{ remaining_stamps: 50, status: "ACTIVE" }],
+    });
+    const config: any = { quotas: { monthlyStampsAllowance: 100 } };
+
+    await expect(
+      (service as any).checkMonthlyStampsAllowance("business-1", config, 55),
+    ).resolves.toBeUndefined();
+    await expect(
+      (service as any).checkMonthlyStampsAllowance("business-1", config, 56),
+    ).rejects.toThrow(ForbiddenException);
   });
 });

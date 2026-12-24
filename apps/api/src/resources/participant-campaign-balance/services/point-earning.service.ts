@@ -2,8 +2,6 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
-  UnauthorizedException,
-  ForbiddenException,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Repository, MoreThan, EntityManager } from "typeorm";
@@ -172,19 +170,21 @@ export class PointEarningService {
         { points },
       );
 
-      let monthlyAllowance = 0;
-      try {
-        const effectiveConfiguration =
-          await this.capabilityService?.getEffectiveConfiguration?.(
-            business.id,
-          );
-        monthlyAllowance =
-          effectiveConfiguration?.quotas?.monthlyPointsAllowance ?? 0;
-      } catch {
-        monthlyAllowance = 0;
+      let monthlyAllowance = -1;
+      if (!business.isSuperBusiness) {
+        try {
+          const effectiveConfiguration =
+            await this.capabilityService?.getEffectiveConfiguration?.(
+              business.id,
+            );
+          monthlyAllowance =
+            effectiveConfiguration?.quotas?.monthlyPointsAllowance ?? 0;
+        } catch {
+          monthlyAllowance = 0;
+        }
       }
 
-      if (monthlyAllowance > 0) {
+      if (points > 0 && monthlyAllowance !== -1) {
         const startOfMonth = new Date();
         startOfMonth.setDate(1);
         startOfMonth.setHours(0, 0, 0, 0);
@@ -207,58 +207,57 @@ export class PointEarningService {
           pointsUsedResult && pointsUsedResult.total
             ? Number(pointsUsedResult.total)
             : 0;
+        const effectiveAllowance = Math.max(
+          0,
+          monthlyAllowance + (business.extraPoints || 0),
+        );
         const remainingMonthlyAllowance = Math.max(
           0,
-          monthlyAllowance - pointsUsed,
+          effectiveAllowance - pointsUsed,
         );
 
-        const usageRatioBefore = pointsUsed / monthlyAllowance;
-        const usageRatioAfter = (pointsUsed + points) / monthlyAllowance;
-        if (usageRatioBefore < 0.8 && usageRatioAfter >= 0.8) {
-          notificationsToSend.push(async () => {
-            try {
-              await this.notificationService.create(
-                "Point Allowance Warning",
-                `You have used over 80 % of your monthly point allowance(${Math.round(usageRatioAfter * 100)} %).`,
-                NotificationType.ALLOWANCE_WARNING,
-                NotificationRecipientType.BUSINESS,
-                business.id,
-              );
+        if (monthlyAllowance > 0) {
+          const usageRatioBefore = pointsUsed / monthlyAllowance;
+          const usageRatioAfter = (pointsUsed + points) / monthlyAllowance;
+          if (usageRatioBefore < 0.8 && usageRatioAfter >= 0.8) {
+            notificationsToSend.push(async () => {
+              try {
+                await this.notificationService.create(
+                  "Point Allowance Warning",
+                  `You have used over 80 % of your monthly point allowance(${Math.round(usageRatioAfter * 100)} %).`,
+                  NotificationType.ALLOWANCE_WARNING,
+                  NotificationRecipientType.BUSINESS,
+                  business.id,
+                );
 
-              await this.mailService.sendBusinessActivityEmail(
-                business.email,
-                "ALLOWANCE_WARNING",
-                0,
-                "System",
-                "System",
-                "N/A",
-                `You have used over 80 % of your monthly point allowance.`,
-              );
-            } catch (e) {
-              console.error("Failed to send allowance warning:", e);
-            }
-          });
-        }
-
-        let pointsToDeduct = points;
-        if (remainingMonthlyAllowance >= pointsToDeduct) {
-          pointsToDeduct = 0;
-        } else {
-          pointsToDeduct -= remainingMonthlyAllowance;
-        }
-
-        if (pointsToDeduct > 0) {
-          const totalLegacyLimit =
-            monthlyAllowance + (business.extraPoints || 0);
-          const legacyDeficit = pointsUsed + points - totalLegacyLimit;
-
-          if (legacyDeficit > 0) {
-            await this.pointPackageService.deductPoints(
-              business.id,
-              legacyDeficit,
-              manager,
-            );
+                await this.mailService.sendBusinessActivityEmail(
+                  business.email,
+                  "ALLOWANCE_WARNING",
+                  0,
+                  "System",
+                  "System",
+                  "N/A",
+                  `You have used over 80 % of your monthly point allowance.`,
+                );
+              } catch (e) {
+                console.error("Failed to send allowance warning:", e);
+              }
+            });
           }
+        }
+
+        // Use the plan's monthly allowance first, then draw any deficit from
+        // purchased add-on point packages.
+        const pointsFromPackages = Math.max(
+          0,
+          points - remainingMonthlyAllowance,
+        );
+        if (pointsFromPackages > 0) {
+          await this.pointPackageService.deductPoints(
+            business.id,
+            pointsFromPackages,
+            manager,
+          );
         }
       }
 
@@ -271,16 +270,6 @@ export class PointEarningService {
       }
 
       if (points > 0) {
-        if (
-          activeCampaign.regular_points_threshold !== null &&
-          activeCampaign.total_points_earned + points >
-            activeCampaign.regular_points_threshold
-        ) {
-          throw new BadRequestException(
-            "Campaign regular points threshold reached.",
-          );
-        }
-
         const whereCondition: any = {
           participant: { id: recipientId },
           businessCampaign: { id: campaignId },
@@ -496,26 +485,88 @@ export class PointEarningService {
         );
       }
 
-      try {
-        await this.capabilityService.checkPermission(
-          business.id,
-          ActionType.AWARD_STAMPS,
-          { stamps },
+      await this.capabilityService.checkPermission(
+        business.id,
+        ActionType.AWARD_STAMPS,
+        { stamps },
+      );
+
+      let monthlyAllowance = -1;
+      if (!business.isSuperBusiness) {
+        try {
+          const effectiveConfiguration =
+            await this.capabilityService?.getEffectiveConfiguration?.(
+              business.id,
+            );
+          monthlyAllowance =
+            effectiveConfiguration?.quotas?.monthlyStampsAllowance ?? 0;
+        } catch {
+          monthlyAllowance = 0;
+        }
+      }
+
+      if (stamps > 0 && monthlyAllowance !== -1) {
+        const startOfMonth = new Date();
+        startOfMonth.setDate(1);
+        startOfMonth.setHours(0, 0, 0, 0);
+
+        const [stampsAwardedResult, stampsSpentResult] = await Promise.all([
+          manager
+            .createQueryBuilder(PointHistory, "pointHistory")
+            .where("pointHistory.business_id = :businessId", {
+              businessId: business.id,
+            })
+            .andWhere("pointHistory.created_at >= :startOfMonth", {
+              startOfMonth,
+            })
+            .andWhere("pointHistory.type = :type", {
+              type: PointHistoryType.STAMP_EARN,
+            })
+            .select("SUM(pointHistory.stamps)", "total")
+            .getRawOne(),
+          manager
+            .createQueryBuilder(PointHistory, "pointHistory")
+            .where("pointHistory.business_id = :businessId", {
+              businessId: business.id,
+            })
+            .andWhere("pointHistory.created_at >= :startOfMonth", {
+              startOfMonth,
+            })
+            .andWhere("pointHistory.type = :type", {
+              type: PointHistoryType.BUSINESS_STAMP_SPENT,
+            })
+            .select("SUM(pointHistory.stamps)", "total")
+            .getRawOne(),
+        ]);
+
+        const stampsAwarded = stampsAwardedResult?.total
+          ? Number(stampsAwardedResult.total)
+          : 0;
+        const packageStampsSpent = stampsSpentResult?.total
+          ? Number(stampsSpentResult.total)
+          : 0;
+        const allowanceUsed = Math.max(0, stampsAwarded - packageStampsSpent);
+        const remainingMonthlyAllowance = Math.max(
+          0,
+          monthlyAllowance - allowanceUsed,
         );
-      } catch (e) {
-        if (e instanceof ForbiddenException) {
+        const stampsFromPackages = Math.max(
+          0,
+          stamps - remainingMonthlyAllowance,
+        );
+
+        if (stampsFromPackages > 0) {
           await this.stampPackageService.deductStamps(
             business.id,
-            stamps,
+            stampsFromPackages,
             manager,
             {
               participantId: participant.id,
-              campaignId: campaignId,
+              businessCampaignId: businessCampaign.id,
+              campaignId: businessCampaign.campaign?.id,
               description: sourceDescription || "Stamps Awarded (Package)",
             },
           );
-        } else {
-          throw e;
         }
       }
 

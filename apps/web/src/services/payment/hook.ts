@@ -68,8 +68,11 @@ export const useConfirmPointPackagePurchase = () => {
     onSuccess: () => {
       // Invalidate queries that show user's purchased packages or point balance
       queryClient.invalidateQueries({ queryKey: [PAYMENT_QUERY_KEY, 'myPackages'] });
-      // Potentially invalidate user's wallet/balance query if one exists
-      // queryClient.invalidateQueries({ queryKey: ['userWallet'] });
+      queryClient.invalidateQueries({ queryKey: ['pointPackageBalance'] });
+      queryClient.invalidateQueries({ queryKey: ['businessCapabilities'] });
+      queryClient.invalidateQueries({ queryKey: ['businessTierUsage'] });
+      queryClient.invalidateQueries({ queryKey: ['businessMonthlyBalance'] });
+      queryClient.invalidateQueries({ queryKey: ['point-packages'] });
     },
   });
 };

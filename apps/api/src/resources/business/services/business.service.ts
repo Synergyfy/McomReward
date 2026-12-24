@@ -14,6 +14,10 @@ import {
   ReferralStatus,
 } from "../../referral/entities/referral.entity";
 import { BusinessCampaign } from "../../campaign/entities/business-campaign.entity";
+import {
+  BusinessPointPackage,
+  BusinessPointPackageStatus,
+} from "../../point-package/entities/business-point-package.entity";
 import { Staff } from "../../staff/entities/staff.entity";
 import { Network } from "../../network/entities/network.entity";
 import {
@@ -106,6 +110,8 @@ export class BusinessService {
     private readonly mailService: MailService,
     private readonly walletService: WalletService,
     private readonly stampPackageService: StampPackageService,
+    @InjectRepository(BusinessPointPackage)
+    private readonly businessPointPackageRepository: Repository<BusinessPointPackage>,
     private readonly provisionService: ProvisionService,
     private readonly planSubscriptionService: PlanSubscriptionService,
     private readonly mcomCentralService: McomCentralService,
@@ -593,8 +599,7 @@ export class BusinessService {
         };
       }
 
-      const accessPass =
-        await this.accessPassService.findActiveForBusiness(id);
+      const accessPass = await this.accessPassService.findActiveForBusiness(id);
       if (accessPass) {
         return {
           tier: accessPass.planName,
@@ -625,8 +630,7 @@ export class BusinessService {
       };
     }
 
-    const accessPass =
-      await this.accessPassService.findActiveForBusiness(id);
+    const accessPass = await this.accessPassService.findActiveForBusiness(id);
     if (accessPass) {
       return {
         tier: accessPass.planName,
@@ -658,6 +662,23 @@ export class BusinessService {
     return this.paymentHistoryService.findByBusiness(id);
   }
 
+  private async getAggregatePointPackageBalance(
+    businessId: string,
+  ): Promise<{ total_balance: number }> {
+    const packages = await this.businessPointPackageRepository.find({
+      where: {
+        business: { id: businessId },
+        status: BusinessPointPackageStatus.ACTIVE,
+      },
+    });
+    return {
+      total_balance: packages.reduce(
+        (total, pkg) => total + Number(pkg.remaining_points || 0),
+        0,
+      ),
+    };
+  }
+
   async getMonthlyPointBalance(businessId: string) {
     const business = await this.findById(businessId);
     const [subscriptions, accessPass] = await Promise.all([
@@ -668,8 +689,7 @@ export class BusinessService {
       subscriptions,
       accessPass,
     );
-    const hasEntitlement =
-      subscriptions.length > 0 || Boolean(accessPass);
+    const hasEntitlement = subscriptions.length > 0 || Boolean(accessPass);
     const monthlyAllowance = business?.isSuperBusiness
       ? -1
       : hasEntitlement
@@ -777,7 +797,9 @@ export class BusinessService {
       ) ??
       subscriptions[0] ??
       null;
-    const rewardsPackage = activeSub ? null : await this.getCentralPackage(businessId);
+    const rewardsPackage = activeSub
+      ? null
+      : await this.getCentralPackage(businessId);
     const { configuration } = resolveEffectiveEntitlementConfiguration(
       subscriptions,
       accessPass,
@@ -1111,6 +1133,7 @@ export class BusinessService {
       stampsAwarded,
       packageStampsSpent,
       packageBalance,
+      pointPackageBalance,
     ] = await Promise.all([
       this.businessCampaignRepository.count({
         where: {
@@ -1146,12 +1169,10 @@ export class BusinessService {
         })
         .then((value) => value || 0),
       this.stampPackageService.getAggregateBalance(businessId),
+      this.getAggregatePointPackageBalance(businessId),
     ]);
 
-    const toMetric = (
-      limit: number,
-      used: number,
-    ): CapabilityUsageMetric => ({
+    const toMetric = (limit: number, used: number): CapabilityUsageMetric => ({
       limit,
       used,
       remaining: limit === -1 ? -1 : Math.max(0, limit - used),
@@ -1160,6 +1181,7 @@ export class BusinessService {
 
     const pointsLimit = quotas.monthlyPointsAllowance;
     const extraPoints = business.extraPoints || 0;
+    const addonPoints = pointPackageBalance?.total_balance || 0;
     const stampAllowanceUsed = Math.max(0, stampsAwarded - packageStampsSpent);
     const stampsLimit = quotas.monthlyStampsAllowance;
     const extraStamps = packageBalance?.total_balance || 0;
@@ -1211,8 +1233,10 @@ export class BusinessService {
           remaining:
             pointsLimit === -1
               ? -1
-              : Math.max(0, pointsLimit + extraPoints - pointsAwarded),
+              : Math.max(0, pointsLimit + extraPoints - pointsAwarded) +
+                addonPoints,
           extraPoints,
+          addonPoints,
         },
         monthlyStamps: {
           ...toMetric(stampsLimit, stampAllowanceUsed),

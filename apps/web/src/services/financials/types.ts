@@ -232,6 +232,7 @@ export interface PointPackage {
   }>;
   accessPasses?: Array<{ id: string; name: string; durationDays?: number }>;
   isActive: boolean;
+  is_active?: boolean;
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
@@ -259,4 +260,41 @@ export interface PointPackageUpdateInput {
   plan_variant_ids?: string[]; // Preferred variant-level targeting
   access_pass_ids?: string[]; // Access pass targeting
   is_active?: boolean; // Keep snake_case for API input
+}
+
+export interface StampPackage {
+  id: string;
+  name: string;
+  stamps: number;
+  price: number;
+  is_active: boolean;
+  plans?: Array<{ id: string; name: string; slug?: string }>;
+  planVariants?: Array<{
+    id: string;
+    plan?: { id: string; name: string; slug?: string };
+    tierLevel?: { id: string; name: string; sortOrder?: number };
+  }>;
+  accessPasses?: Array<{ id: string; name: string; durationDays?: number }>;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface StampPackageCreateInput {
+  name: string;
+  stamps: number;
+  price: number;
+  is_active?: boolean;
+  plan_ids?: string[];
+  plan_variant_ids?: string[];
+  access_pass_ids?: string[];
+}
+
+export interface StampPackageUpdateInput {
+  name?: string;
+  stamps?: number;
+  price?: number;
+  is_active?: boolean;
+  plan_ids?: string[];
+  plan_variant_ids?: string[];
+  access_pass_ids?: string[];
 }

@@ -1,6 +1,7 @@
 import { Module, forwardRef } from "@nestjs/common";
 import { TypeOrmModule } from "@nestjs/typeorm";
 import { Business } from "./entities/business.entity";
+import { BusinessPointPackage } from "../point-package/entities/business-point-package.entity";
 import { Referral } from "../referral/entities/referral.entity";
 import { PointHistory } from "../participant-campaign-balance/entities/point-history.entity";
 import { BusinessCampaign } from "../campaign/entities/business-campaign.entity";
@@ -33,6 +34,7 @@ import { AccessPassModule } from "../access-passes/access-pass.module";
   imports: [
     TypeOrmModule.forFeature([
       Business,
+      BusinessPointPackage,
       Referral,
       PointHistory,
       BusinessCampaign,

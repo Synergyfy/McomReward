@@ -9,7 +9,18 @@ import { ApiProperty } from "@nestjs/swagger";
 
 export class UpdateStaffDto {
   @ApiProperty({
-    description: "The first name of the staff member.",
+    description:
+      "The full name of the staff member. Staff are local to the business and are not MCOM Central users.",
+    required: false,
+    example: "John Doe",
+  })
+  @IsString()
+  @IsOptional()
+  name?: string;
+
+  @ApiProperty({
+    description:
+      "The first name of the staff member. Optional legacy field; prefer name.",
     required: false,
     example: "John",
   })

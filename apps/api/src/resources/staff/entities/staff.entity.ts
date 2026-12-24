@@ -1,11 +1,4 @@
-import {
-  Entity,
-  Column,
-  ManyToOne,
-  OneToMany,
-  BeforeInsert,
-  BeforeUpdate,
-} from "typeorm";
+import { Entity, Column, ManyToOne, BeforeInsert, BeforeUpdate } from "typeorm";
 import { AbstractBaseEntity } from "../../../database/entities/base.entity";
 import { Business } from "../../business/entities/business.entity";
 import { Role } from "../../../common/role.enum";
@@ -24,8 +17,8 @@ export class Staff extends AbstractBaseEntity {
   @BeforeInsert()
   @BeforeUpdate()
   updateName() {
-    if (this.firstName || this.lastName) {
-      this.name = `${this.firstName || ""} ${this.lastName || ""} `.trim();
+    if (!this.name && (this.firstName || this.lastName)) {
+      this.name = `${this.firstName || ""} ${this.lastName || ""}`.trim();
     }
   }
 

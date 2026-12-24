@@ -7,7 +7,7 @@ export interface ScanParticipantPayload {
   stamps?: number;
   type: TransactionType;
   rewardId?: string;
-  redemptionMethod?: 'points' | 'stamps';
+  redemptionMethod?: 'points' | 'stamps' | 'auto';
   idempotencyKey?: string;
 }
 

@@ -9,9 +9,20 @@ import { PlusCircle, Landmark, TrendingUp, ChevronLeft, ChevronRight, Search, Fi
 import { FeedbackDialog } from '@/components/ui/feedback-dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Bar, BarChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, Legend } from 'recharts';
-import { useGetPaymentHistory, useGetPointPackages, useDeletePointPackage } from '@/services/financials';
-import { PaymentHistoryItem, PointPackage } from '@/services/financials/types';
+import {
+  useGetPaymentHistory,
+  useGetPointPackages,
+  useDeletePointPackage,
+  useGetStampPackages,
+  useDeleteStampPackage,
+} from '@/services/financials';
+import {
+  PaymentHistoryItem,
+  PointPackage,
+  StampPackage,
+} from '@/services/financials/types';
 import { AddEditPointPackageModal } from '@/components/admin/financials/AddEditPointPackageModal';
+import { AddEditStampPackageModal } from '@/components/admin/financials/AddEditStampPackageModal';
 import { formatTargetAudienceLabels } from '@/lib/plan-variants';
 import { useDebounce } from '@/hooks/use-debounce';
 import { Input } from '@/components/ui/input';
@@ -69,6 +80,8 @@ export default function FinancialsPage() {
 
   const { data: pointPackages, isLoading: isLoadingPointPackages, error: pointPackagesError } = useGetPointPackages(1, 10);
   const deletePointPackageMutation = useDeletePointPackage();
+  const { data: stampPackages, isLoading: isLoadingStampPackages, error: stampPackagesError } = useGetStampPackages(1, 10);
+  const deleteStampPackageMutation = useDeleteStampPackage();
 
   const handleFilterChange = (key: keyof PaymentHistorySearchParams, value: any) => {
     setPaymentFilters(prev => ({ ...prev, [key]: value, page: 1 }));
@@ -129,6 +142,32 @@ export default function FinancialsPage() {
       handleShowFeedback("Package Deleted", `Point Package ${packageId} has been deleted.`);
     } catch (error) {
       handleShowFeedback("Error", `There was an error deleting package ${packageId}.`, 'OK');
+    }
+  };
+
+  // State for Add/Edit Stamp Package Modal
+  const [showAddEditStampPackageModal, setShowAddEditStampPackageModal] = useState(false);
+  const [currentEditStampPackage, setCurrentEditStampPackage] = useState<StampPackage | undefined>(undefined);
+
+  const handleAddEditStampPackage = (pkg?: StampPackage) => {
+    setCurrentEditStampPackage(pkg);
+    setShowAddEditStampPackageModal(true);
+  };
+
+  const handleSaveStampPackage = (savedPackage: StampPackage) => {
+    setShowAddEditStampPackageModal(false);
+    handleShowFeedback(
+      currentEditStampPackage ? "Stamp Package Updated" : "Stamp Package Added",
+      `Stamp Package "${savedPackage.name}" has been successfully ${currentEditStampPackage ? 'updated' : 'added'}.`
+    );
+  };
+
+  const handleDeleteStampPackage = async (packageId: string) => {
+    try {
+      await deleteStampPackageMutation.mutateAsync(packageId);
+      handleShowFeedback("Package Deleted", `Stamp Package ${packageId} has been deleted.`);
+    } catch (error) {
+      handleShowFeedback("Error", `There was an error deleting stamp package ${packageId}.`, 'OK');
     }
   };
 
@@ -230,6 +269,7 @@ export default function FinancialsPage() {
           <TabsTrigger value="escrow-management">Escrow Management</TabsTrigger>
           <TabsTrigger value="payout-requests">Payout Requests</TabsTrigger>
           <TabsTrigger value="point-packages">Point Packages</TabsTrigger>
+          <TabsTrigger value="stamp-packages">Stamp Packages</TabsTrigger>
         </TabsList>
 
         {/* Payment History Tab */}
@@ -552,11 +592,70 @@ export default function FinancialsPage() {
                         <TableCell>{pkg.points}</TableCell>
                         <TableCell>£{Number(pkg.price).toFixed(2)}</TableCell>
                         <TableCell>{formatTargetAudienceLabels(pkg.planVariants, pkg.plans, pkg.accessPasses).join(', ') || 'All'}</TableCell>
-                        <TableCell><Badge variant={pkg.isActive ? 'default' : 'secondary'}>{pkg.isActive ? 'Active' : 'Inactive'}</Badge></TableCell>
+                        <TableCell><Badge variant={(pkg.is_active ?? pkg.isActive) ? 'default' : 'secondary'}>{(pkg.is_active ?? pkg.isActive) ? 'Active' : 'Inactive'}</Badge></TableCell>
                         <TableCell className="text-right">
                           <div className="flex justify-end gap-2">
                             <Button size="sm" onClick={() => handleAddEditPointPackage(pkg)}>Edit</Button>
                             <Button size="sm" variant="destructive" onClick={() => handleDeletePointPackage(pkg.id)}>Delete</Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Stamp Packages Tab */}
+        <TabsContent value="stamp-packages">
+          <Card>
+            <CardHeader>
+              <div className="flex justify-between items-center">
+                <CardTitle>Stamp Packages</CardTitle>
+                <Button onClick={() => handleAddEditStampPackage()}><PlusCircle className="mr-2 h-4 w-4" /> Create New Package</Button>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Stamps</TableHead>
+                    <TableHead>Price</TableHead>
+                    <TableHead>Plans, Variants &amp; Access Passes</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {isLoadingStampPackages ? (
+                    <TableRow>
+                      <TableCell colSpan={6}>Loading packages...</TableCell>
+                    </TableRow>
+                  ) : stampPackagesError ? (
+                    <TableRow>
+                      <TableCell colSpan={6}>Error loading packages.</TableCell>
+                    </TableRow>
+                  ) : !stampPackages || stampPackages.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="text-center text-muted-foreground">
+                        No stamp packages found.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    stampPackages.map((pkg: StampPackage) => (
+                      <TableRow key={pkg.id}>
+                        <TableCell>{pkg.name}</TableCell>
+                        <TableCell>{pkg.stamps}</TableCell>
+                        <TableCell>£{Number(pkg.price).toFixed(2)}</TableCell>
+                        <TableCell>{formatTargetAudienceLabels(pkg.planVariants, pkg.plans, pkg.accessPasses).join(', ') || 'All'}</TableCell>
+                        <TableCell><Badge variant={pkg.is_active ? "default" : "secondary"}>{pkg.is_active ? "Active" : "Inactive"}</Badge></TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex justify-end gap-2">
+                            <Button size="sm" onClick={() => handleAddEditStampPackage(pkg)}>Edit</Button>
+                            <Button size="sm" variant="destructive" onClick={() => handleDeleteStampPackage(pkg.id)}>Delete</Button>
                           </div>
                         </TableCell>
                       </TableRow>
@@ -574,6 +673,14 @@ export default function FinancialsPage() {
         onClose={() => setShowAddEditPointPackageModal(false)}
         initialData={currentEditPointPackage}
         onSave={handleSavePointPackage}
+        onShowFeedback={handleShowFeedback}
+      />
+
+      <AddEditStampPackageModal
+        isOpen={showAddEditStampPackageModal}
+        onClose={() => setShowAddEditStampPackageModal(false)}
+        initialData={currentEditStampPackage}
+        onSave={handleSaveStampPackage}
         onShowFeedback={handleShowFeedback}
       />
 

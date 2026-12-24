@@ -104,10 +104,14 @@ export function AwardPointsModal({
     requestedAmount > 0 &&
     !isAllowanceExhausted &&
     !exceedsAllowance;
+  const addonBalance = isStampMode
+    ? (capabilities?.usage?.monthlyStamps?.extraStamps ?? 0)
+    : (capabilities?.usage?.monthlyPoints?.addonPoints ?? 0);
+  const topUpAnchor = isStampMode ? 'stamp-packages' : 'point-packages';
   const allowanceBlockedMessage = isAllowanceExhausted
-    ? `You've used your monthly ${unit.toLowerCase()} allowance (${allowanceUsed}/${allowanceLimit}). Upgrade your plan or wait for next month to award more.`
+    ? `You've used your monthly ${unit.toLowerCase()} allowance (${allowanceUsed}/${allowanceLimit}) and any add-on balance. Upgrade your plan or top up to award more.`
     : exceedsAllowance
-      ? `You only have ${allowanceRemaining} ${unit.toLowerCase()} remaining this month on your current plan.`
+      ? `You only have ${allowanceRemaining} ${unit.toLowerCase()} available this month (plan + add-ons).`
       : null;
   const allowanceProgress =
     hasLimitedAllowance && typeof allowanceLimit === "number" && allowanceLimit > 0
@@ -336,17 +340,21 @@ export function AwardPointsModal({
                   typeof allowanceRemaining === 'number' &&
                   allowanceRemaining >= 0 && (
                     <p className="mt-1.5 text-orange-800/80">
-                      {allowanceRemaining.toLocaleString()} {unit.toLowerCase()} remaining this month on your current plan.
+                      {allowanceRemaining.toLocaleString()} {unit.toLowerCase()} available this month
+                      {addonBalance > 0
+                        ? ` (includes ${addonBalance.toLocaleString()} add-on ${unit.toLowerCase()})`
+                        : ''}
+                      .
                     </p>
                   )}
                 {allowanceBlockedMessage && (
                   <p className="mt-2 rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-red-700">
                     {allowanceBlockedMessage}{' '}
                     <Link
-                      href="/dashboard/subscription"
+                      href={`/dashboard/subscription#${topUpAnchor}`}
                       className="font-semibold underline"
                     >
-                      Upgrade plan
+                      Upgrade or top up
                     </Link>
                   </p>
                 )}

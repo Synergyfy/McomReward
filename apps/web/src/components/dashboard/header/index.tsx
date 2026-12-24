@@ -277,6 +277,13 @@ export default function BusinessHeader({
                         </span>
                       </div>
                     </div>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      onSelect={() => router.push('/dashboard/subscription#point-packages')}
+                    >
+                      <Gift className="h-4 w-4 mr-2 text-purple-600" />
+                      Buy more points
+                    </DropdownMenuItem>
                   </>
                 )}
               </DropdownMenuContent>
@@ -332,6 +339,13 @@ export default function BusinessHeader({
                         </span>
                       </div>
                     </div>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      onSelect={() => router.push('/dashboard/subscription#stamp-packages')}
+                    >
+                      <Star className="h-4 w-4 mr-2 text-blue-600" />
+                      Buy more stamps
+                    </DropdownMenuItem>
                   </>
                 )}
               </DropdownMenuContent>

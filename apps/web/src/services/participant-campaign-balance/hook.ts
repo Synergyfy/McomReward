@@ -30,6 +30,10 @@ export const useScanParticipant = () => {
       queryClient.invalidateQueries({ queryKey: ['campaign-analytics'] });
       queryClient.invalidateQueries({ queryKey: ['businessCapabilities'] });
       queryClient.invalidateQueries({ queryKey: ['businessTierUsage'] });
+      queryClient.invalidateQueries({ queryKey: ['businessMonthlyBalance'] });
+      queryClient.invalidateQueries({ queryKey: ['businessMonthlyStampBalance'] });
+      queryClient.invalidateQueries({ queryKey: ['pointPackageBalance'] });
+      queryClient.invalidateQueries({ queryKey: ['stamp-packages-balance'] });
     },
   });
 };
@@ -60,6 +64,10 @@ export const useDualScan = () => {
       queryClient.invalidateQueries({ queryKey: ['campaign-analytics'] });
       queryClient.invalidateQueries({ queryKey: ['businessCapabilities'] });
       queryClient.invalidateQueries({ queryKey: ['businessTierUsage'] });
+      queryClient.invalidateQueries({ queryKey: ['businessMonthlyBalance'] });
+      queryClient.invalidateQueries({ queryKey: ['businessMonthlyStampBalance'] });
+      queryClient.invalidateQueries({ queryKey: ['pointPackageBalance'] });
+      queryClient.invalidateQueries({ queryKey: ['stamp-packages-balance'] });
     },
   });
 };

@@ -151,6 +151,7 @@ export interface BusinessCapabilityUsageMetric {
 export interface BusinessCapabilityPointsUsage
   extends BusinessCapabilityUsageMetric {
   extraPoints: number;
+  addonPoints?: number;
 }
 
 export interface BusinessCapabilityStampsUsage

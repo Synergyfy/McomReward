@@ -279,8 +279,7 @@ export class StampPackageService implements OnModuleInit {
     page: number,
     limit: number,
   ): Promise<PaginationResult<StampPackage>> {
-    const accessPassPlanIds =
-      await this.getActiveAccessPassPlanIds(businessId);
+    const accessPassPlanIds = await this.getActiveAccessPassPlanIds(businessId);
     const resolved = planTargetId
       ? await this.resolveVariantIdsForPlanOrVariant(planTargetId)
       : { variantIds: [], planId: null };
@@ -351,9 +350,7 @@ export class StampPackageService implements OnModuleInit {
    * Webhook backstop (guide B5): grant the paid package even if the customer
    * closed the tab before the browser confirm request.
    */
-  private async fulfillPaidCheckout(
-    checkout: PaymentCheckout,
-  ): Promise<void> {
+  private async fulfillPaidCheckout(checkout: PaymentCheckout): Promise<void> {
     if (
       checkout.status !== PaymentCheckoutStatus.PAID ||
       !checkout.businessId
@@ -410,6 +407,7 @@ export class StampPackageService implements OnModuleInit {
     context?: {
       participantId?: string;
       campaignId?: string;
+      businessCampaignId?: string;
       rewardId?: string;
       businessRewardId?: string;
       description?: string;
@@ -421,6 +419,7 @@ export class StampPackageService implements OnModuleInit {
         status: BusinessStampPackageStatus.ACTIVE,
       },
       order: { created_at: "ASC" }, // FIFO
+      lock: { mode: "pessimistic_write" },
     });
 
     let stampsToDeduct = stamps;
@@ -458,6 +457,9 @@ export class StampPackageService implements OnModuleInit {
         ? { id: context.participantId }
         : null,
       campaign: context?.campaignId ? { id: context.campaignId } : null,
+      businessCampaign: context?.businessCampaignId
+        ? { id: context.businessCampaignId }
+        : null,
       reward: context?.rewardId ? { id: context.rewardId } : null,
       businessReward: context?.businessRewardId
         ? { id: context.businessRewardId }

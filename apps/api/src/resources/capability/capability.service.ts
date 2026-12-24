@@ -15,6 +15,14 @@ import {
   PointHistoryType,
 } from "../participant-campaign-balance/entities/point-history.entity";
 import { Staff } from "../staff/entities/staff.entity";
+import {
+  BusinessPointPackage,
+  BusinessPointPackageStatus,
+} from "../point-package/entities/business-point-package.entity";
+import {
+  BusinessStampPackage,
+  BusinessStampPackageStatus,
+} from "../stamp/entities/business-stamp-package.entity";
 import { BusinessService } from "../business/services/business.service";
 import { AccessPassService } from "../access-passes/access-pass.service";
 import {
@@ -46,6 +54,10 @@ export class CapabilityService {
     private readonly pointHistoryRepository: Repository<PointHistory>,
     @InjectRepository(Staff)
     private readonly staffRepository: Repository<Staff>,
+    @InjectRepository(BusinessPointPackage)
+    private readonly businessPointPackageRepository: Repository<BusinessPointPackage>,
+    @InjectRepository(BusinessStampPackage)
+    private readonly businessStampPackageRepository: Repository<BusinessStampPackage>,
     @Inject(forwardRef(() => BusinessService))
     private readonly businessService: BusinessService,
     private readonly accessPassService: AccessPassService,
@@ -117,9 +129,7 @@ export class CapabilityService {
         ? context.rewardCount
         : undefined;
     const campaignId =
-      typeof context?.campaignId === "string"
-        ? context.campaignId
-        : undefined;
+      typeof context?.campaignId === "string" ? context.campaignId : undefined;
     const points =
       typeof context?.points === "number" ? context.points : undefined;
     const stamps =
@@ -277,6 +287,38 @@ export class CapabilityService {
     }
   }
 
+  private async getActivePointPackageBalance(
+    businessId: string,
+  ): Promise<number> {
+    if (!this.businessPointPackageRepository?.find) return 0;
+    const packages = await this.businessPointPackageRepository.find({
+      where: {
+        business: { id: businessId },
+        status: BusinessPointPackageStatus.ACTIVE,
+      },
+    });
+    return packages.reduce(
+      (total, pkg) => total + Number(pkg.remaining_points || 0),
+      0,
+    );
+  }
+
+  private async getActiveStampPackageBalance(
+    businessId: string,
+  ): Promise<number> {
+    if (!this.businessStampPackageRepository?.find) return 0;
+    const packages = await this.businessStampPackageRepository.find({
+      where: {
+        business: { id: businessId },
+        status: BusinessStampPackageStatus.ACTIVE,
+      },
+    });
+    return packages.reduce(
+      (total, pkg) => total + Number(pkg.remaining_stamps || 0),
+      0,
+    );
+  }
+
   private async checkMonthlyPointsAllowance(
     userId: string,
     config: EffectiveCapabilityConfiguration,
@@ -290,26 +332,33 @@ export class CapabilityService {
     const startOfMonth = moment().startOf("month").toDate();
     const endOfMonth = moment().endOf("month").toDate();
 
-    const result = await this.pointHistoryRepository
-      .createQueryBuilder("ph")
-      .select("SUM(ph.points)", "total")
-      .where("ph.business_id = :businessId", { businessId: userId })
-      .andWhere("ph.type = :type", { type: PointHistoryType.EARN })
-      .andWhere("ph.created_at BETWEEN :start AND :end", {
-        start: startOfMonth,
-        end: endOfMonth,
-      })
-      .getRawOne();
+    const [result, packageBalance] = await Promise.all([
+      this.pointHistoryRepository
+        .createQueryBuilder("ph")
+        .select("SUM(ph.points)", "total")
+        .where("ph.business_id = :businessId", { businessId: userId })
+        .andWhere("ph.type = :type", { type: PointHistoryType.EARN })
+        .andWhere("ph.created_at BETWEEN :start AND :end", {
+          start: startOfMonth,
+          end: endOfMonth,
+        })
+        .getRawOne(),
+      this.getActivePointPackageBalance(userId),
+    ]);
 
     const totalAwarded =
       result && result.total ? parseInt(result.total, 10) : 0;
+    const planRemaining = Math.max(0, effectiveAllowance - totalAwarded);
+    const availableBalance = planRemaining + packageBalance;
 
-    if (totalAwarded + pointsToAward > effectiveAllowance) {
+    // Plan allowance is always consumed first; purchased add-on point
+    // packages cover anything beyond the remaining monthly allowance.
+    if (pointsToAward > availableBalance) {
       this.logger.warn(
-        `User ${userId} reached monthly points allowance: ${totalAwarded + pointsToAward}/${effectiveAllowance}`,
+        `User ${userId} needs ${pointsToAward} points but only ${availableBalance} are available (${planRemaining} plan / ${packageBalance} add-on).`,
       );
       throw new ForbiddenException(
-        `You have reached your monthly points allowance of ${effectiveAllowance}. Upgrade to award more points.`,
+        `You have reached your monthly points allowance of ${effectiveAllowance}. Upgrade your plan or buy a point package to award more points.`,
       );
     }
   }
@@ -325,26 +374,40 @@ export class CapabilityService {
     const startOfMonth = moment().startOf("month").toDate();
     const endOfMonth = moment().endOf("month").toDate();
 
-    const result = await this.pointHistoryRepository
-      .createQueryBuilder("ph")
-      .select("SUM(ph.stamps)", "total")
-      .where("ph.business_id = :businessId", { businessId: userId })
-      .andWhere("ph.type = :type", { type: PointHistoryType.STAMP_EARN })
-      .andWhere("ph.created_at BETWEEN :start AND :end", {
-        start: startOfMonth,
-        end: endOfMonth,
-      })
-      .getRawOne();
+    const stampQuery = (type: PointHistoryType) =>
+      this.pointHistoryRepository
+        .createQueryBuilder("ph")
+        .select("SUM(ph.stamps)", "total")
+        .where("ph.business_id = :businessId", { businessId: userId })
+        .andWhere("ph.type = :type", { type })
+        .andWhere("ph.created_at BETWEEN :start AND :end", {
+          start: startOfMonth,
+          end: endOfMonth,
+        })
+        .getRawOne();
+
+    const [awardedResult, spentResult, packageBalance] = await Promise.all([
+      stampQuery(PointHistoryType.STAMP_EARN),
+      stampQuery(PointHistoryType.BUSINESS_STAMP_SPENT),
+      this.getActiveStampPackageBalance(userId),
+    ]);
 
     const totalAwarded =
-      result && result.total ? parseInt(result.total, 10) : 0;
+      awardedResult && awardedResult.total
+        ? parseInt(awardedResult.total, 10)
+        : 0;
+    const packageSpent =
+      spentResult && spentResult.total ? parseInt(spentResult.total, 10) : 0;
+    const allowanceUsed = Math.max(0, totalAwarded - packageSpent);
+    const planRemaining = Math.max(0, allowance - allowanceUsed);
+    const availableBalance = planRemaining + packageBalance;
 
-    if (totalAwarded + stampsToAward > allowance) {
+    if (stampsToAward > availableBalance) {
       this.logger.warn(
-        `User ${userId} reached monthly stamps allowance: ${totalAwarded + stampsToAward}/${allowance}`,
+        `User ${userId} needs ${stampsToAward} stamps but only ${availableBalance} are available (${planRemaining} plan / ${packageBalance} add-on).`,
       );
       throw new ForbiddenException(
-        `You have reached your monthly stamps allowance of ${allowance}. Upgrade to award more stamps.`,
+        `You have reached your monthly stamps allowance of ${allowance}. Upgrade your plan or buy a stamp package to award more stamps.`,
       );
     }
   }

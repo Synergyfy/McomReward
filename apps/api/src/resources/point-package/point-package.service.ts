@@ -64,12 +64,8 @@ export class PointPackageService implements OnModuleInit {
   async create(
     createPointPackageDto: CreatePointPackageDto,
   ): Promise<PointPackage> {
-    const {
-      plan_ids,
-      plan_variant_ids,
-      access_pass_ids,
-      ...rest
-    } = createPointPackageDto;
+    const { plan_ids, plan_variant_ids, access_pass_ids, ...rest } =
+      createPointPackageDto;
 
     const { plans, variants } = await resolvePlanTargets(
       this.planRepository,
@@ -179,12 +175,8 @@ export class PointPackageService implements OnModuleInit {
     updatePointPackageDto: UpdatePointPackageDto,
   ): Promise<PointPackage> {
     const pointPackage = await this.findOne(id);
-    const {
-      plan_ids,
-      plan_variant_ids,
-      access_pass_ids,
-      ...rest
-    } = updatePointPackageDto;
+    const { plan_ids, plan_variant_ids, access_pass_ids, ...rest } =
+      updatePointPackageDto;
 
     if (plan_variant_ids !== undefined || plan_ids !== undefined) {
       const { plans, variants } = await resolvePlanTargets(
@@ -302,8 +294,7 @@ export class PointPackageService implements OnModuleInit {
     page: number,
     limit: number,
   ): Promise<PaginationResult<PointPackage>> {
-    const accessPassPlanIds =
-      await this.getActiveAccessPassPlanIds(businessId);
+    const accessPassPlanIds = await this.getActiveAccessPassPlanIds(businessId);
     const resolved = planTargetId
       ? await this.resolveVariantIdsForPlanOrVariant(planTargetId)
       : { variantIds: [], planId: null };
@@ -376,9 +367,7 @@ export class PointPackageService implements OnModuleInit {
    * Webhook backstop (guide B5): grant the paid package even if the customer
    * closed the tab before the browser confirm request.
    */
-  private async fulfillPaidCheckout(
-    checkout: PaymentCheckout,
-  ): Promise<void> {
+  private async fulfillPaidCheckout(checkout: PaymentCheckout): Promise<void> {
     if (
       checkout.status !== PaymentCheckoutStatus.PAID ||
       !checkout.businessId
@@ -432,12 +421,10 @@ export class PointPackageService implements OnModuleInit {
     const packages = await manager.find(BusinessPointPackage, {
       where: {
         business: { id: businessId },
-        status: "ACTIVE", // Assuming 'ACTIVE' is the status for usable packages
-        // We also need to check remaining_points > 0, but TypeORM find options for > 0 might need MoreThan
-        // Let's filter in code or use query builder if needed.
-        // For simplicity, let's fetch all active and filter.
+        status: BusinessPointPackageStatus.ACTIVE,
       },
       order: { created_at: "ASC" },
+      lock: { mode: "pessimistic_write" },
     });
 
     let pointsToDeduct = points;
@@ -451,7 +438,7 @@ export class PointPackageService implements OnModuleInit {
         pointsToDeduct -= deduction;
 
         if (pkg.remaining_points === 0) {
-          pkg.status = "DEPLETED"; // Update status if depleted
+          pkg.status = BusinessPointPackageStatus.DEPLETED;
         }
 
         await manager.save(BusinessPointPackage, pkg);

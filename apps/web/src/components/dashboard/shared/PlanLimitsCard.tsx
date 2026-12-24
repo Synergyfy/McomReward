@@ -157,7 +157,10 @@ export default function PlanLimitsCard({ className }: { className?: string }) {
                 label="Monthly points"
                 used={usage.monthlyPoints.used}
                 limit={usage.monthlyPoints.limit}
-                extra={usage.monthlyPoints.extraPoints}
+                extra={
+                  (usage.monthlyPoints.extraPoints ?? 0) +
+                  (usage.monthlyPoints.addonPoints ?? 0)
+                }
               />
               <UsageRow
                 label="Monthly stamps"

@@ -100,7 +100,7 @@ export const AddEditPointPackageModal: React.FC<AddEditPointPackageModalProps> =
           access_pass_ids: (initialData.accessPasses ?? []).map(
             (accessPass) => accessPass.id,
           ),
-          is_active: initialData.isActive,
+          is_active: initialData.is_active ?? initialData.isActive ?? true,
         });
       }
       else {

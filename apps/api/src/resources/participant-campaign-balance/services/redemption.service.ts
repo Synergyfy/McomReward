@@ -352,38 +352,50 @@ export class RedemptionService {
       }
 
       if (businessReward) {
-        if (businessReward.remaining_quantity !== null) {
-          if (businessReward.remaining_quantity <= 0) {
-            throw new BadRequestException("Reward is out of stock");
+        // quantity 0/null means unlimited (same convention used by the
+        // reward builder and public campaign listing).
+        const isUnlimited =
+          businessReward.quantity === null ||
+          businessReward.quantity === undefined ||
+          Number(businessReward.quantity) <= 0;
+
+        if (!isUnlimited) {
+          if (
+            businessReward.remaining_quantity !== null &&
+            businessReward.remaining_quantity !== undefined
+          ) {
+            if (businessReward.remaining_quantity <= 0) {
+              throw new BadRequestException("Reward is out of stock");
+            }
+            // Atomic decrement: concurrent redeems cannot oversell stock.
+            const stockResult = await manager
+              .createQueryBuilder()
+              .update(BusinessReward)
+              .set({
+                remaining_quantity: () => "remaining_quantity - 1",
+              })
+              .where("id = :id", { id: businessReward.id })
+              .andWhere("remaining_quantity > 0")
+              .execute();
+            if (!stockResult.affected) {
+              throw new BadRequestException("Reward is out of stock");
+            }
+            businessReward.remaining_quantity -= 1;
+          } else {
+            const pastRedemptions = await manager.count(PointHistory, {
+              where: {
+                business: { id: business.id },
+                businessReward: { id: businessReward.id },
+                type: PointHistoryType.REDEEM,
+              },
+            });
+            const currentRemaining = businessReward.quantity - pastRedemptions;
+            if (currentRemaining <= 0) {
+              throw new BadRequestException("Reward is out of stock");
+            }
+            businessReward.remaining_quantity = currentRemaining - 1;
+            await manager.save(BusinessReward, businessReward);
           }
-          // Atomic decrement: concurrent redeems cannot oversell stock.
-          const stockResult = await manager
-            .createQueryBuilder()
-            .update(BusinessReward)
-            .set({
-              remaining_quantity: () => "remaining_quantity - 1",
-            })
-            .where("id = :id", { id: businessReward.id })
-            .andWhere("remaining_quantity > 0")
-            .execute();
-          if (!stockResult.affected) {
-            throw new BadRequestException("Reward is out of stock");
-          }
-          businessReward.remaining_quantity -= 1;
-        } else if (businessReward.quantity !== null) {
-          const pastRedemptions = await manager.count(PointHistory, {
-            where: {
-              business: { id: business.id },
-              businessReward: { id: businessReward.id },
-              type: PointHistoryType.REDEEM,
-            },
-          });
-          const currentRemaining = businessReward.quantity - pastRedemptions;
-          if (currentRemaining <= 0) {
-            throw new BadRequestException("Reward is out of stock");
-          }
-          businessReward.remaining_quantity = currentRemaining - 1;
-          await manager.save(BusinessReward, businessReward);
         }
       }
 

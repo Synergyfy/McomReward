@@ -88,6 +88,14 @@ describe("CampaignService", () => {
     create: jest.fn().mockImplementation((dto) => dto),
     save: jest.fn().mockImplementation((entity) => Promise.resolve(entity)),
     findOne: jest.fn(),
+    createQueryBuilder: jest.fn(() => ({
+      leftJoin: jest.fn().mockReturnThis(),
+      innerJoin: jest.fn().mockReturnThis(),
+      select: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      andWhere: jest.fn().mockReturnThis(),
+      getMany: jest.fn().mockResolvedValue([]),
+    })),
   };
 
   const mockPointHistoryRepository = {
@@ -431,6 +439,46 @@ describe("CampaignService", () => {
       const result = await service.findAll(currentUser, paginationDto);
 
       expect(result.data).toEqual(campaigns[0]);
+    });
+  });
+
+  describe("findAllPublic", () => {
+    it("includes campaigns whose linked rewards are unlimited (quantity 0/null)", async () => {
+      const qb: any = {
+        leftJoin: jest.fn().mockReturnThis(),
+        innerJoin: jest.fn().mockReturnThis(),
+        select: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        getMany: jest.fn().mockResolvedValue([
+          { id: "bc-unlimited", created_at: new Date("2026-12-22T10:00:00Z") },
+        ]),
+      };
+      (
+        mockBusinessCampaignRepository.createQueryBuilder as jest.Mock
+      ).mockReturnValueOnce(qb);
+      (
+        mockBusinessCampaignRepository.find as jest.Mock
+      ).mockResolvedValueOnce([
+        {
+          id: "bc-unlimited",
+          name: "Unlimited Campaign",
+          businessRewards: [],
+        },
+      ]);
+
+      const result = await service.findAllPublic({
+        page: 1,
+        limit: 10,
+      } as any);
+
+      const conditions = qb.andWhere.mock.calls.map((call: any[]) => call[0]);
+      expect(conditions).toContain(
+        "(COALESCE(businessRewards.quantity, 0) = 0 OR COALESCE(businessRewards.remaining_quantity, businessRewards.quantity, 1) > 0)",
+      );
+      expect(result.total).toBe(1);
+      expect(result.data).toHaveLength(1);
+      expect(result.data[0].id).toBe("bc-unlimited");
     });
   });
 

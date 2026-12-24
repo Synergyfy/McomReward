@@ -435,10 +435,10 @@ export function AwardPointsModal({
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="participant-code-a">Participant Unique Code (from QR)</Label>
+                  <Label htmlFor="participant-code-a">Participant Unique Code or Customer Number</Label>
                   <Input
                     id="participant-code-a"
-                    placeholder="e.g., ALICE0001"
+                    placeholder="e.g., ALICE0001 or 07700900123"
                     value={participantCodeA}
                     onChange={(e) => setParticipantCodeA(e.target.value)}
                     required
@@ -509,10 +509,10 @@ export function AwardPointsModal({
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="participant-code-c">Participant Code</Label>
+                  <Label htmlFor="participant-code-c">Participant Code or Customer Number</Label>
                   <Input
                     id="participant-code-c"
-                    placeholder="e.g., ALICE0001"
+                    placeholder="e.g., ALICE0001 or 07700900123"
                     value={participantCodeC}
                     onChange={(e) => setParticipantCodeC(e.target.value)}
                     required

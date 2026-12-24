@@ -29,6 +29,7 @@ import { ParticipantProgressionService } from "../participant-progression/partic
 import { ReferralService } from "../referral/referral.service";
 import { Role } from "../../common/role.enum";
 import { User } from "../../common/interfaces/user.interface";
+import { normalizeUkPhoneNumber } from "../../common/utils/phone.util";
 
 @Injectable()
 export class ParticipantService {
@@ -452,6 +453,28 @@ export class ParticipantService {
     return !!(p.name && p.dob && p.address && p.phoneNumber);
   }
 
+  async updateCustomerNumber(participantId: string, phoneNumber: string) {
+    const normalized = normalizeUkPhoneNumber(phoneNumber);
+    if (!normalized) {
+      throw new BadRequestException("Enter a valid UK phone number");
+    }
+
+    const participant = await this.participantRepository.findOne({
+      where: { id: participantId },
+    });
+    if (!participant) {
+      throw new NotFoundException("Participant not found");
+    }
+
+    participant.phoneNumber = normalized;
+    await this.participantRepository.save(participant);
+
+    return {
+      message: "Customer number saved successfully",
+      customerNumber: normalized,
+    };
+  }
+
   async removeFromCampaign(
     participantId: string,
     campaignId: string,
@@ -507,6 +530,7 @@ export class ParticipantService {
         "email",
         "role",
         "uniqueCode",
+        "phoneNumber",
         "global_total_points",
         "matching_points",
         "isDisabled",

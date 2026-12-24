@@ -256,7 +256,7 @@ export class ParticipantCampaignBalanceService {
   }
 
   async claimCode(participantId: string, code: string, campaignId: string) {
-    const result = await this.dataSource.transaction(async (manager) => {
+    const claimed = await this.dataSource.transaction(async (manager) => {
       // 1. Lock and fetch the transaction code first
       const rawCode = await manager
         .createQueryBuilder(TransactionCode, "tc")
@@ -333,7 +333,7 @@ export class ParticipantCampaignBalanceService {
         : "Business";
 
       if (transactionCode.type === TransactionType.EARN) {
-        return this.pointEarningService.awardPoints(
+        await this.pointEarningService.awardPoints(
           performerId,
           performerType,
           participantId,
@@ -342,8 +342,13 @@ export class ParticipantCampaignBalanceService {
           "Awarded via claimed code",
           manager, // Pass manager
         );
+        return {
+          type: TransactionType.EARN,
+          points: transactionCode.points || 0,
+          stamps: 0,
+        };
       } else if (transactionCode.type === TransactionType.STAMP_EARN) {
-        return this.pointEarningService.awardStamps(
+        await this.pointEarningService.awardStamps(
           performerId,
           performerType,
           participantId,
@@ -352,13 +357,17 @@ export class ParticipantCampaignBalanceService {
           "Awarded via claimed code",
           manager,
         );
+        return {
+          type: TransactionType.STAMP_EARN,
+          points: 0,
+          stamps: transactionCode.stamps || 0,
+        };
       } else {
         const rewardId =
-          transactionCode.business_reward?.id ||
-          transactionCode.reward?.id;
+          transactionCode.business_reward?.id || transactionCode.reward?.id;
         if (!rewardId)
           throw new BadRequestException("This code is not linked to a reward");
-        return this.redemptionService.redeemReward(
+        await this.redemptionService.redeemReward(
           performerId,
           performerType,
           participantId,
@@ -369,6 +378,7 @@ export class ParticipantCampaignBalanceService {
           (transactionCode.redemption_method as any) || "auto",
           manager, // Pass manager
         );
+        return { type: TransactionType.REDEEM, points: 0, stamps: 0 };
       }
     });
 
@@ -401,6 +411,19 @@ export class ParticipantCampaignBalanceService {
       }
     }
 
-    return result;
+    const message =
+      claimed.type === TransactionType.EARN
+        ? "Points awarded successfully"
+        : claimed.type === TransactionType.STAMP_EARN
+          ? "Stamps awarded successfully"
+          : "Reward redeemed successfully";
+
+    return {
+      success: true,
+      type: claimed.type,
+      message,
+      pointsAwarded: claimed.points,
+      stampsAwarded: claimed.stamps,
+    };
   }
 }

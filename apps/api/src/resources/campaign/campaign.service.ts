@@ -39,6 +39,7 @@ import { User } from "../../common/interfaces/user.interface";
 import { CreateCampaignAdminDto } from "./dto/create-campaign-admin.dto";
 import { PaginationDto } from "../../common/dto/pagination.dto";
 import { nanoid } from "nanoid";
+import { getParticipantLookupCandidates } from "../../common/utils/phone.util";
 import { PaginatedCustomerActivityResponseDto } from "./dto/customer-activity-response.dto";
 import { PaginatedCampaignResponseDto } from "./dto/paginated-campaign-response.dto";
 import {
@@ -136,8 +137,7 @@ export class CampaignService {
   ) {
     for (const variant of variants) {
       if (variant.isActive === false) continue;
-      const maxRewards =
-        variant.configuration?.quotas?.maxRewardsPerCampaign;
+      const maxRewards = variant.configuration?.quotas?.maxRewardsPerCampaign;
       if (
         typeof maxRewards === "number" &&
         maxRewards !== -1 &&
@@ -592,14 +592,14 @@ export class CampaignService {
     const [data, total] = await this.campaignRepository.findAndCount({
       where: { business: IsNull() },
       relations: [
-          "business",
-          "rewards",
-          "targetPlans",
-          "targetPlanVariants",
-          "targetPlanVariants.plan",
-          "targetPlanVariants.tierLevel",
-          "targetAccessPasses",
-        ],
+        "business",
+        "rewards",
+        "targetPlans",
+        "targetPlanVariants",
+        "targetPlanVariants.plan",
+        "targetPlanVariants.tierLevel",
+        "targetAccessPasses",
+      ],
       skip,
       take: limit,
     });
@@ -631,14 +631,14 @@ export class CampaignService {
         business: IsNull(),
       },
       relations: [
-          "business",
-          "rewards",
-          "targetPlans",
-          "targetPlanVariants",
-          "targetPlanVariants.plan",
-          "targetPlanVariants.tierLevel",
-          "targetAccessPasses",
-        ],
+        "business",
+        "rewards",
+        "targetPlans",
+        "targetPlanVariants",
+        "targetPlanVariants.plan",
+        "targetPlanVariants.tierLevel",
+        "targetAccessPasses",
+      ],
       order: { created_at: "DESC" },
       skip,
       take: limit,
@@ -697,14 +697,14 @@ export class CampaignService {
     const campaign = await this.campaignRepository.findOne({
       where: { id },
       relations: [
-          "business",
-          "rewards",
-          "targetPlans",
-          "targetPlanVariants",
-          "targetPlanVariants.plan",
-          "targetPlanVariants.tierLevel",
-          "targetAccessPasses",
-        ],
+        "business",
+        "rewards",
+        "targetPlans",
+        "targetPlanVariants",
+        "targetPlanVariants.plan",
+        "targetPlanVariants.tierLevel",
+        "targetAccessPasses",
+      ],
     });
 
     if (!campaign) {
@@ -1100,8 +1100,16 @@ export class CampaignService {
       businessId = staff.business.id;
     }
 
+    const identifierCandidates = getParticipantLookupCandidates(query);
+    if (identifierCandidates.length === 0) {
+      throw new NotFoundException("Participant not found");
+    }
     const participant = await this.participantRepository.findOne({
-      where: [{ email: query }, { uniqueCode: query }],
+      where: identifierCandidates.flatMap((candidate) => [
+        { email: candidate },
+        { uniqueCode: candidate },
+        { phoneNumber: candidate },
+      ]),
     });
 
     if (!participant) {
@@ -1502,9 +1510,11 @@ export class CampaignService {
       total_redemptions:
         (Number(analytics.total_redemptions) || 0) + partnerIssuances.count,
       total_rewards_redeemed:
-        (Number(analytics.total_rewards_redeemed) || 0) + partnerIssuances.count,
+        (Number(analytics.total_rewards_redeemed) || 0) +
+        partnerIssuances.count,
       total_points_redeemed:
-        (Number(analytics.total_points_redeemed) || 0) + partnerIssuances.points,
+        (Number(analytics.total_points_redeemed) || 0) +
+        partnerIssuances.points,
     };
 
     // Fold partner grants into the 7-day chart.

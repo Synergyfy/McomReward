@@ -35,6 +35,7 @@ import {
   FulfilmentStatus,
 } from "../../reward-fulfilment/reward-fulfilment.enums";
 import { nanoid } from "nanoid";
+import { getParticipantLookupCandidates } from "../../../common/utils/phone.util";
 
 @Injectable()
 export class RedemptionService {
@@ -60,6 +61,17 @@ export class RedemptionService {
     private readonly rewardFulfilmentService: RewardFulfilmentService,
     private readonly centralIntegration: CentralIntegrationService,
   ) {}
+
+  private async findParticipantByIdentifier(identifier: string) {
+    const candidates = getParticipantLookupCandidates(identifier);
+    if (candidates.length === 0) return null;
+    return this.participantRepository.findOne({
+      where: candidates.flatMap((candidate) => [
+        { uniqueCode: candidate },
+        { phoneNumber: candidate },
+      ]),
+    });
+  }
 
   // Helper to find performer (Staff or Business)
   private async findPerformer(id: string, type: "Staff" | "Business") {
@@ -222,9 +234,7 @@ export class RedemptionService {
           (br) => br.id === businessReward.id,
         );
         if (!isRewardInCampaign && reward) {
-          isRewardInCampaign = campaignRewards.some(
-            (r) => r.id === reward.id,
-          );
+          isRewardInCampaign = campaignRewards.some((r) => r.id === reward.id);
         }
       } else if (reward) {
         isRewardInCampaign = campaignRewards.some((r) => r.id === reward.id);
@@ -429,9 +439,9 @@ export class RedemptionService {
         : null;
       const legacyMallEnabled = Boolean(
         businessReward &&
-          !businessReward.fulfilment_provider &&
-          businessReward.is_mall_integrated &&
-          Number(businessReward.mall_reward_value) > 0,
+        !businessReward.fulfilment_provider &&
+        businessReward.is_mall_integrated &&
+        Number(businessReward.mall_reward_value) > 0,
       );
       const fulfilmentProvider: FulfilmentProvider | null =
         businessReward?.fulfilment_provider ||
@@ -445,8 +455,8 @@ export class RedemptionService {
         null;
       const hasExternalFulfilment = Boolean(
         fulfilmentProvider &&
-          fulfilmentProvider !== FulfilmentProvider.NONE &&
-          fulfilmentKind,
+        fulfilmentProvider !== FulfilmentProvider.NONE &&
+        fulfilmentKind,
       );
       const fulfilmentValue = businessReward
         ? Number(businessReward.mall_reward_value) ||
@@ -459,8 +469,7 @@ export class RedemptionService {
       const fundingSource: FulfilmentFundingSource = businessReward
         ? businessReward.fulfilment_funding_source ||
           FulfilmentFundingSource.BUSINESS_WALLET
-        : reward?.fulfilment_funding_source ||
-          FulfilmentFundingSource.PLATFORM;
+        : reward?.fulfilment_funding_source || FulfilmentFundingSource.PLATFORM;
 
       let voucherCode: string | undefined;
       if (
@@ -493,8 +502,10 @@ export class RedemptionService {
               category: "PURCHASE",
               ...(idempotencyKey
                 ? {
-                    idempotencyKey:
-                      `rewards-redeem-${idempotencyKey}`.slice(0, 255),
+                    idempotencyKey: `rewards-redeem-${idempotencyKey}`.slice(
+                      0,
+                      255,
+                    ),
                   }
                 : {}),
             },
@@ -519,9 +530,7 @@ export class RedemptionService {
           value: fulfilmentValue,
           quantity: 1,
           expires_at:
-            businessReward?.expiry_datetime ||
-            reward?.expiry_datetime ||
-            null,
+            businessReward?.expiry_datetime || reward?.expiry_datetime || null,
           fulfilment_provider: fulfilmentProvider,
           fulfilment_kind: fulfilmentKind,
           fulfilment_status: FulfilmentStatus.PENDING,
@@ -578,8 +587,7 @@ export class RedemptionService {
       await manager.save(BusinessCampaign, businessCampaign);
       await manager.save(pointHistory);
 
-      const rewardTitle =
-        businessReward?.title || reward?.title || "Reward";
+      const rewardTitle = businessReward?.title || reward?.title || "Reward";
 
       notificationsToSend.push(async () => {
         try {
@@ -694,9 +702,7 @@ export class RedemptionService {
     redemptionMethod: "points" | "stamps" | "auto" = "auto",
     idempotencyKey?: string,
   ) {
-    const participant = await this.participantRepository.findOne({
-      where: { uniqueCode: participantCode },
-    });
+    const participant = await this.findParticipantByIdentifier(participantCode);
     if (!participant) throw new NotFoundException("Participant not found");
 
     return this.redeemReward(
@@ -724,9 +730,7 @@ export class RedemptionService {
   ) {
     const { staff, business } =
       await this.findPerformerByCode(staffOrBusinessCode);
-    const participant = await this.participantRepository.findOne({
-      where: { uniqueCode: participantCode },
-    });
+    const participant = await this.findParticipantByIdentifier(participantCode);
     if (!participant) throw new NotFoundException("Participant not found");
 
     const performerId = staff ? staff.id : business.id;

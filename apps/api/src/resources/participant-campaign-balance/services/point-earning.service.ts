@@ -31,6 +31,7 @@ import {
   NotificationRecipientType,
 } from "../../notification/enums/notification-type.enum";
 import { CampaignRewardMode } from "../../campaign/entities/campaign-enums";
+import { getParticipantLookupCandidates } from "../../../common/utils/phone.util";
 
 @Injectable()
 export class PointEarningService {
@@ -58,6 +59,17 @@ export class PointEarningService {
     private readonly stampPackageService: StampPackageService,
     private readonly notificationService: NotificationService,
   ) {}
+
+  private async findParticipantByIdentifier(identifier: string) {
+    const candidates = getParticipantLookupCandidates(identifier);
+    if (candidates.length === 0) return null;
+    return this.participantRepository.findOne({
+      where: candidates.flatMap((candidate) => [
+        { uniqueCode: candidate },
+        { phoneNumber: candidate },
+      ]),
+    });
+  }
 
   // Helper to find performer (Staff or Business)
   private async findPerformer(id: string, type: "Staff" | "Business") {
@@ -661,9 +673,7 @@ export class PointEarningService {
     points: number,
     idempotencyKey?: string,
   ) {
-    const participant = await this.participantRepository.findOne({
-      where: { uniqueCode: recipientCode },
-    });
+    const participant = await this.findParticipantByIdentifier(recipientCode);
 
     if (participant) {
       return this.awardPoints(
@@ -689,9 +699,7 @@ export class PointEarningService {
   ) {
     const { staff, business } =
       await this.findPerformerByCode(staffOrBusinessCode);
-    const participant = await this.participantRepository.findOne({
-      where: { uniqueCode: participantCode },
-    });
+    const participant = await this.findParticipantByIdentifier(participantCode);
 
     const performerId = staff ? staff.id : business.id;
     const performerType = staff ? "Staff" : "Business";
@@ -717,9 +725,7 @@ export class PointEarningService {
     stamps: number = 1,
     idempotencyKey?: string,
   ) {
-    const participant = await this.participantRepository.findOne({
-      where: { uniqueCode: participantCode },
-    });
+    const participant = await this.findParticipantByIdentifier(participantCode);
     if (!participant) throw new NotFoundException("Participant not found");
 
     return this.awardStamps(
@@ -742,9 +748,7 @@ export class PointEarningService {
   ) {
     const { staff, business } =
       await this.findPerformerByCode(staffOrBusinessCode);
-    const participant = await this.participantRepository.findOne({
-      where: { uniqueCode: participantCode },
-    });
+    const participant = await this.findParticipantByIdentifier(participantCode);
     if (!participant) throw new NotFoundException("Participant not found");
 
     const performerId = staff ? staff.id : business.id;

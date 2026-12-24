@@ -278,7 +278,7 @@ export function RedeemTerminal() {
 
             <form onSubmit={handleSearch} className="flex flex-col sm:flex-row gap-3">
               <Input
-                placeholder="Enter Participant Code (9 characters)"
+                placeholder="Enter Participant Code or Customer Number"
                 value={enteredCode}
                 onChange={(e) => setEnteredCode(e.target.value)}
                 className="flex-1"

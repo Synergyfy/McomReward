@@ -5,12 +5,14 @@ import {
   HttpCode,
   HttpStatus,
   Get,
+  Patch,
   Query,
 } from "@nestjs/common";
 import { ParticipantService } from "./participant.service";
 import { CreateParticipantDto } from "./dto/create-participant.dto";
 import { LoginParticipantDto } from "./dto/login-participant.dto";
 import { JoinCampaignDto } from "./dto/join-campaign.dto";
+import { UpdateCustomerNumberDto } from "./dto/update-customer-number.dto";
 import {
   ApiTags,
   ApiOperation,
@@ -20,6 +22,8 @@ import {
 } from "@nestjs/swagger";
 import { Public } from "../../common/decorators/public.decorator";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
+import { Roles } from "../../common/decorators/roles.decorator";
+import { Role } from "../../common/role.enum";
 import { User } from "../../common/interfaces/user.interface";
 import { Participant } from "./entities/participant.entity";
 import { RequireDashboardPage } from "../dashboard-access/decorators/require-dashboard-page.decorator";
@@ -91,6 +95,29 @@ export class ParticipantController {
     return this.participantService.getProfile(participant.id);
   }
 
+  @Patch("me/customer-number")
+  @HttpCode(HttpStatus.OK)
+  @Roles(Role.Participant)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: "Save the participant's customer number (UK phone number)",
+  })
+  @ApiResponse({
+    status: 200,
+    description: "Customer number saved successfully.",
+  })
+  @ApiResponse({ status: 400, description: "Invalid UK phone number." })
+  @ApiResponse({ status: 401, description: "Unauthorized." })
+  updateCustomerNumber(
+    @CurrentUser() participant: Participant,
+    @Body() dto: UpdateCustomerNumberDto,
+  ) {
+    return this.participantService.updateCustomerNumber(
+      participant.id,
+      dto.phoneNumber,
+    );
+  }
+
   @Get("campaigns")
   @HttpCode(HttpStatus.OK)
   @RequireDashboardPage("customer.my-campaigns")
@@ -115,5 +142,4 @@ export class ParticipantController {
       +limit,
     );
   }
-
 }

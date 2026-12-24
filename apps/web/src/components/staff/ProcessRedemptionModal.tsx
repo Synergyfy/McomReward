@@ -194,10 +194,10 @@ export function ProcessRedemptionModal({
 
                                 <form onSubmit={handleRedeemSubmit} className="space-y-4">
                                     <div className="space-y-2">
-                                        <Label htmlFor="participant-code">Participant Unique Code (from QR)</Label>
+                                        <Label htmlFor="participant-code">Participant Unique Code or Customer Number</Label>
                                         <Input
                                             id="participant-code"
-                                            placeholder="e.g., ALICE0001"
+                                            placeholder="e.g., ALICE0001 or 07700900123"
                                             value={participantCode}
                                             onChange={(e) => setParticipantCode(e.target.value)}
                                             required

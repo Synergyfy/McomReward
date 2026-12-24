@@ -203,6 +203,7 @@ export const useClaimCode = () => {
       queryClient.invalidateQueries({ queryKey: ['participantGlobalHistory'] });
       queryClient.invalidateQueries({ queryKey: ['myCampaigns'] });
       queryClient.invalidateQueries({ queryKey: ['isJoined'] });
+      queryClient.invalidateQueries({ queryKey: [PUBLIC_CAMPAIGNS_QUERY_KEY] });
     },
   });
 };
@@ -263,6 +264,11 @@ export const useRedeemRewardSelf = () => {
     mutationFn: redeemRewardSelf,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [PARTICIPANT_BALANCE_QUERY_KEY] });
+      queryClient.invalidateQueries({ queryKey: ['participantGlobalBalance'] });
+      queryClient.invalidateQueries({ queryKey: ['participantHistory'] });
+      queryClient.invalidateQueries({ queryKey: ['participantGlobalHistory'] });
+      queryClient.invalidateQueries({ queryKey: ['myCampaigns'] });
+      queryClient.invalidateQueries({ queryKey: [PUBLIC_CAMPAIGNS_QUERY_KEY] });
     },
   });
 };

@@ -48,23 +48,43 @@ export function ProcessRedemptionModal({
 
     const handleRedeemSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!selectedRewardId) {
+        if (!selectedRewardId || !selectedReward) {
             toast.error("Please select a reward first.");
             return;
         }
+        const pointsRequired =
+            Number((selectedReward as any).pointsRequired ?? (selectedReward as any).points_required ?? (selectedReward as any).pointRequired ?? 0) || 0;
+        const stampsRequired =
+            Number((selectedReward as any).stampsRequired ?? (selectedReward as any).stamps_required ?? 0) || 0;
+        const pointsEnabled =
+            (selectedReward as any).isPointsEnabled ?? (selectedReward as any).is_points_enabled ?? pointsRequired > 0;
+        const stampsEnabled =
+            (selectedReward as any).isStampsEnabled ?? (selectedReward as any).is_stamps_enabled ?? stampsRequired > 0;
+        const redemptionMethod =
+            pointsEnabled && stampsEnabled
+                ? "auto"
+                : stampsEnabled
+                    ? "stamps"
+                    : "points";
+
         try {
             await scanParticipant({
                 campaignId,
                 participantCode,
                 type: 'REDEEM',
                 rewardId: selectedRewardId,
-                redemptionMethod: isStampMode ? 'stamps' : 'points'
+                redemptionMethod
             });
             toast.success(`Successfully redeemed ${selectedReward?.title} for ${participantCode}.`);
             setIsOpen(false);
             resetState();
-        } catch (error) {
-            toast.error("Failed to redeem reward. Check balance or code.");
+        } catch (error: any) {
+            const apiMessage = error?.response?.data?.message;
+            toast.error(
+                Array.isArray(apiMessage)
+                    ? apiMessage[0]
+                    : apiMessage || "Failed to redeem reward. Check balance or code.",
+            );
             console.error(error);
         }
     };
@@ -135,14 +155,22 @@ export function ProcessRedemptionModal({
                             </SelectTrigger>
                             <SelectContent>
                                 {businessRewards.filter(r => !r.disabled).map((reward) => {
-                                    const required = isStampMode 
-                                        ? (reward.stampsRequired ?? reward.stamps_required ?? 0)
-                                        : (reward.pointsRequired ?? reward.pointRequired ?? 0);
-                                    const unit = isStampMode ? 'stamps' : 'pts';
+                                    const pointsRequired =
+                                        Number((reward as any).pointsRequired ?? (reward as any).points_required ?? (reward as any).pointRequired ?? 0) || 0;
+                                    const stampsRequired =
+                                        Number((reward as any).stampsRequired ?? (reward as any).stamps_required ?? 0) || 0;
+                                    const pointsEnabled =
+                                        (reward as any).isPointsEnabled ?? (reward as any).is_points_enabled ?? pointsRequired > 0;
+                                    const stampsEnabled =
+                                        (reward as any).isStampsEnabled ?? (reward as any).is_stamps_enabled ?? stampsRequired > 0;
+                                    const costParts: string[] = [];
+                                    if (pointsEnabled) costParts.push(`${pointsRequired} pts`);
+                                    if (stampsEnabled) costParts.push(`${stampsRequired} stamps`);
+                                    const costLabel = costParts.join(" / ") || "No cost configured";
 
                                     return (
                                         <SelectItem key={reward.id} value={reward.id}>
-                                            {reward.title} ({required} {unit})
+                                            {reward.title} ({costLabel})
                                         </SelectItem>
                                     );
                                 })}

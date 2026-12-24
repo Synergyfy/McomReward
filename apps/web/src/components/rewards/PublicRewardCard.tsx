@@ -35,6 +35,10 @@ interface Reward {
     expiryDatetime?: string;
     expiry_datetime?: string;
     pointRequired?: number;
+    isPointsEnabled?: boolean;
+    is_points_enabled?: boolean;
+    isStampsEnabled?: boolean;
+    is_stamps_enabled?: boolean;
 }
 
 interface PublicRewardCardProps {
@@ -55,8 +59,10 @@ export default function PublicRewardCard({
     className
 }: PublicRewardCardProps) {
     // Handle property inconsistency between snake_case and camelCase, and singular vs plural
-    const pointsRequired = reward.pointsRequired ?? reward.pointRequired ?? reward.max_points ?? reward.points_required ?? 0;
-    const stampsRequired = reward.stampsRequired ?? reward.max_stamps_required ?? reward.stamps_required ?? 0;
+    const pointsRequired = Number(reward.pointsRequired ?? reward.pointRequired ?? reward.max_points ?? reward.points_required ?? 0) || 0;
+    const stampsRequired = Number(reward.stampsRequired ?? reward.max_stamps_required ?? reward.stamps_required ?? 0) || 0;
+    const isPointsEnabled = reward.isPointsEnabled ?? reward.is_points_enabled ?? pointsRequired > 0;
+    const isStampsEnabled = reward.isStampsEnabled ?? reward.is_stamps_enabled ?? stampsRequired > 0;
     const isMallIntegrated = reward.isMallIntegrated ?? reward.is_mall_integrated ?? false;
     const mallValue = reward.mallRewardValue ?? reward.mall_reward_value;
     const mallType = reward.mallRewardType ?? reward.mall_reward_type;
@@ -71,20 +77,42 @@ export default function PublicRewardCard({
         setActiveImage(reward.image || 'https://placehold.co/600x400?text=Reward');
     }, [reward.image]);
 
-    // Calculate progress based on whatever is required (simple version: use points if present, else stamps)
-    const progress = isMember
+    // Calculate progress against whichever redemption method is enabled
+    const pointsProgress = isPointsEnabled
         ? pointsRequired > 0
             ? Math.min((userPoints / pointsRequired) * 100, 100)
-            : stampsRequired > 0
-                ? Math.min((userStamps / stampsRequired) * 100, 100)
-                : 0
+            : 100
         : 0;
+    const stampsProgress = isStampsEnabled
+        ? stampsRequired > 0
+            ? Math.min((userStamps / stampsRequired) * 100, 100)
+            : 100
+        : 0;
+    const progress = isPointsEnabled && isStampsEnabled
+        ? Math.max(pointsProgress, stampsProgress)
+        : isPointsEnabled
+            ? pointsProgress
+            : stampsProgress;
 
-    const canRedeem = isMember && (
-        (pointsRequired > 0 && userPoints >= pointsRequired) ||
-        (stampsRequired > 0 && userStamps >= stampsRequired) ||
-        (pointsRequired === 0 && stampsRequired === 0)
-    );
+    const canAffordWithPoints = isPointsEnabled && userPoints >= pointsRequired;
+    const canAffordWithStamps = isStampsEnabled && userStamps >= stampsRequired;
+    const canRedeem = isMember && (canAffordWithPoints || canAffordWithStamps);
+
+    const shortfallMessage = (() => {
+        const missingPoints = isPointsEnabled && pointsRequired > 0 && userPoints < pointsRequired
+            ? pointsRequired - userPoints
+            : 0;
+        const missingStamps = isStampsEnabled && stampsRequired > 0 && userStamps < stampsRequired
+            ? stampsRequired - userStamps
+            : 0;
+
+        if (missingPoints > 0 && missingStamps > 0) {
+            return `${missingPoints} points or ${missingStamps} stamps needed`;
+        }
+        if (missingPoints > 0) return `${missingPoints} points to go`;
+        if (missingStamps > 0) return `${missingStamps} stamps to go`;
+        return isPointsEnabled || isStampsEnabled ? "Ready to Redeem!" : "Not configured";
+    })();
 
     const isValidSrc = (src: string) => {
         return src.startsWith('http') || src.startsWith('https') || src.startsWith('/');
@@ -201,6 +229,33 @@ export default function PublicRewardCard({
                         {reward.description}
                     </p>
 
+                    {/* Redemption Requirements */}
+                    <div className="flex flex-wrap gap-2 mb-4">
+                        {isPointsEnabled && (
+                            <div className="inline-flex items-center gap-2 rounded-lg border border-orange-100 bg-orange-50 px-3 py-2">
+                                <Trophy className="h-4 w-4 text-orange-500" />
+                                <span className="text-sm font-bold text-gray-900">
+                                    {pointsRequired.toLocaleString()} Points
+                                </span>
+                                <span className="text-xs text-gray-500">to redeem</span>
+                            </div>
+                        )}
+                        {isStampsEnabled && (
+                            <div className="inline-flex items-center gap-2 rounded-lg border border-blue-100 bg-blue-50 px-3 py-2">
+                                <Gift className="h-4 w-4 text-blue-500" />
+                                <span className="text-sm font-bold text-gray-900">
+                                    {stampsRequired.toLocaleString()} Stamps
+                                </span>
+                                <span className="text-xs text-gray-500">to redeem</span>
+                            </div>
+                        )}
+                        {!isPointsEnabled && !isStampsEnabled && (
+                            <div className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-xs font-medium text-gray-500">
+                                No points or stamps requirement set
+                            </div>
+                        )}
+                    </div>
+
                     {/* Mall Details Section */}
                     {isMallIntegrated && (mallValue || mallType) && (
                         <div className="bg-blue-50/50 rounded-lg p-3 border border-blue-100/50 mb-4 animate-in fade-in slide-in-from-top-1 duration-500">
@@ -248,14 +303,7 @@ export default function PublicRewardCard({
                                     "transition-colors",
                                     canRedeem ? "text-green-600" : "text-gray-500"
                                 )}>
-                                    {canRedeem
-                                        ? "Ready to Redeem!"
-                                        : pointsRequired > 0 && userPoints < pointsRequired
-                                            ? `${pointsRequired - userPoints} points to go`
-                                            : stampsRequired > 0 && userStamps < stampsRequired
-                                                ? `${stampsRequired - userStamps} stamps to go`
-                                                : "Locked"
-                                    }
+                                    {canRedeem ? "Ready to Redeem!" : shortfallMessage}
                                 </span>
                                 <span className="text-gray-400">{Math.round(progress)}%</span>
                             </div>

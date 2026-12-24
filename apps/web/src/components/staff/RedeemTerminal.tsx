@@ -47,7 +47,7 @@ type RewardOption = {
   stampsRequired: number;
   isPointsEnabled: boolean;
   isStampsEnabled: boolean;
-  redemptionMethod: "points" | "stamps";
+  redemptionMethod: "points" | "stamps" | "auto";
 };
 
 export function RedeemTerminal() {
@@ -98,11 +98,13 @@ export function RedeemTerminal() {
           stampsRequired > 0;
 
         if (!isPointsEnabled && !isStampsEnabled) return null;
-        if (isPointsEnabled && pointsRequired <= 0 && !isStampsEnabled) return null;
-        if (isStampsEnabled && stampsRequired <= 0 && !isPointsEnabled) return null;
 
-        const redemptionMethod: "points" | "stamps" =
-          isPointsEnabled && pointsRequired > 0 ? "points" : "stamps";
+        const redemptionMethod: "points" | "stamps" | "auto" =
+          isPointsEnabled && isStampsEnabled
+            ? "auto"
+            : isPointsEnabled
+              ? "points"
+              : "stamps";
 
         return {
           id: reward.id,
@@ -197,10 +199,10 @@ export function RedeemTerminal() {
 
   const selectedCampaign = campaigns.find((campaign) => campaign.id === campaignId);
   const rewardCostLabel = (reward: RewardOption) => {
-    if (reward.isPointsEnabled && reward.pointsRequired > 0) {
-      return `${reward.pointsRequired} pts`;
-    }
-    return `${reward.stampsRequired} stamps`;
+    const parts: string[] = [];
+    if (reward.isPointsEnabled) parts.push(`${reward.pointsRequired} pts`);
+    if (reward.isStampsEnabled) parts.push(`${reward.stampsRequired} stamps`);
+    return parts.join(" / ") || "No cost configured";
   };
 
   return (

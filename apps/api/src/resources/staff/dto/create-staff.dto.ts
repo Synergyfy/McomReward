@@ -4,26 +4,44 @@ import {
   IsString,
   IsOptional,
   IsUrl,
+  ValidateIf,
 } from "class-validator";
 import { ApiProperty } from "@nestjs/swagger";
 import { IsPasswordMatching } from "../../../common/decorators/validation/is-password-matching.decorator";
 
 export class CreateStaffDto {
   @ApiProperty({
-    description: "The first name of the staff member.",
-    example: "John",
+    description:
+      "The full name of the staff member. Staff are local to the business and are not MCOM Central users.",
+    example: "John Doe",
+    required: false,
   })
+  @ValidateIf((dto: CreateStaffDto) => !dto.firstName && !dto.lastName)
   @IsString()
   @IsNotEmpty()
-  firstName: string;
+  name?: string;
 
   @ApiProperty({
-    description: "The last name of the staff member.",
-    example: "Doe",
+    description:
+      "The first name of the staff member. Optional legacy field; prefer name.",
+    example: "John",
+    required: false,
   })
+  @ValidateIf((dto: CreateStaffDto) => !dto.name)
   @IsString()
   @IsNotEmpty()
-  lastName: string;
+  firstName?: string;
+
+  @ApiProperty({
+    description:
+      "The last name of the staff member. Optional legacy field; prefer name.",
+    example: "Doe",
+    required: false,
+  })
+  @ValidateIf((dto: CreateStaffDto) => !dto.name)
+  @IsString()
+  @IsNotEmpty()
+  lastName?: string;
 
   @ApiProperty({
     description: "The email address of the staff member.",

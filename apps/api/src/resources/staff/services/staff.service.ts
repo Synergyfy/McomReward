@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Injectable,
   ConflictException,
   NotFoundException,
@@ -22,6 +23,14 @@ export class StaffService {
     private readonly hashService: HashService,
   ) {}
 
+  private splitName(name: string): { firstName: string; lastName: string } {
+    const parts = name.trim().split(/\s+/);
+    return {
+      firstName: parts[0] ?? "",
+      lastName: parts.slice(1).join(" "),
+    };
+  }
+
   async create(
     createStaffDto: CreateStaffDto,
     businessId: string,
@@ -31,12 +40,29 @@ export class StaffService {
       throw new ConflictException("Email already exists");
     }
 
+    const trimmedName = createStaffDto.name?.trim();
+    const trimmedFirstName = createStaffDto.firstName?.trim();
+    const trimmedLastName = createStaffDto.lastName?.trim();
+    const resolvedName =
+      trimmedName ||
+      [trimmedFirstName, trimmedLastName].filter(Boolean).join(" ").trim();
+    if (!resolvedName) {
+      throw new BadRequestException("Staff name is required");
+    }
+
+    const fallbackParts = this.splitName(resolvedName);
+    const firstName = trimmedFirstName || fallbackParts.firstName;
+    const lastName = trimmedLastName || fallbackParts.lastName;
+
     const hashedPassword = await this.hashService.hashPassword(
       createStaffDto.password,
     );
-    const { confirmPassword, ...staffData } = createStaffDto;
     const staff = this.staffRepository.create({
-      ...staffData,
+      email: createStaffDto.email,
+      avatar: createStaffDto.avatar,
+      name: resolvedName,
+      firstName,
+      lastName,
       uniqueCode: nanoid(9),
       password: hashedPassword,
       business: { id: businessId },
@@ -71,18 +97,47 @@ export class StaffService {
     updateStaffDto: UpdateStaffDto,
     businessId?: string,
   ): Promise<Staff> {
-    if (updateStaffDto.password) {
-      updateStaffDto.password = await this.hashService.hashPassword(
-        updateStaffDto.password,
-      );
-    }
-
     const staff = await this.findOne(id, businessId);
     if (!staff) {
       throw new NotFoundException("Staff not found");
     }
 
-    const updatedStaff = this.staffRepository.merge(staff, updateStaffDto);
+    const updateData: UpdateStaffDto = { ...updateStaffDto };
+    if (updateData.password) {
+      updateData.password = await this.hashService.hashPassword(
+        updateData.password,
+      );
+    }
+
+    if (typeof updateData.name === "string") {
+      const nextName = updateData.name.trim();
+      if (!nextName) {
+        throw new BadRequestException("Staff name cannot be empty");
+      }
+      const { firstName, lastName } = this.splitName(nextName);
+      updateData.name = nextName;
+      updateData.firstName = firstName;
+      updateData.lastName = lastName;
+    } else if (
+      updateData.firstName !== undefined ||
+      updateData.lastName !== undefined
+    ) {
+      const nextFirstName =
+        updateData.firstName?.trim() ?? staff.firstName ?? "";
+      const nextLastName = updateData.lastName?.trim() ?? staff.lastName ?? "";
+      const nextName = [nextFirstName, nextLastName]
+        .filter(Boolean)
+        .join(" ")
+        .trim();
+      if (!nextName) {
+        throw new BadRequestException("Staff name cannot be empty");
+      }
+      updateData.name = nextName;
+      updateData.firstName = nextFirstName;
+      updateData.lastName = nextLastName;
+    }
+
+    const updatedStaff = this.staffRepository.merge(staff, updateData);
     return this.staffRepository.save(updatedStaff);
   }
 
